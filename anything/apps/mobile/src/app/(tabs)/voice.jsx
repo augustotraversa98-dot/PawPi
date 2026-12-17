@@ -25,6 +25,7 @@ import { getLocalPostDateString } from "@/utils/dateUtils";
 import { sayLine, stopQuestion } from "@/utils/smartEntry/playAudio";
 import { loadLiveAudio } from "@/utils/smartEntry/liveAudio";
 import { createLiveLine } from "@/utils/smartEntry/liveConversation";
+import { createAgentCall } from "@/utils/smartEntry/voiceAgentCall";
 import { grantVoiceConsent, hasVoiceConsent } from "@/utils/smartEntry/voiceConsent";
 import { doneReply, endsWithDone, endsWithSend, newWords } from "@/utils/smartEntry/voiceTurns";
 import { routeSpoken, searchRoute } from "@/utils/voiceRoute";
@@ -155,6 +156,9 @@ function useVoiceTab() {
   // convo: null, or { phase: "speaking" | "listening" | "thinking" | "paused", round } ; lines: what each side said, shown as a chat.
   const [convo, setConvo] = useState(null);
   const convoRef = useRef(null);
+  // Cartesia's managed voice agent (full-duplex call), when the server has it on: set on the token once that call is
+  // open, cleared on pause/end. `token.agentMode` (not cleared on pause) is what a resume checks to call back in.
+  const agentCallRef = useRef(null);
   const [lines, setLines] = useState([]);
   const linesRef = useRef([]);
   const sound = useRef(null);
@@ -170,7 +174,7 @@ function useVoiceTab() {
   const setPhase = (token, phase) => {
     if (convoRef.current !== token) return;
     token.phase = phase;
-    setConvo({ phase, round: token.round, ready: !!token.ready });
+    setConvo({ phase, round: token.round, ready: !!token.ready, agentMode: !!token.agentMode });
   };
 
   // ── The live line (phone-call mode) ──
@@ -285,6 +289,14 @@ function useVoiceTab() {
     if (!token || convoRef.current !== token || token.phase === "paused") return;
     setPhase(token, "paused");
     stopQuestion(sound);
+    // The live call has no "hold": a tap mid-call hangs up. "Seguir hablando" calls back in (a fresh call).
+    if (token.agentCall) {
+      const call = token.agentCall;
+      token.agentCall = null;
+      agentCallRef.current = null;
+      call.close();
+      return;
+    }
     // The line closes (nothing is billed while paused); its words so far are already in `said`.
     closeLine(token);
     if (refs.current.voice.active) refs.current.voice.stop();
@@ -300,6 +312,10 @@ function useVoiceTab() {
   const resumeConversation = (token) => {
     if (!token || convoRef.current !== token || token.phase !== "paused") return;
     setStayed(null);
+    if (token.agentMode) {
+      startAgentConversation(token);
+      return;
+    }
     if (token.ready) {
       // "Seguir hablando" after PawPi was done: a few more turns are allowed and PawPi listens again.
       token.ready = false;
@@ -334,6 +350,8 @@ function useVoiceTab() {
   };
   const endConversation = () => {
     closeLine(convoRef.current);
+    agentCallRef.current?.close();
+    agentCallRef.current = null;
     convoRef.current = null;
     setConvo(null);
     stopQuestion(sound);
@@ -365,9 +383,47 @@ function useVoiceTab() {
     writeSaid("");
     clearLines();
     setStayed(null);
+    // Cartesia's managed voice agent (full-duplex, the server's own STT+LLM+TTS): takes over the whole call. Falls back
+    // to the per-turn flow below when the server doesn't have it on, or the call itself fails to open.
+    if (refs.current.info.voiceAgent) {
+      startAgentConversation(token);
+      return;
+    }
     // The line opens while PawPi works out how to open the conversation.
     openLine(token);
     openConversation(token);
+  };
+  // One call on Cartesia's managed voice agent: the server's own STT+LLM+TTS, full duplex, like a phone line. Same
+  // `lines`/`convo` state as the per-turn flow, so the rest of the screen (and Quick add after it) needs no change.
+  const startAgentConversation = (token) => {
+    token.agentMode = true;
+    setPhase(token, "thinking");
+    const call = createAgentCall({
+      language: refs.current.language,
+      petId: refs.current.petId,
+      onLine: (who, text) => {
+        if (convoRef.current === token) addLine(who, text);
+      },
+      onPhase: (phase) => setPhase(token, phase),
+      onDrop: () => {
+        if (convoRef.current === token) pauseConversation(token);
+      },
+    });
+    token.agentCall = call;
+    agentCallRef.current = call;
+    call.open().then((ok) => {
+      if (convoRef.current !== token || token.agentCall !== call) return;
+      if (ok) {
+        setPhase(token, "listening");
+        return;
+      }
+      // The call could not open (server off, offline, busy): fall back to the per-turn flow for this conversation.
+      token.agentMode = false;
+      token.agentCall = null;
+      agentCallRef.current = null;
+      openLine(token);
+      openConversation(token);
+    });
   };
   // PawPi SPEAKS FIRST, and the opening comes from the server (Claude with the pet's file), not from a fixed string:
   // it greets the owner by first name, says what the file is missing and recommends where to start, then asks (Tats,
@@ -462,6 +518,9 @@ function useVoiceTab() {
       sendNote();
       return;
     }
+    // The live call has no way to inject a typed turn mid-call (Cartesia's protocol speaks and listens; it doesn't read
+    // text). The composer stays disabled for the whole call (see `answering` below).
+    if (token.agentMode) return;
     const words = typed.trim();
     if (!words || voice.active) return;
     // PawPi is still talking or thinking: the answer would arrive before its question. Nothing is lost — the words stay
@@ -569,6 +628,11 @@ function useVoiceTab() {
         if (!voice.active && !blocked) resumeConversation(convoRef.current);
         return;
       }
+      // On a live call: a tap hangs up (pauses). There is no "I'm done, answer now" on Cartesia's own turn-taking.
+      if (convoRef.current.agentMode) {
+        pauseConversation(convoRef.current);
+        return;
+      }
       // On the line: a tap means "I'm done", PawPi answers now.
       if (convoRef.current.line && convoRef.current.phase === "listening") {
         endLineTurn(convoRef.current);
@@ -656,12 +720,14 @@ function useVoiceTab() {
     },
     clearDraft: () => (convoRef.current ? setTyped("") : !voice.active && writeSaid("")),
     sendDraft,
-    // Typing answers PawPi instead of logging a note: the composer says so, and Send carries the turn.
-    answering: convo?.phase === "listening" || convo?.phase === "paused",
+    // Typing answers PawPi instead of logging a note: the composer says so, and Send carries the turn. Disabled for the
+    // whole live call (Cartesia's protocol has no way to take a typed turn mid-call).
+    answering: !convo?.agentMode && (convo?.phase === "listening" || convo?.phase === "paused"),
     convo,
     lines,
-    // The words of the turn in progress (a conversation shows them under the status line).
-    liveText: convo?.phase === "listening" ? newWords(said, base.current) : "",
+    // The words of the turn in progress (a conversation shows them under the status line). The live call has no
+    // interim transcript of its own turn (Cartesia's protocol gives a turn's final text only once it has ended).
+    liveText: !convo?.agentMode && convo?.phase === "listening" ? newWords(said, base.current) : "",
     // A paused conversation with something said: "See the form" ends it and opens the form with what it has.
     canFinish: convo?.phase === "paused" && lines.some((l) => l.who === "you"),
     finishPaused: () => convoRef.current && finishConversation(convoRef.current),
@@ -790,9 +856,11 @@ function StatusLine({ tab }) {
   if (tab.convo?.phase === "paused") {
     line = t(tab.convo.ready ? "voiceHome.convo.ready" : "voiceHome.convo.paused");
     testID = "voice-tab-paused";
-  } else if (tab.convo?.phase === "speaking") line = t("voiceHome.convo.speaking");
+  } else if (tab.convo?.phase === "speaking")
+    line = t(tab.convo.agentMode ? "voiceHome.convo.callSpeaking" : "voiceHome.convo.speaking");
   else if (tab.convo?.phase === "thinking") line = t("voiceHome.convo.thinking");
   else if (tab.convo && voice.status === "transcribing") line = t("voiceHome.convo.thinking");
+  else if (tab.convo?.agentMode && tab.convo.phase === "listening") line = t("voiceHome.convo.callListening");
   else if (tab.convo && (voice.listening || tab.convo.phase === "listening")) line = t("voiceHome.convo.listening");
   else if (voice.status === "transcribing") line = t("voiceHome.transcribing");
   else if (voice.status === "starting") line = t("voiceHome.starting");

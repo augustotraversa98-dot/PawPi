@@ -86,6 +86,22 @@ jest.mock("@/utils/smartEntry/liveConversation", () => ({
     return line;
   },
 }));
+// Cartesia's managed voice agent: one full-duplex call for the whole conversation. Faked; its own protocol and audio
+// wiring have their own tests (cartesiaAgentSocket.test.js, voiceAgentCall.test.js).
+let mockAgentCalls = [];
+let mockAgentOpens = true;
+jest.mock("@/utils/smartEntry/voiceAgentCall", () => ({
+  createAgentCall: (handlers) => {
+    const call = {
+      handlers,
+      open: jest.fn(async () => mockAgentOpens),
+      close: jest.fn(async () => {}),
+      isOpen: () => true,
+    };
+    mockAgentCalls.push(call);
+    return call;
+  },
+}));
 const mockSay = jest.fn(async () => {});
 const mockConverse = jest.fn();
 // The opening line is its own call (no turns yet), so a test can set it without disturbing the turn-by-turn answers.
@@ -117,6 +133,8 @@ beforeEach(async () => {
   mockHasLiveAudio = false;
   mockLines = [];
   mockLineOpens = true;
+  mockAgentCalls = [];
+  mockAgentOpens = true;
   mockConverse.mockReset();
   mockConverse.mockResolvedValue({ ok: false, reason: "failed" });
   mockOpening.mockReset();
@@ -796,6 +814,95 @@ describe("phone-call mode (live line)", () => {
       fireEvent.press(screen.getByTestId("voice-tab-mic"));
     });
     await waitFor(() => expect(mockVoice.start).toHaveBeenCalled());
+  });
+});
+
+// Cartesia's managed voice agent on (info.voiceAgent): a tap opens ONE full-duplex call instead of the per-turn flow.
+// Same `lines`/transcript the per-turn flow builds, so Quick add after it needs no change.
+describe("Cartesia's managed voice agent (live call)", () => {
+  beforeEach(() => {
+    mockInfo = { ...mockInfo, voiceAgent: true };
+  });
+  const call = () => mockAgentCalls.at(-1);
+  async function startCall(screen) {
+    await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("voice-tab-mic"));
+    });
+    await waitFor(() => expect(call()?.open).toHaveBeenCalled());
+  }
+
+  test("a tap opens the live call, not the per-turn flow", async () => {
+    const screen = render(<VoiceTab />);
+    await startCall(screen);
+    expect(mockAgentCalls).toHaveLength(1);
+    expect(mockVoice.start).not.toHaveBeenCalled();
+    expect(mockOpening).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByText("On the call… tap to hang up.")).toBeTruthy());
+  });
+
+  test("the call's own turns build the same transcript the per-turn flow would", async () => {
+    const screen = render(<VoiceTab />);
+    await startCall(screen);
+    act(() => call().handlers.onPhase("speaking"));
+    expect(screen.getByText("PawPi is talking… tap to hang up.")).toBeTruthy();
+    act(() => call().handlers.onLine("pawpi", "Hi, how's Rex doing?"));
+    act(() => call().handlers.onPhase("listening"));
+    act(() => call().handlers.onLine("you", "He ate well today"));
+    expect(screen.getByText("Hi, how's Rex doing?")).toBeTruthy();
+    expect(screen.getByText("He ate well today")).toBeTruthy();
+    expect(screen.getByText("On the call… tap to hang up.")).toBeTruthy();
+  });
+
+  test("a tap mid-call hangs up; a second tap calls back in", async () => {
+    const screen = render(<VoiceTab />);
+    await startCall(screen);
+    act(() => call().handlers.onPhase("listening"));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("voice-tab-mic"));
+    });
+    expect(call().close).toHaveBeenCalled();
+    expect(screen.getByTestId("voice-tab-paused")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("voice-tab-mic"));
+    });
+    await waitFor(() => expect(mockAgentCalls).toHaveLength(2));
+    expect(mockAgentCalls[1].open).toHaveBeenCalled();
+  });
+
+  test("leaving the tab hangs up the call", async () => {
+    const screen = render(<VoiceTab />);
+    await startCall(screen);
+    mockFocused = false;
+    setVoice(screen, {});
+    expect(call().close).toHaveBeenCalled();
+  });
+
+  test("typing is disabled for the whole call: Send carries no turn", async () => {
+    const screen = render(<VoiceTab />);
+    await startCall(screen);
+    act(() => call().handlers.onPhase("listening"));
+    expect(screen.getByTestId("voice-tab-send")).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByTestId("voice-tab-send")));
+    expect(mockConverse).not.toHaveBeenCalled();
+  });
+
+  test("the call drops on its own: the conversation pauses, not ends", async () => {
+    const screen = render(<VoiceTab />);
+    await startCall(screen);
+    act(() => call().handlers.onPhase("listening"));
+    act(() => call().handlers.onDrop());
+    expect(screen.getByTestId("voice-tab-paused")).toBeTruthy();
+  });
+
+  test("the call fails to open: falls back to the per-turn flow", async () => {
+    mockAgentOpens = false;
+    const screen = render(<VoiceTab />);
+    await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("voice-tab-mic"));
+    });
+    await waitFor(() => expect(mockOpening).toHaveBeenCalled());
   });
 });
 

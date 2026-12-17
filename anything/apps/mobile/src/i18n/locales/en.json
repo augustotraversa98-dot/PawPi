@@ -137,6 +137,8 @@
       "notHeard": "I couldn't hear you. Whenever you're ready, tap to try again.",
       "speaking": "PawPi is talking… tap to answer now.",
       "listening": "I'm listening. Take your time; tap when you're done.",
+      "callSpeaking": "PawPi is talking… tap to hang up.",
+      "callListening": "On the call… tap to hang up.",
       "thinking": "One moment…",
       "you": "You",
       "paused": "Paused, so nothing is spent while you think.",

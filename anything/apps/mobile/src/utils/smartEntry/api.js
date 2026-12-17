@@ -6,7 +6,7 @@ import { Platform } from "react-native";
 export const MAX_TEXT_LENGTH = 2000;
 
 export const DEFAULT_MAX_SECONDS = 60;
-const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true, dailyTakes: null, speak: false, live: false };
+const OFF = { enabled: false, voice: false, voiceProvider: null, maxSeconds: DEFAULT_MAX_SECONDS, voiceAllowed: true, dailyTakes: null, speak: false, live: false, voiceAgent: false };
 
 /**
  * { enabled, voice, voiceProvider, maxSeconds }. A 404 is the server's "off"; any other problem throws (the caller then
@@ -32,6 +32,9 @@ export async function fetchSmartEntryStatus() {
     speak: enabled && data?.speak === true,
     // Live voice (words while you talk, Veterinary Mode): only with a recording provider. false from an older server.
     live: enabled && data?.voice === true && data?.live === true,
+    // Cartesia's managed voice agent (the Voice tab's live call), instead of the per-turn conversation. false from an
+    // older server, or while the live audio module this build needs (liveAudio.loadLiveAudio) is absent.
+    voiceAgent: enabled && data?.voiceAgent === true,
   };
 }
 
@@ -211,6 +214,50 @@ export async function reportLiveUsage({ seconds, ok }) {
     });
   } catch {
     // Offline: the meter misses one take.
+  }
+}
+
+/**
+ * Cartesia's managed voice agent: ask PawPi's server to open ONE call. The server mints a call-bound session carrying the
+ * owner's and pet's first names as dynamic variables, so the agent has them from the first word. NEVER throws.
+ * @returns {Promise<{ ok: true, url: string, token: string, callId: string|null } | { ok: false, reason: "offline"|"busy"|"disabled"|"failed" }>}
+ */
+export async function requestAgentSession({ petId, locale }) {
+  let res;
+  try {
+    res = await fetch("/api/smart-entry/voice-agent/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ petId, locale: locale === "en" ? "en" : "es" }),
+    });
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+  if (res.status === 429) return { ok: false, reason: "busy" };
+  if (res.status === 404 || res.status === 403 || res.status === 503) return { ok: false, reason: "disabled" };
+  if (!res.ok) return { ok: false, reason: "failed" };
+  try {
+    const data = await res.json();
+    if (typeof data?.url !== "string" || !data.url.startsWith("wss://") || typeof data?.token !== "string" || !data.token) {
+      return { ok: false, reason: "failed" };
+    }
+    return { ok: true, url: data.url, token: data.token, callId: typeof data?.callId === "string" ? data.callId : null };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/** Once a call ends, ask the server to delete its transcript and recording at Cartesia. Fire and forget: NEVER throws. */
+export async function endAgentSession(callId) {
+  if (!callId) return;
+  try {
+    await fetch("/api/smart-entry/voice-agent/end", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ callId }),
+    });
+  } catch {
+    // Offline: Cartesia keeps that one transcript a little longer (the server itself retries once too).
   }
 }
 
