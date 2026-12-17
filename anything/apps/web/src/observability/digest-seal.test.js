@@ -103,6 +103,15 @@ describe('health-digest workflow safety', () => {
     expect(wf).toContain('--out "$RUNNER_TEMP/digest.md" > /dev/null'); // the digest is never printed in clear
     expect(wf).not.toMatch(/cat .*digest\.md/);
   });
+  it('the digest step does not run under -e, so a Grafana hiccup still seals a fallback digest', () => {
+    const step = wf.slice(wf.indexOf("- name: Digest, sealed to the caller's key"));
+    const shell = /\n {8}shell: (.+)/.exec(step);
+    expect(shell, 'the step must declare its own shell; the GitHub default is `bash -e`').not.toBeNull();
+    expect(shell[1]).toMatch(/^bash\b/);
+    expect(shell[1]).not.toMatch(/(^|\s)-[a-zA-Z]*e/); // a short option with e (-e, -eo pipefail) aborts before the fallback and the seal
+    expect(step).toContain('Live metrics unavailable (digest exit $rc).');
+    expect(step).toContain('exit $sealed');
+  });
   it('no input is interpolated into the shell script', () => {
     const run = wf.slice(wf.indexOf('run: |'));
     expect(run).not.toContain('${{');
