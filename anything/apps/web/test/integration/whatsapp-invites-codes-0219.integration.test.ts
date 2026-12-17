@@ -1,4 +1,4 @@
-// Migration 0221 on real Postgres, at the level of its functions: an invitation sent by WhatsApp asks for the end of the
+// Migration 0219 on real Postgres, at the level of its functions: an invitation sent by WhatsApp asks for the end of the
 // phone, email ones work as before, bookings get a code of their own, and the undo script runs.
 
 import { createHash } from 'node:crypto';
@@ -122,15 +122,15 @@ it('can be undone, and applied again', async () => {
   await create('5555');
   await raw
     .begin(async (tx) => {
-      await tx.unsafe(file('../rollback_0221.sql'));
+      await tx.unsafe(file('../rollback_0219.sql'));
       const [{ left }] = await tx`select count(*)::int as left from information_schema.columns
         where table_schema = 'public' and column_name in ('booking_code', 'external_number', 'phone_last4')`;
       expect(left).toBe(0);
       const before = await tx.unsafe(file('../verify_0215.sql'));
       expect(before.filter((r: any) => r.status !== 'PASS')).toEqual([]);
-      expect((await tx.unsafe(file('../verify_0221.sql'))).some((r: any) => r.status !== 'PASS')).toBe(true);
-      await tx.unsafe(file('0221_whatsapp_invites_booking_codes.sql'));
-      const after = await tx.unsafe(file('../verify_0221.sql'));
+      expect((await tx.unsafe(file('../verify_0219.sql'))).some((r: any) => r.status !== 'PASS')).toBe(true);
+      await tx.unsafe(file('0219_whatsapp_invites_booking_codes.sql'));
+      const after = await tx.unsafe(file('../verify_0219.sql'));
       expect(after.filter((r: any) => r.status !== 'PASS')).toEqual([]);
       throw new Error('undo the test');
     })
