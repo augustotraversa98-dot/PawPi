@@ -145,18 +145,20 @@ describe("ProviderCalendar, appointments from another system", () => {
     expect(screen.getByLabelText("Status")).toHaveValue("");
   });
 
-  it("goes straight to a month", () => {
+  it("goes straight to a day", () => {
     useProviderBookingsCalendar.mockReturnValue({ data: [] });
     render(<ProviderCalendar providerId={3} initialAnchor={ANCHOR} />);
     fireEvent.click(screen.getByLabelText("Jump to a month"));
     fireEvent.click(screen.getByRole("button", { name: "2026" }));
     fireEvent.click(screen.getByRole("button", { name: "Feb" }));
-    expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2026-01-26", "2026-02-02");
+    fireEvent.click(screen.getByRole("button", { name: "12" }));
+    expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2026-02-09", "2026-02-16");
     expect(screen.getByLabelText("Jump to a month")).toHaveTextContent("Feb 2026");
     fireEvent.click(screen.getByLabelText("Jump to a month"));
     fireEvent.click(screen.getByRole("button", { name: "2025" }));
     fireEvent.click(screen.getByRole("button", { name: "Feb" }));
-    expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2025-01-27", "2025-02-03");
+    fireEvent.click(screen.getByRole("button", { name: "3" }));
+    expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2025-02-03", "2025-02-10");
   });
 });
 

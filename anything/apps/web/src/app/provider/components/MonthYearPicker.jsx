@@ -12,14 +12,21 @@ function monthShort(lang) {
   });
 }
 
+// Monday-first, to match weekdayIndex() used elsewhere in the calendar.
+function weekdayShort(lang) {
+  const format = new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en-US", { weekday: "short" });
+  return Array.from({ length: 7 }, (_, i) => format.format(new Date(2026, 0, 5 + i)).replace(/\.$/, ""));
+}
+
 const CELL = "rounded-lg px-2 py-2 text-sm font-semibold hover:bg-[#FFF1E2]";
 
-/** Tap "Dec 2026" to jump straight to a year, then a month — instead of paging week by week. */
+/** Tap "Dec 2026" to jump straight to a year, then a month, then a day — instead of paging week by week. */
 export default function MonthYearPicker({ anchor, lang, t, onJump }) {
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState("year"); // "year" | "month"
+  const [step, setStep] = useState("year"); // "year" | "month" | "day"
   const [rangeStart, setRangeStart] = useState(anchor.getFullYear() - 11);
   const [pickYear, setPickYear] = useState(anchor.getFullYear());
+  const [pickMonth, setPickMonth] = useState(anchor.getMonth());
   const boxRef = useRef(null);
 
   useEffect(() => {
@@ -35,11 +42,14 @@ export default function MonthYearPicker({ anchor, lang, t, onJump }) {
     setStep("year");
     setRangeStart(anchor.getFullYear() - 11);
     setPickYear(anchor.getFullYear());
+    setPickMonth(anchor.getMonth());
     setOpen(true);
   };
 
   const label = new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en-US", { month: "short", year: "numeric" }).format(anchor);
   const years = Array.from({ length: YEARS_PER_PAGE }, (_, i) => rangeStart + i);
+  const daysInMonth = new Date(pickYear, pickMonth + 1, 0).getDate();
+  const leadingBlanks = (new Date(pickYear, pickMonth, 1).getDay() + 6) % 7;
 
   return (
     <div ref={boxRef} className="relative">
@@ -94,7 +104,7 @@ export default function MonthYearPicker({ anchor, lang, t, onJump }) {
                 ))}
               </div>
             </>
-          ) : (
+          ) : step === "month" ? (
             <>
               <div className="mb-2 flex items-center justify-between">
                 <button
@@ -123,8 +133,8 @@ export default function MonthYearPicker({ anchor, lang, t, onJump }) {
                     key={name}
                     type="button"
                     onClick={() => {
-                      onJump(pickYear, month);
-                      setOpen(false);
+                      setPickMonth(month);
+                      setStep("day");
                     }}
                     className={CELL}
                     style={
@@ -134,6 +144,72 @@ export default function MonthYearPicker({ anchor, lang, t, onJump }) {
                     }
                   >
                     {name}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mb-2 flex items-center justify-between">
+                <button
+                  type="button"
+                  aria-label={t.previous}
+                  onClick={() => {
+                    if (pickMonth === 0) {
+                      setPickYear((y) => y - 1);
+                      setPickMonth(11);
+                    } else {
+                      setPickMonth((m) => m - 1);
+                    }
+                  }}
+                  className="rounded-lg p-1 text-[#7A6254] hover:bg-[#FFF1E2]"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={() => setStep("month")} className="text-sm font-semibold capitalize text-[#3B241B] underline">
+                  {monthShort(lang)[pickMonth]} {pickYear}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t.next}
+                  onClick={() => {
+                    if (pickMonth === 11) {
+                      setPickYear((y) => y + 1);
+                      setPickMonth(0);
+                    } else {
+                      setPickMonth((m) => m + 1);
+                    }
+                  }}
+                  className="rounded-lg p-1 text-[#7A6254] hover:bg-[#FFF1E2]"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[#B6A89C]">
+                {weekdayShort(lang).map((name, i) => (
+                  <span key={i}>{name}</span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {Array.from({ length: leadingBlanks }, (_, i) => (
+                  <span key={`blank-${i}`} />
+                ))}
+                {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => {
+                      onJump(pickYear, pickMonth, day);
+                      setOpen(false);
+                    }}
+                    className={CELL.replace("px-2", "px-1")}
+                    style={
+                      day === anchor.getDate() && pickMonth === anchor.getMonth() && pickYear === anchor.getFullYear()
+                        ? { backgroundColor: COLORS.coral, color: "#fff" }
+                        : { color: "#3B241B" }
+                    }
+                  >
+                    {day}
                   </button>
                 ))}
               </div>
