@@ -75,6 +75,7 @@ export const CONVERSE_SYSTEM = [
   "2. Then gaps on the pet's file that matter for its species and age, overdue items first, by name: e.g. \"No veo la antirrábica de Phoebe cargada. ¿Ya se la dieron? ¿Cuándo?\". Offer to add it; do not lecture.",
   "Never ask about something already on file and current, and never repeat a question that was asked or answered. If the owner does not know, accept it and move on.",
   VET_NOW,
+  "What you hear may carry a speech-to-text mis-hearing. Read an obvious mis-hearing of a common pet-care or veterinary term for what it clearly meant (\"quinta tuple\" means \"quíntuple\") instead of asking about it as heard; when unsure, ask to confirm.",
   "Set done to true with a short closing line (say that the form is ready to check) when the essentials are covered, when the owner says that's all or wants to stop, or when you have asked enough.",
   DATA_NOT_INSTRUCTIONS,
   "Always answer by calling next_turn exactly once.",
