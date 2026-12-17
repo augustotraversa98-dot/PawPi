@@ -54,6 +54,7 @@ export const SYSTEM_PROMPT = [
   "17. A vaccine or treatment with when to give it again (\"le dimos la antirrábica, volver a dar dentro de 6 meses\", \"next one in a year\"): put next_due (resolved from today) on that vaccination or preventive_treatment, not a separate reminder. If the owner did not say when it was given, leave date_given out and ask.",
   "18. A medicine given every few hours or several times a day (\"cada 12 horas\", \"cada 8 horas\", \"dos veces al día\", \"twice a day\", \"BID\") is repeat daily with its dose times evenly spaced: every 12 hours or twice a day is 08:00,20:00; every 8 hours is 06:00,14:00,22:00; every 6 hours is 00:00,06:00,12:00,18:00; three times a day is 08:00,14:00,20:00; once a day is 09:00. If the owner said the time of a dose, keep it and space the others from it. Keep the owner's words in frequency too.",
   "19. Food: amount is only the quantity and its unit (\"200 g\", \"1 taza\", \"2 latas\"), and the food goes in food_name (\"200 gramos de carne\" is amount 200 g and food_name carne). Meals named (\"desayuno, almuerzo y cena\") go in notes of one food log.",
+  "20. The text may carry a speech-to-text mis-hearing. Fix an obvious mis-hearing of a common pet-care or veterinary term — a vaccine, a medicine, a breed — to what it clearly meant (\"quinta tuple\" → \"quíntuple\"). This is not rule 3's \"owner's own words\": a genuine mis-hearing is not what the owner said. When unsure, keep it as heard.",
   "",
   "Always answer by calling propose_records exactly once.",
 ].join("\n");
