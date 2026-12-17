@@ -6,14 +6,22 @@ import { render, screen, fireEvent, within, act } from "@testing-library/react";
 // distinct pet names already exposed by bookings, each linking into the gated
 // record.
 const navigateMock = vi.fn();
-vi.mock("react-router", () => ({
+vi.mock("react-router", async () => {
+  const { useState } = await vi.importActual("react");
+  return {
+  // The list keeps its search, filters and page in the address: a plain state stands in for it here.
+  useSearchParams: () => {
+    const [params, setParams] = useState(() => new URLSearchParams(globalThis.listAddress ?? ""));
+    return [params, (next) => setParams((now) => new URLSearchParams(typeof next === "function" ? next(now) : next))];
+  },
   useNavigate: () => navigateMock,
   Link: ({ to, children, ...p }) => (
     <a href={to} {...p}>
       {children}
     </a>
   ),
-}));
+  };
+});
 vi.mock("../hooks/useProviders", () => ({
   useProviderBookings: vi.fn(),
   useSharedPets: vi.fn(),
@@ -311,10 +319,20 @@ describe("the clinic's own patients", () => {
     expect(screen.queryByText("Rocky")).toBeNull();
   });
 
+  it("keeps the filter, the tab and the page in the address, so Back returns to them", () => {
+    setOwn([]);
+    globalThis.listAddress = "missing=1&page=4&tab=own&sort=recent";
+    render(<ProviderClinical providerId={3} />);
+    delete globalThis.listAddress;
+    expect(useClinicRecordsPage).toHaveBeenLastCalledWith(3, "", "recent", true, 3, 10);
+  });
+
   it("shows only the shared pets when only those match the search", () => {
     setBookings([{ id: 1, pet_id: 55, pet_name: "Rex" }]);
     setOwn([]);
-    render(<ProviderClinical providerId={3} initialQuery="rex" />);
+    globalThis.listAddress = "q=rex"; // as the panel search opens it: /provider/clinical?q=rex
+    render(<ProviderClinical providerId={3} />);
+    delete globalThis.listAddress;
     expect(useClinicRecordsPage).toHaveBeenCalledWith(3, "rex", "name", false, 0, 10);
     expect(screen.getByText("Rex")).toBeInTheDocument();
     expect(screen.queryByText("No pets match")).toBeNull();

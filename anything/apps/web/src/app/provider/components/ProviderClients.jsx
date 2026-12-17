@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { Contact, Mail, MessageCircle, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useCancelInvite, useClinicClientsPage, useInviteClient, useSaveClient } from "../hooks/useClinicClients";
 import Pager, { PAGE_SIZES } from "./Pager";
+import { useListParams, useListSearch } from "../lib/useListParams";
 import { ClinicDialog, Missing, MissingFilter } from "./ClinicDialog";
 import ClinicImport from "./ClinicImport";
 import WhatsappDialog from "./WhatsappDialog";
@@ -196,21 +197,18 @@ const savedSize = () => {
   }
 };
 
-export default function ProviderClients({ providerId, initialQuery = "" }) {
+export default function ProviderClients({ providerId }) {
   const { t, lang } = useProviderCopy(clientsCopy);
-  const [typed, setTyped] = useState(initialQuery);
-  const [q, setQ] = useState(initialQuery.trim());
+  // The search, the filter and the page are in the address: back from a client's page, the list is as it was left.
+  const [{ q, missing: missingParam, page }, setList] = useListParams({ q: "", missing: "" });
+  const [typed, setTyped] = useListSearch(q, setList);
+  const missing = missingParam === "1";
+  const setMissing = (on) => setList({ missing: on ? "1" : "", page: 0 });
+  const setPage = (next) => setList({ page: next });
   const [inviting, setInviting] = useState(null);
   const [editing, setEditing] = useState(null);
   const [writing, setWriting] = useState(null);
-  const [missing, setMissing] = useState(false);
-  const [page, setPage] = useState(0);
   const [size, setSize] = useState(savedSize);
-  useEffect(() => {
-    const timer = setTimeout(() => setQ(typed.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [typed]);
-  useEffect(() => setPage(0), [q, missing]);
 
   const list = useClinicClientsPage(providerId, q, missing, page, size);
   const cancel = useCancelInvite(providerId);

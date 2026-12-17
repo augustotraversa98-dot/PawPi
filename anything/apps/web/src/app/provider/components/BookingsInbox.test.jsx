@@ -6,14 +6,22 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 const navigateMock = vi.fn();
 const familyMock = vi.fn();
 const saveMock = vi.fn();
-vi.mock("react-router", () => ({
+vi.mock("react-router", async () => {
+  const { useState } = await vi.importActual("react");
+  return {
+  // The list keeps its search, filters and page in the address: a plain state stands in for it here.
+  useSearchParams: () => {
+    const [params, setParams] = useState(() => new URLSearchParams());
+    return [params, (next) => setParams((now) => new URLSearchParams(typeof next === "function" ? next(now) : next))];
+  },
   useNavigate: () => navigateMock,
   Link: ({ to, children, ...props }) => (
     <a href={to} {...props}>
       {children}
     </a>
   ),
-}));
+  };
+});
 vi.mock("../hooks/useProviders", () => ({
   useProviderBookings: vi.fn(),
   useBookingAction: vi.fn(),

@@ -1,4 +1,3 @@
-import { useSearchParams } from "react-router";
 import ProviderShell from "../components/ProviderShell";
 import BookingsInbox from "../components/BookingsInbox";
 
@@ -6,12 +5,10 @@ import BookingsInbox from "../components/BookingsInbox";
 // provider context and hands the resolved providerId to the screen via a
 // render-prop, so the inbox never renders without a valid provider.
 export default function ProviderBookingsPage() {
-  // ?q= comes from the panel search: the list opens already filtered (key: a new search remounts it).
-  const [params] = useSearchParams();
-  const q = params.get("q") ?? "";
+  // ?q= (from the panel search), the filters and the page are read from the address by the list itself.
   return (
     <ProviderShell active="bookings">
-      {(providerId) => <BookingsInbox key={q} providerId={providerId} initialQuery={q} />}
+      {(providerId) => <BookingsInbox key={providerId} providerId={providerId} />}
     </ProviderShell>
   );
 }

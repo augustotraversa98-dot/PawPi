@@ -44,6 +44,7 @@ import { serverErrorMessage } from "../i18n/lib/serverError";
 import AppointmentDialog from "./AppointmentDialog";
 import InfoTip from "./InfoTip";
 import Pager, { PAGE_SIZES } from "./Pager";
+import { useListParams } from "../lib/useListParams";
 
 // Display name for a staff member, falling back to username then a raw id.
 function staffName(member, fallbackId, t) {
@@ -124,14 +125,15 @@ function createdSortKey(b) {
 
 const columnHelper = createColumnHelper();
 
-export default function BookingsInbox({ providerId, initialQuery = "" }) {
+export default function BookingsInbox({ providerId }) {
   const { t, lang } = useProviderCopy(bookingsCopy);
   const errorText = (err, fallback) =>
     serverErrorMessage(err, lang, fallback, bookingsCopy);
   const navigate = useNavigate();
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [search, setSearch] = useState(initialQuery);
-  const [sortBy, setSortBy] = useState("appointment");
+  // The search, the order, the status and the page are in the address: back from a record, the list is as it was left.
+  const [list, setList] = useListParams({ q: "", sort: "appointment", status: "all" });
+  const { q: search, sort: sortBy, status: statusFilter, page: asked } = list;
+  const setAsked = (next) => setList({ page: next });
   const bookingStatus = statusFilter === "all" ? undefined : statusFilter;
 
   const {
@@ -144,7 +146,6 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
   // The appointments the clinic brought from its previous system, listed with the PawPi ones.
   const imported = useImportedBookings(providerId);
   const [size, setSize] = useState(savedSize);
-  const [asked, setAsked] = useState(0); // the page asked for, counting from 0
   const [editing, setEditing] = useState(null); // the imported appointment being corrected
 
   // The provider's IANA zone (providers.time_zone) so a booking's `start_at`
@@ -620,10 +621,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
               aria-label={t.searchAria}
               placeholder={t.searchPlaceholder}
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setAsked(0);
-              }}
+              onChange={(e) => setList({ q: e.target.value, page: 0 })}
               className="w-full rounded-xl border-2 border-[#FFD9B3] bg-white py-2 pl-9 pr-3 text-sm font-medium text-[#3B241B] outline-none focus:border-[#FF6F61]"
             />
           </div>
@@ -634,10 +632,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
             id="booking-sort"
             aria-label={t.sortAria}
             value={sortBy}
-            onChange={(e) => {
-              setSortBy(e.target.value);
-              setAsked(0);
-            }}
+            onChange={(e) => setList({ sort: e.target.value, page: 0 })}
             className="rounded-xl border-2 border-[#FFD9B3] bg-white px-3 py-2 text-sm font-semibold text-[#3B241B] outline-none focus:border-[#FF6F61]"
           >
             {SORT_OPTIONS.map((value) => (
@@ -656,10 +651,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
             id="booking-status-filter"
             aria-label={t.statusAria}
             value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setAsked(0);
-            }}
+            onChange={(e) => setList({ status: e.target.value, page: 0 })}
             className="rounded-xl border-2 border-[#FFD9B3] bg-white px-3 py-2 text-sm font-semibold text-[#3B241B] outline-none focus:border-[#FF6F61]"
           >
             {STATUS_FILTERS.map((value) => (

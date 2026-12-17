@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   Stethoscope,
@@ -26,6 +26,7 @@ import { serverErrorMessage } from "../i18n/lib/serverError";
 import ClinicalShareOffers from "./ClinicalShareOffers";
 import ClinicPatients from "./ClinicPatients";
 import Pager, { PAGE_SIZES } from "./Pager";
+import { useListParams, useListSearch } from "../lib/useListParams";
 import { MissingFilter } from "./ClinicDialog";
 import { useClinicRecordsPage } from "../hooks/useClinicRecords";
 
@@ -78,25 +79,27 @@ const savedOwnSize = () => {
 // The second tab lists only the DISTINCT pets the provider already sees — through bookings, or because the family shared the record (with or without a
 // booking) — one row per pet, saying why each is listed. It surfaces NO medical data; the record itself opens
 // under assertCareAccess.
-export default function ProviderClinical({ providerId, initialQuery = "" }) {
+export default function ProviderClinical({ providerId }) {
   const { data: bookings, isLoading, isError, error } = useProviderBookings(providerId);
   const { t, lang } = useProviderCopy(clinicalCopy);
   const shared = useSharedPets(providerId);
   const sharedPets = shared.data ?? [];
 
-  const [query, setQuery] = useState(initialQuery);
+  // The search, the order, the filter, the tab and the page are in the address: back from a record, the list is as
+  // it was left.
+  const [list, setList] = useListParams({ q: "", sort: "name", missing: "", tab: "all" });
+  const [query, setQuery] = useListSearch(list.q, setList);
+  const typed = list.q; // what the server is asked for, once typing stops
+  const { sort, tab } = list;
+  const setSort = (next) => setList({ sort: next, page: 0 });
+  const setTab = (next) => setList({ tab: next });
+  const missing = list.missing === "1";
+  const setMissing = (on) => setList({ missing: on ? "1" : "", page: 0 });
+  const ownPage = list.page;
+  const setOwnPage = (next) => setList({ page: next });
   const requestAccess = useRequestAccess(providerId);
   const [requested, setRequested] = useState(() => new Set()); // pet ids asked for in this visit
-  const [sort, setSort] = useState("name");
-  const [typed, setTyped] = useState(initialQuery.trim()); // what the server is asked for, once typing stops
-  useEffect(() => {
-    const timer = setTimeout(() => setTyped(query.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [query]);
-  const [missing, setMissing] = useState(false); // only the clinic's patients with something to complete
-  const [ownPage, setOwnPage] = useState(0);
   const [ownSize, setOwnSize] = useState(savedOwnSize);
-  useEffect(() => setOwnPage(0), [typed, sort, missing]);
   const own = useClinicRecordsPage(providerId, typed, sort, missing, ownPage, ownSize);
   const incomplete = own.data?.incomplete ?? 0;
   const ownTotal = own.data?.total ?? 0;
@@ -109,7 +112,6 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
       // Private browsing: it is only not remembered.
     }
   };
-  const [tab, setTab] = useState("all");
   const searchId = useId();
   const sortId = useId();
 
