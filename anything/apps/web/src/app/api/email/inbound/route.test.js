@@ -11,6 +11,8 @@ import { setCurrentUserId } from "@/app/api/utils/requestContext";
 import { safeNotifyIsolated } from "@/app/api/utils/notify";
 import { listInboundAttachments, downloadAttachment } from "@/app/api/utils/email/inbound";
 import { storeInboundAttachment } from "@/app/api/utils/email/inboundStore";
+import { sendEmail } from "@/app/api/utils/email";
+import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 
 vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn() }));
 vi.mock("@/app/api/utils/requestContext", () => ({
@@ -20,6 +22,7 @@ vi.mock("@/app/api/utils/requestContext", () => ({
 vi.mock("@/app/api/utils/notify", () => ({ safeNotifyIsolated: vi.fn(async () => 1) }));
 vi.mock("@/app/api/utils/rateLimit", () => ({ enforceRateLimit: vi.fn(async () => null) }));
 vi.mock("@/app/api/utils/email/inboundStore", () => ({ storeInboundAttachment: vi.fn() }));
+vi.mock("@/app/api/utils/email", () => ({ sendEmail: vi.fn(async () => ({ sent: true, id: "m_1" })) }));
 vi.mock("@/app/api/utils/email/inbound", async (importOriginal) => {
   const real = await importOriginal();
   return { ...real, listInboundAttachments: vi.fn(), downloadAttachment: vi.fn() };
@@ -55,9 +58,10 @@ const RECEIVED = {
 };
 
 /** sql`` is one mock for every statement: answer by what the statement asks for. */
-function sqlAnswers({ address = { pet_id: 3, owner_user_id: 7 }, documentId = 55 } = {}) {
+function sqlAnswers({ address = { pet_id: 3, owner_user_id: 7 }, documentId = 55, known = false } = {}) {
   sql.mockImplementation(async (strings) => {
     const text = Array.isArray(strings) ? strings.join(" ") : String(strings);
+    if (text.includes("app_inbound_address_known")) return [{ known }];
     if (text.includes("app_inbound_address_pet")) return address ? [address] : [];
     if (text.includes("INSERT INTO vet_documents")) return [{ id: documentId }];
     if (text.includes("INSERT INTO pet_record_imports")) return [{ id: 99 }];
@@ -78,6 +82,8 @@ beforeEach(() => {
   vi.stubEnv("EMAIL_INBOUND_SECRET", SECRET);
   vi.stubEnv("EMAIL_INBOUND_DOMAIN", DOMAIN);
   sqlAnswers();
+  enforceRateLimit.mockImplementation(async () => null);
+  sendEmail.mockResolvedValue({ sent: true, id: "m_1" });
   listInboundAttachments.mockResolvedValue([
     { id: "a1", filename: "certificate.pdf", content_type: "application/pdf", download_url: "https://cdn/1" },
   ]);
@@ -186,5 +192,66 @@ describe("POST /api/email/inbound", () => {
     const res = await POST(delivery(RECEIVED));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, error: "handling_failed" });
+  });
+
+  // ── Expiry (0224) ──────────────────────────────────────────────────────────
+  // The failure this prevents: the clinic forwards a certificate to last month's address, the vendor takes delivery
+  // before we are asked anything, and the record goes nowhere with nobody told.
+
+  it("tells the sender when the address was real but has expired", async () => {
+    sqlAnswers({ address: null, known: true });
+    const res = await POST(delivery(RECEIVED));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, ignored: "expired_address", told: true });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const sent = sendEmail.mock.calls[0][0];
+    expect(sent.to).toBe("vet@clinic.example");
+    expect(sent.headers).toEqual({ "Auto-Submitted": "auto-replied" });
+    // Nothing of the owner's is in it: not the pet, not a name, not a date.
+    expect(`${sent.subject} ${sent.text}`).not.toContain("Buddy");
+    // And nothing was fetched or stored for an address that no longer works.
+    expect(listInboundAttachments).not.toHaveBeenCalled();
+    expect(storeInboundAttachment).not.toHaveBeenCalled();
+  });
+
+  it("says nothing at all about an address that was never issued", async () => {
+    sqlAnswers({ address: null, known: false });
+    const res = await POST(delivery(RECEIVED));
+
+    expect(await res.json()).toEqual({ ok: true, ignored: "unknown_address" });
+    // A guess must stay indistinguishable from a real address with nothing to say: a reply would let somebody fish.
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("does not answer a machine, which is how a mail loop starts", async () => {
+    sqlAnswers({ address: null, known: true });
+    const res = await POST(
+      delivery({ ...RECEIVED, data: { ...RECEIVED.data, from: "no-reply@clinic.example" } }),
+    );
+
+    expect(await res.json()).toEqual({ ok: true, ignored: "expired_address" });
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("tells one address only so often, so a re-sent stack is answered once", async () => {
+    sqlAnswers({ address: null, known: true });
+    enforceRateLimit.mockImplementation(async (bucket) =>
+      bucket === "inbound_expired_notice" ? Response.json({ error: "rate_limited" }, { status: 429 }) : null,
+    );
+
+    const res = await POST(delivery(RECEIVED));
+    // Still a 200 to the vendor: the notice is a courtesy, not the point of the request.
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, ignored: "expired_address" });
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("counts a message against its own dog, not against everybody", async () => {
+    await POST(delivery(RECEIVED));
+    const buckets = enforceRateLimit.mock.calls.map(([bucket, , opts]) => [bucket, opts?.subject]);
+    expect(buckets).toContainEqual(["inbound_email", "inbound-email:pet:3"]);
+    // The whole-feature ceiling is still there, and still checked before anything is looked up.
+    expect(buckets).toContainEqual(["inbound_email_all_daily", "inbound-email:all"]);
   });
 });

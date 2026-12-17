@@ -151,3 +151,93 @@ export async function downloadAttachment(attachment, fetchImpl = fetch) {
   const bytes = new Uint8Array(await res.arrayBuffer());
   return bytes.byteLength > 0 && bytes.byteLength <= INBOUND_LIMITS.maxBytes ? bytes : null;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TELLING A SENDER THEIR ADDRESS HAS EXPIRED (0224).
+//
+// An expiring address would otherwise lose records silently, which is the one thing this feature must never do: the
+// vendor takes delivery before PawPi is asked anything, so an expired address cannot be refused at the door, and the
+// clinic that sends a certificate three weeks late hears nothing at all. So we answer — but ONLY for a token that was
+// really issued (app_inbound_address_known). A guessed address still gets the same silence it always got.
+
+/** How long an address may last. The owner picks one; anything else is not offered. */
+export const INBOUND_EXPIRY_DAYS = Object.freeze([7, 30, 90]);
+/** What a new address gets when the owner has not said otherwise — long enough to forward a stack of old paperwork. */
+export const DEFAULT_INBOUND_EXPIRY_DAYS = 30;
+
+/** One of the offered lifetimes, or null. Strings are accepted because this comes off a request body. */
+export function expiryDaysFrom(value, fallback = DEFAULT_INBOUND_EXPIRY_DAYS) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return INBOUND_EXPIRY_DAYS.includes(n) ? n : fallback;
+}
+
+// Headers that mean "this was sent by a machine". Replying to one of these is how a mail loop starts: our notice
+// bounces off their auto-responder, which bounces off ours, a few thousand times.
+const AUTOMATED_HEADERS = /^(auto-submitted|x-auto-response-suppress|list-unsubscribe|list-id|precedence)$/i;
+const AUTOMATED_SENDERS = /(^|[.\-_+])(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce[sd]?|notifications?)@/i;
+
+/** The message's headers as a flat lowercase map, whichever shape the vendor used. */
+function headerMap(raw) {
+  const out = {};
+  if (Array.isArray(raw)) {
+    for (const h of raw) {
+      const name = String(h?.name || "").toLowerCase();
+      if (name) out[name] = String(h?.value ?? "");
+    }
+  } else if (raw && typeof raw === "object") {
+    for (const [k, v] of Object.entries(raw)) out[String(k).toLowerCase()] = String(v ?? "");
+  }
+  return out;
+}
+
+/**
+ * Is it safe and useful to tell this sender their address has expired?
+ *
+ * No to anything automated (a loop), no to our own domains (we would be writing to ourselves), and no when there is
+ * no human address to answer. The caller has already established that the token was a real one.
+ */
+export function shouldTellSender({ from, headers, domain, sendingDomain } = {}) {
+  const raw = String(from || "").trim().toLowerCase();
+  const address = raw.includes("<") ? raw.slice(raw.lastIndexOf("<") + 1, raw.lastIndexOf(">")) : raw;
+  if (!address || !address.includes("@") || /\s/.test(address)) return null;
+  if (AUTOMATED_SENDERS.test(address)) return null;
+
+  const at = address.lastIndexOf("@");
+  const host = address.slice(at + 1);
+  // Never answer ourselves: the receiving domain, the sending domain, or anything under them.
+  for (const ours of [domain, sendingDomain]) {
+    const d = String(ours || "").toLowerCase();
+    if (d && (host === d || host.endsWith(`.${d}`) || d.endsWith(`.${host}`))) return null;
+  }
+
+  const map = headerMap(headers);
+  for (const [name, value] of Object.entries(map)) {
+    if (!AUTOMATED_HEADERS.test(name)) continue;
+    // `Auto-Submitted: no` is the one value that means "a person sent this".
+    if (name.toLowerCase() === "auto-submitted" && value.trim().toLowerCase() === "no") continue;
+    if (name.toLowerCase() === "precedence" && !/bulk|list|junk|auto/i.test(value)) continue;
+    return null;
+  }
+  return address;
+}
+
+/**
+ * What that reply says. Both languages in one message, like a 429: the clinic's language is unknown and guessing it
+ * from an email address is worse than saying it twice.
+ *
+ * It names no pet, no owner and no date — someone who wrote to the address already knows the address, and nothing
+ * more is theirs to learn.
+ */
+export function expiredNotice() {
+  return {
+    subject: "This PawPi address has expired / Esta dirección de PawPi venció",
+    text: [
+      "Esta dirección de PawPi venció y ya no recibe correos, así que lo que enviaste no llegó a la historia clínica.",
+      "Pedile al dueño de la mascota una dirección nueva desde la app y volvé a enviarlo.",
+      "",
+      "This PawPi address has expired and no longer accepts mail, so what you sent did not reach the pet's records.",
+      "Ask the pet's owner for a new address from the app and send it again.",
+    ].join("\n"),
+  };
+}

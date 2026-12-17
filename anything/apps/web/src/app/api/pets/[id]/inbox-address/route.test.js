@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 // A pet's forwarding address (0221): shown to whoever may add records to that dog, created on first ask, and
 // replaceable — the old token stops resolving the moment a new one is issued.
 
-import { GET, POST } from "./route";
+import { GET, POST, PATCH } from "./route";
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
@@ -16,7 +16,11 @@ vi.mock("@/app/api/utils/petLogAccess", () => ({ resolvePetLogOwner: vi.fn() }))
 vi.mock("@/app/api/utils/rateLimit", () => ({ enforceRateLimit: vi.fn(async () => null) }));
 
 const params = { params: { id: "3" } };
-const request = (method = "GET") => new Request("http://localhost/api/pets/3/inbox-address", { method });
+const request = (method = "GET", body) =>
+  new Request("http://localhost/api/pets/3/inbox-address", {
+    method,
+    ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
+  });
 const statements = () => sql.mock.calls.map((c) => (Array.isArray(c[0]) ? c[0].join(" ") : String(c[0])));
 
 const TOKEN = "abcdefghijklmnopqrstuvwxyz";
@@ -104,5 +108,70 @@ describe("POST — a new address", () => {
     const res = await POST(request("POST"), params);
     expect(res.status).toBe(403);
     expect(statements().some((s) => s.includes("SET revoked_at"))).toBe(false);
+  });
+});
+
+// ── How long it lasts (0224) ────────────────────────────────────────────────
+// The address is an onboarding tool, so it expires. The care is in NOT losing records to that: changing the lifetime
+// must not change the address a clinic already has, and an address issued before 0224 keeps working forever.
+
+describe("expiry", () => {
+  it("a new address gets 30 days unless the owner says otherwise", async () => {
+    sql.mockResolvedValueOnce([]).mockResolvedValueOnce([{ token: TOKEN, created_at: "x", expires_at: "y" }]);
+    const res = await GET(request(), params);
+
+    expect(await res.json()).toMatchObject({ expires_at: "y" });
+    const insert = sql.mock.calls.find((c) => (Array.isArray(c[0]) ? c[0].join(" ") : "").includes("INSERT INTO pet_inbound_addresses"));
+    expect(insert.slice(1)).toContain(30);
+  });
+
+  it("an address issued before 0224 has no expiry, and is left that way", async () => {
+    sql.mockResolvedValue([{ token: TOKEN, created_at: "x", last_used_at: null, expires_at: null }]);
+    const res = await GET(request(), params);
+
+    expect(await res.json()).toMatchObject({ available: true, expires_at: null });
+    // Nothing was written: an owner who already gave their vet this address does not lose it to a deploy.
+    expect(statements().some((s) => s.includes("UPDATE pet_inbound_addresses"))).toBe(false);
+  });
+
+  it("a replacement address takes the lifetime the owner picked", async () => {
+    sql.mockResolvedValueOnce([]).mockResolvedValueOnce([{ token: TOKEN, created_at: "x", expires_at: "y" }]);
+    await POST(request("POST", { days: 7 }), params);
+
+    const insert = sql.mock.calls.find((c) => (Array.isArray(c[0]) ? c[0].join(" ") : "").includes("INSERT INTO pet_inbound_addresses"));
+    expect(insert.slice(1)).toContain(7);
+  });
+
+  it("PATCH changes when it expires and leaves the address alone", async () => {
+    sql.mockResolvedValue([{ token: TOKEN, created_at: "x", last_used_at: null, expires_at: "later" }]);
+    const res = await PATCH(request("PATCH", { days: 90 }), params);
+
+    expect(res.status).toBe(200);
+    // Same address: the clinic that already has it keeps working.
+    expect((await res.json()).address).toBe(`pawpi-${TOKEN}@inbox.pawpi.info`);
+    const all = statements();
+    expect(all.some((s) => s.includes("SET expires_at = now()"))).toBe(true);
+    expect(all.some((s) => s.includes("SET revoked_at"))).toBe(false);
+    expect(all.some((s) => s.includes("INSERT INTO pet_inbound_addresses"))).toBe(false);
+    expect(sql.mock.calls[0].slice(1)).toContain(90);
+  });
+
+  it("PATCH refuses a lifetime that is not one of the three", async () => {
+    const res = await PATCH(request("PATCH", { days: 3650 }), params);
+    expect(res.status).toBe(400);
+    expect(statements().some((s) => s.includes("SET expires_at"))).toBe(false);
+  });
+
+  it("PATCH says so when there is no address yet, instead of quietly making one", async () => {
+    sql.mockResolvedValue([]);
+    const res = await PATCH(request("PATCH", { days: 30 }), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("PATCH is for whoever may add records to this dog, nobody else", async () => {
+    resolvePetLogOwner.mockResolvedValue({ error: "Pet not found or access denied", status: 403 });
+    const res = await PATCH(request("PATCH", { days: 30 }), params);
+    expect(res.status).toBe(403);
+    expect(statements().some((s) => s.includes("SET expires_at"))).toBe(false);
   });
 });

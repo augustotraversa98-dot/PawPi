@@ -741,7 +741,12 @@
         "changeTitle": "¿Usar una dirección nueva?",
         "changeBody": "La dirección actual deja de funcionar al instante, así que lo que manden después no va a llegar. Vas a tener que darle la nueva a la veterinaria.",
         "changeConfirm": "Cambiarla",
-        "changeError": "No pudimos cambiar la dirección. Probá de nuevo en un momento."
+        "changeError": "No pudimos cambiar la dirección. Probá de nuevo en un momento.",
+        "expires": "Deja de funcionar el {{date}}",
+        "expiresNever": "No vence",
+        "lasts": "Cuánto dura",
+        "days": "{{days}} días",
+        "expiryError": "No pudimos cambiar cuándo vence. Probá de nuevo en un momento."
       }
     },
     "trackerSoon": "Pronto",

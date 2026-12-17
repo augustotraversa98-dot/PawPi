@@ -6,6 +6,7 @@ import * as Clipboard from "expo-clipboard";
 import { Mail, Copy, RefreshCw } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { PressableScale } from "@/components/ui";
+import { formatLocalDate } from "@/utils/localeDateTime";
 
 // This dog's forwarding address (0221): the address a clinic's mail can be sent to so the paperwork lands in PawPi
 // by itself. Shown inside Medical history, where the paperwork it produces appears.
@@ -15,12 +16,19 @@ import { PressableScale } from "@/components/ui";
 // rather than showing an address that leads nowhere.
 //
 // "New address" cannot be undone (whoever was given the old one can no longer reach it), so that one does ask.
+//
+// HOW LONG IT LASTS (0224). The address is really an onboarding tool — forward the old paperwork once, then the
+// clinic attaches records to the profile properly — so it expires, and the owner picks 7, 30 or 90 days. Those
+// buttons set the lifetime FROM TODAY and leave the address itself alone, so a clinic that already has it keeps
+// working; only "New address" changes the address. An address issued before expiry existed has none, and shows so
+// rather than being quietly given one.
 
 export function ForwardingAddressCard({ petId, petName }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [settingExpiry, setSettingExpiry] = useState(false);
 
   const { data } = useQuery({
     queryKey: ["pet-inbox-address", petId],
@@ -35,6 +43,13 @@ export function ForwardingAddressCard({ petId, petName }) {
   });
 
   const address = data?.available ? data.address : null;
+  const expiresAt = data?.available ? (data.expires_at ?? null) : null;
+
+  // Whole days left, rounded up: "stops working in 0 days" is never what someone means by an address that still works
+  // today. Only used to show which of the three was last chosen, so it may be none of them as the days pass.
+  const daysLeft = expiresAt
+    ? Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86400000)
+    : null;
 
   const copy = async () => {
     if (!address) return;
@@ -53,6 +68,23 @@ export function ForwardingAddressCard({ petId, petName }) {
       Alert.alert(t("health.vetRecord.errorTitle"), t("health.vetRecord.forwarding.changeError"));
     } finally {
       setChanging(false);
+    }
+  };
+
+  const setExpiry = async (days) => {
+    setSettingExpiry(true);
+    try {
+      const response = await fetch(`/api/pets/${petId}/inbox-address`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ days }),
+      });
+      if (!response.ok) throw new Error("failed");
+      queryClient.setQueryData(["pet-inbox-address", petId], await response.json());
+    } catch {
+      Alert.alert(t("health.vetRecord.errorTitle"), t("health.vetRecord.forwarding.expiryError"));
+    } finally {
+      setSettingExpiry(false);
     }
   };
 
@@ -98,6 +130,53 @@ export function ForwardingAddressCard({ petId, petName }) {
       >
         {address}
       </Text>
+
+      {/* When it stops working, stated plainly: an address that quietly dies loses records, which is the one thing
+          this feature must not do. */}
+      <Text testID="forwarding-address-expiry" style={[TYPE.caption, { color: COLORS.warmBrown + "AA" }]}>
+        {expiresAt
+          ? t("health.vetRecord.forwarding.expires", { date: formatLocalDate(expiresAt) })
+          : t("health.vetRecord.forwarding.expiresNever")}
+      </Text>
+
+      <View style={{ gap: SPACING.xs }}>
+        <Text style={[TYPE.caption, { fontWeight: "700", color: COLORS.warmBrown }]}>
+          {t("health.vetRecord.forwarding.lasts")}
+        </Text>
+        <View style={{ flexDirection: "row", gap: SPACING.sm }}>
+          {[7, 30, 90].map((days) => {
+            const chosen = daysLeft === days;
+            return (
+              <PressableScale
+                key={days}
+                accessibilityRole="button"
+                accessibilityState={{ selected: chosen }}
+                testID={`forwarding-address-days-${days}`}
+                onPress={() => setExpiry(days)}
+                disabled={settingExpiry}
+                style={{
+                  flex: 1,
+                  alignItems: "center",
+                  borderRadius: RADIUS.control,
+                  paddingVertical: 8,
+                  backgroundColor: chosen ? COLORS.coral + "15" : "transparent",
+                  borderWidth: 1,
+                  borderColor: chosen ? COLORS.coral : MATERIALS.hairline,
+                }}
+              >
+                <Text
+                  style={[
+                    TYPE.caption,
+                    { fontWeight: chosen ? "800" : "600", color: chosen ? COLORS.coral : COLORS.warmBrown },
+                  ]}
+                >
+                  {t("health.vetRecord.forwarding.days", { days })}
+                </Text>
+              </PressableScale>
+            );
+          })}
+        </View>
+      </View>
 
       <View style={{ flexDirection: "row", gap: SPACING.sm }}>
         <PressableScale

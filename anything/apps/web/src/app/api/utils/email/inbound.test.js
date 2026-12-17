@@ -16,6 +16,11 @@ import {
   downloadAttachment,
   INBOUND_LIMITS,
   SIGNATURE_TOLERANCE_SECONDS,
+  expiryDaysFrom,
+  shouldTellSender,
+  expiredNotice,
+  INBOUND_EXPIRY_DAYS,
+  DEFAULT_INBOUND_EXPIRY_DAYS,
 } from "./inbound";
 
 const SECRET_BYTES = Buffer.from("a-test-secret-of-some-length-here");
@@ -192,5 +197,90 @@ describe("downloadAttachment", () => {
 
   it("is null when there is nothing to download", async () => {
     expect(await downloadAttachment({}, vi.fn())).toBeNull();
+  });
+});
+
+// ── Expiry, and telling a sender their address is gone (0224) ────────────────
+
+describe("expiryDaysFrom", () => {
+  it("takes only the lifetimes the owner is offered", () => {
+    for (const days of INBOUND_EXPIRY_DAYS) expect(expiryDaysFrom(days)).toBe(days);
+    expect(expiryDaysFrom("90")).toBe(90);
+  });
+
+  it("falls back rather than inventing a lifetime nobody chose", () => {
+    expect(expiryDaysFrom(45)).toBe(DEFAULT_INBOUND_EXPIRY_DAYS);
+    expect(expiryDaysFrom("forever")).toBe(DEFAULT_INBOUND_EXPIRY_DAYS);
+    expect(expiryDaysFrom(undefined)).toBe(DEFAULT_INBOUND_EXPIRY_DAYS);
+    // A caller that insists on an explicit choice (PATCH) asks for no fallback at all.
+    expect(expiryDaysFrom(45, null)).toBeNull();
+    expect(expiryDaysFrom(undefined, null)).toBeNull();
+  });
+});
+
+describe("shouldTellSender", () => {
+  const ours = { domain: "inbox.pawpi.info", sendingDomain: "pawpi.info" };
+
+  it("answers a person who wrote from a clinic", () => {
+    expect(shouldTellSender({ from: "vet@clinic.example", ...ours })).toBe("vet@clinic.example");
+    expect(shouldTellSender({ from: "Dr Vet <Vet@Clinic.example>", ...ours })).toBe("vet@clinic.example");
+  });
+
+  it("never answers a machine: that is how a mail loop starts", () => {
+    for (const from of [
+      "no-reply@clinic.example",
+      "noreply@clinic.example",
+      "do-not-reply@clinic.example",
+      "mailer-daemon@clinic.example",
+      "postmaster@clinic.example",
+      "bounces@clinic.example",
+    ]) {
+      expect(shouldTellSender({ from, ...ours })).toBeNull();
+    }
+  });
+
+  it("never answers an automatic message, whatever its address looks like", () => {
+    const from = "vet@clinic.example";
+    expect(shouldTellSender({ from, headers: { "Auto-Submitted": "auto-generated" }, ...ours })).toBeNull();
+    expect(shouldTellSender({ from, headers: { Precedence: "bulk" }, ...ours })).toBeNull();
+    expect(shouldTellSender({ from, headers: { "List-Unsubscribe": "<mailto:x@y>" }, ...ours })).toBeNull();
+    // The vendor may hand headers over as a list instead of a map.
+    expect(
+      shouldTellSender({ from, headers: [{ name: "Auto-Submitted", value: "auto-replied" }], ...ours }),
+    ).toBeNull();
+    // `Auto-Submitted: no` is the one value that means a person sent it.
+    expect(shouldTellSender({ from, headers: { "Auto-Submitted": "no" }, ...ours })).toBe(from);
+    // An ordinary Precedence is not a reason to stay quiet.
+    expect(shouldTellSender({ from, headers: { Precedence: "normal" }, ...ours })).toBe(from);
+  });
+
+  it("never answers ourselves", () => {
+    expect(shouldTellSender({ from: "someone@inbox.pawpi.info", ...ours })).toBeNull();
+    expect(shouldTellSender({ from: "augusto@pawpi.info", ...ours })).toBeNull();
+    expect(shouldTellSender({ from: "x@mail.pawpi.info", ...ours })).toBeNull();
+  });
+
+  it("has nobody to answer when there is no real address", () => {
+    expect(shouldTellSender({ from: "", ...ours })).toBeNull();
+    expect(shouldTellSender({ from: "not-an-address", ...ours })).toBeNull();
+    expect(shouldTellSender({ from: undefined, ...ours })).toBeNull();
+  });
+});
+
+describe("expiredNotice", () => {
+  it("says it in both languages, because the clinic's is unknown", () => {
+    const { subject, text } = expiredNotice();
+    expect(subject).toMatch(/expired/i);
+    expect(subject).toMatch(/venci/i);
+    expect(text).toMatch(/venció/);
+    expect(text).toMatch(/expired/i);
+  });
+
+  it("tells the sender what to do, and nothing about the owner", () => {
+    const { text } = expiredNotice();
+    expect(text).toMatch(/dirección nueva/i);
+    expect(text).toMatch(/new address/i);
+    // No pet, no owner, no dates: whoever wrote already knew the address and learns nothing further.
+    expect(text).not.toMatch(/pawpi-[a-z2-7]{16,}/);
   });
 });
