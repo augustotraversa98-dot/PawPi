@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AMBIGUOUS, ImportIndex, docKey, namesAgree, optionsFor, phoneKey, whoIs } from "./clinicImportMatch";
+import { AMBIGUOUS, ImportIndex, docKey, eventDay, namesAgree, optionsFor, phoneKey, whoIs } from "./clinicImportMatch";
 
 const withClients = (...clients) => {
   const index = new ImportIndex();
@@ -139,4 +139,45 @@ it("tells two pets of one name apart by the day, and asks when the day does not"
   expect(on(null)).toBe(AMBIGUOUS);
   expect(optionsFor(index, hugo, { name: "Coco" }, "2024-05-05")).toEqual({ clients: [], patients: [10, 11], likely: 11 });
   expect(optionsFor(index, hugo, { name: "Coco" }, null).likely).toBeNull();
+});
+
+describe("two pets of one person with the same name", () => {
+  // Hugo Medina had Coco until March 2023 and has had another Coco since: the commonest namesake a clinic has.
+  const twoCocos = () => {
+    const index = new ImportIndex();
+    index.addPatient(1, 7, { name: "Coco", birth_date: "2009-03-02", deceased_on: "2023-03-14" });
+    index.addPatient(2, 7, { name: "Coco", birth_date: "2023-06-20" });
+    return index;
+  };
+  const coco = { name: "Coco" };
+
+  it("is a doubt for a person when the row says no date", () => {
+    expect(twoCocos().findPatient(7, coco)).toBe(AMBIGUOUS);
+  });
+
+  it("is the one that was alive that day", () => {
+    expect(twoCocos().findPatient(7, coco, "2026-11-02")).toBe(2);
+    expect(twoCocos().findPatient(7, coco, "2015-08-30")).toBe(1);
+  });
+
+  it("asks when the day fits both, or neither", () => {
+    // Between the death of one and the birth of the other, and before both: the date settles nothing.
+    expect(twoCocos().findPatient(7, coco, "2023-04-01")).toBe(AMBIGUOUS);
+    expect(twoCocos().findPatient(7, coco, "2008-01-01")).toBe(AMBIGUOUS);
+  });
+
+  it("still matches the only pet of that name, dead or not", () => {
+    const index = new ImportIndex();
+    index.addPatient(1, 7, { name: "Coco", deceased_on: "2023-03-14" });
+    expect(index.findPatient(7, coco, "2026-11-02")).toBe(1);
+  });
+
+  it("reaches the same answer through whoIs, by the day of the visit", () => {
+    const index = twoCocos();
+    index.addClient(7, { name: "Hugo Medina", doc_number: "30.111.222" });
+    const client = { name: "Hugo Medina", doc_number: "30111222" };
+    expect(whoIs(index, client, coco, eventDay({ visit: { visit_date: "2026-11-02" } })).patient).toBe(2);
+    expect(whoIs(index, client, coco, eventDay({ treatment: { given_on: "2015-08-30" } })).patient).toBe(1);
+    expect(whoIs(index, client, coco, eventDay({})).patient).toBe(AMBIGUOUS);
+  });
 });

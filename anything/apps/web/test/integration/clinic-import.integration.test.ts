@@ -764,6 +764,63 @@ describe('appointments, conditions and private notes', () => {
     expect(missing).toMatchObject({ total: 1, incomplete: 1, patients: [{ name: 'Luna', missing: ['species', 'sex', 'birth'] }] });
     expect(await get('/invites?missing=1')).toMatchObject({ incomplete: 1, clients: [{ name: 'Luis Paz' }] });
   });
+
+  it('does not ask when the dates say which pet it was', async () => {
+    // The old Coco died in March 2023 and the new one was born that June: a 2024 visit can only be the new one, and a
+    // 2015 treatment can only be the old one. A vet should not be asked about either.
+    await save(
+      (
+        await read(
+          'Propietario,DNI,Mascota,Especie,Fecha de nacimiento,Condiciones\n' +
+            'Hugo Medina,30111222,Coco,Perro,02/03/2009,fallecido 14/03/2023\n' +
+            'Hugo Medina,30111222,Coco,Perro,20/06/2023,\n',
+        )
+      ).id,
+    );
+    const visits = await read(
+      'Propietario,DNI,Mascota,Fecha consulta,Motivo\n' +
+        'Hugo Medina,30111222,Coco,20/03/2024,Control\n' +
+        'Hugo Medina,30111222,Coco,30/08/2015,Vacuna anual\n',
+    );
+    expect((await (await save(visits.id)).json()).failed).toEqual([]);
+    const [older, newer] = await raw`select id, birth_date::text from clinic_patients order by birth_date`;
+    expect(await raw`select patient_id, visit_date::text from clinic_visits order by visit_date`).toEqual([
+      { patient_id: older.id, visit_date: '2015-08-30' },
+      { patient_id: newer.id, visit_date: '2024-03-20' },
+    ]);
+  });
+
+  it('writes every answer of a screenful in one call', async () => {
+    await save(
+      (
+        await read(
+          'Propietario,DNI,Mascota,Especie,Fecha de nacimiento\n' +
+            'Hugo Medina,30111222,Coco,Perro,20/03/2009\n' +
+            'Hugo Medina,30111222,Coco,Perro,20/06/2023\n',
+        )
+      ).id,
+    );
+    const visits = await read(
+      'Propietario,DNI,Mascota,Fecha consulta,Motivo\n' +
+        'Hugo Medina,30111222,Coco,20/03/2024,Control\n' +
+        'Hugo Medina,30111222,Coco,21/03/2024,Vacuna\n',
+    );
+    await save(visits.id);
+    const get = async () => (await api.request(`/providers/${PROVIDER_ID}/clinic/imports/${visits.id}/rows`)).json();
+    const { rows } = await get();
+    expect(rows).toHaveLength(2);
+    const young = rows[0].patients.find((p: any) => p.birth_date === '2023-06-20');
+    const answered = await post(`/imports/${visits.id}/rows`, {
+      answers: [
+        { row_id: rows[0].id, patient_id: young.id },
+        { row_id: rows[1].id, patient_id: young.id },
+      ],
+    });
+    expect(answered.status).toBe(200);
+    expect(await answered.json()).toMatchObject({ saved: 2, failed: [] });
+    expect((await get()).total).toBe(0);
+    expect((await raw`select count(*)::int as n from clinic_visits where patient_id = ${young.id}`)[0].n).toBe(2);
+  });
 });
 
 describe('editing a client or a patient the import created', () => {

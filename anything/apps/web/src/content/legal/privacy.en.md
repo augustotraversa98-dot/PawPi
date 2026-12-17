@@ -248,8 +248,10 @@ only its name, which page or directory feature it used and which businesses the 
 
 PawPi learns from everything owners log, so the app can get better for every dog. For that we build
 **anonymous, aggregated statistics** from the pet information and logs in Section 2 (for example
-species, breed, age range, size range, and whether a vomiting episode, a walk or a weight was logged
-in a month) and from what people search for in the app (for example "vet, Saturday morning,
+species, breed, age range, size range, whether a vomiting episode, a walk or a weight was logged
+in a month, and whether one of the General Check's areas — eyes, ears, teeth, skin, paws, face, mood or
+energy — was marked as looking changed, with the finding chosen from our own fixed list, never your own
+words) and from what people search for in the app (for example "vet, Saturday morning,
 Palermo", how far ahead, and how many results were found).
 
 - **Only groups, never individuals.** A statistic is only kept when it covers at least **10

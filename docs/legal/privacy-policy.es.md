@@ -275,7 +275,9 @@ página o función del directorio usó y qué negocios le mostró el directorio.
 PawPi aprende de todo lo que registran los dueños, para que la app mejore para cada perro. Para eso
 creamos **estadísticas anónimas y agregadas** a partir de la información y los registros de las
 mascotas de la Sección 2 (por ejemplo especie, raza, rango de edad, rango de tamaño y si en un mes se
-registró un vómito, un paseo o un peso) y de lo que la gente busca en la app (por ejemplo "veterinaria,
+registró un vómito, un paseo o un peso, y si alguna de las áreas del Chequeo general —ojos, orejas,
+dientes, piel, patas, cara, ánimo o energía— se marcó como distinta, con el hallazgo elegido de nuestra
+propia lista fija, nunca tus palabras) y de lo que la gente busca en la app (por ejemplo "veterinaria,
 sábado a la mañana, Palermo", con cuánta anticipación y cuántos resultados encontró).
 
 - **Solo grupos, nunca personas.** Una estadística solo se guarda si reúne al menos **10 dueños

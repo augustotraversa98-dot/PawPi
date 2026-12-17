@@ -36,10 +36,10 @@ const run = (secret = "s3cret") =>
     body: "{}",
   });
 
-function routeSql({ row = ROW, claim = [{ id: 1 }], notifyId = 99 } = {}) {
+function routeSql({ row = ROW, rows = null, claim = [{ id: 1 }], notifyId = 99 } = {}) {
   sql.mockImplementation(async (strings) => {
     const q = strings.join("?");
-    if (q.includes("app_weekly_digest_due")) return [row];
+    if (q.includes("app_weekly_digest_due")) return rows ?? [row];
     if (q.includes("INSERT INTO weekly_digest_state")) return claim;
     if (q.includes("FROM health_walk_logs")) return [{ n: 3 }];
     if (q.includes("FROM posts")) return [{ n: 1 }];
@@ -126,5 +126,50 @@ describe("flag ON", () => {
     await POST(run());
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(sendEmail.mock.calls[0][0].to).toBe("owner@example.com");
+  });
+});
+
+describe("ONE email per account (not one per pet)", () => {
+  beforeEach(() => {
+    process.env.NOTIF_V2_ENABLED = "true";
+  });
+
+  const petRow = (pet_id, pet_name, over = {}) => ({
+    ...ROW, pet_id, pet_name, email_enabled: true, ...over,
+  });
+
+  it("four pets on one account → 1 grouped email, 4 bell/phone pushes", async () => {
+    routeSql({
+      rows: [petRow(1, "Rex"), petRow(2, "Luna"), petRow(3, "Toby"), petRow(4, "Mia")],
+    });
+    const body = await (await POST(run())).json();
+    expect(body).toMatchObject({ processed: 4, sent: 4, emails: 1, failed: [] });
+    expect(pushForOwnerNotification).toHaveBeenCalledTimes(4);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const email = sendEmail.mock.calls[0][0];
+    expect(email.to).toBe("owner@example.com");
+    for (const name of ["Rex", "Luna", "Toby", "Mia"]) expect(email.text).toContain(name);
+  });
+
+  it("pets on different accounts each get their own email", async () => {
+    routeSql({
+      rows: [
+        petRow(1, "Rex"),
+        petRow(2, "Luna", { owner_user_id: 8, email: "other@example.com" }),
+      ],
+    });
+    const body = await (await POST(run())).json();
+    expect(body.emails).toBe(2);
+    expect(sendEmail.mock.calls.map((c) => c[0].to).sort()).toEqual([
+      "other@example.com",
+      "owner@example.com",
+    ]);
+  });
+
+  it("a single-pet account's email is unchanged", async () => {
+    routeSql({ row: { ...ROW, email_enabled: true } });
+    await POST(run());
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail.mock.calls[0][0].subject).toBe("Rex's week 🐾");
   });
 });
