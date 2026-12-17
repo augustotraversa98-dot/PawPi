@@ -451,8 +451,9 @@ describe("POST /clinic/patients/[patientId]/history", () => {
     expect((await response.json()).code).toBe("visit_date_required");
   });
 
-  it("has no way to edit or remove a history row", async () => {
+  it("can correct a history row but never remove one", async () => {
+    // A vet fixes what a file got wrong; a record an owner may later hold is not something they can make disappear.
     const mod = await import("./patients/[patientId]/history/route");
-    expect(Object.keys(mod).sort()).toEqual(["POST"]);
+    expect(Object.keys(mod).sort()).toEqual(["PATCH", "POST"]);
   });
 });

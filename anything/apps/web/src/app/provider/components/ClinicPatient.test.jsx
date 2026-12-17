@@ -26,8 +26,8 @@ beforeEach(() => {
   answer = [200, mango];
   posted = [];
   vi.stubGlobal("fetch", async (url, { method = "GET", body } = {}) => {
-    if (method === "POST") posted.push([url, JSON.parse(body)]);
-    const [status, data] = method === "POST" ? [201, {}] : answer;
+    if (method === "POST" || method === "PATCH") posted.push([`${method} ${url}`, JSON.parse(body)]);
+    const [status, data] = method === "POST" ? [201, {}] : method === "PATCH" ? [200, {}] : answer;
     return { ok: status < 300, status, json: async () => data };
   });
 });
@@ -68,7 +68,26 @@ it("adds a visit to the history", async () => {
   fireEvent.change(within(form).getByLabelText(/Notas internas/), { target: { value: "debe" } });
   fireEvent.submit(form);
   await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Se agregó a la historia"));
-  expect(posted[0]).toEqual([`${PATH}/history`, expect.objectContaining({ entry: "visit", reason: "Otitis", internal_notes: "debe" })]);
+  expect(posted[0]).toEqual([`POST ${PATH}/history`, expect.objectContaining({ entry: "visit", reason: "Otitis", internal_notes: "debe" })]);
+  expect(screen.queryByRole("form")).toBeNull();
+});
+
+it("corrects a row that came from a file, keeping what the row already said", async () => {
+  open();
+  const entries = within((await screen.findByRole("heading", { name: "Historia" })).closest("section")).getAllByRole("listitem");
+  fireEvent.click(within(entries[1]).getByRole("button", { name: "Corregir" }));
+  const form = screen.getByRole("form", { name: "Corregir esta entrada" });
+  // The form opens on what the record says now, not empty.
+  expect(within(form).getByLabelText("Motivo")).toHaveValue("Control");
+  expect(within(form).getByLabelText("Fecha")).toHaveValue("2024-03-20");
+  expect(within(form).getByLabelText("Diagnóstico")).toHaveValue("Sano");
+  fireEvent.change(within(form).getByLabelText("Diagnóstico"), { target: { value: "Otitis externa" } });
+  fireEvent.submit(form);
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Corregido"));
+  expect(posted[0]).toEqual([
+    `PATCH ${PATH}/history`,
+    expect.objectContaining({ entry: "visit", id: 1, reason: "Control", diagnosis: "Otitis externa" }),
+  ]);
   expect(screen.queryByRole("form")).toBeNull();
 });
 

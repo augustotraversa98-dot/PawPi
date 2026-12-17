@@ -7,12 +7,20 @@ import { call } from "./useClinicClients";
 const base = (providerId) => `/api/providers/${providerId}/clinic`;
 const patientKey = (providerId, patientId) => ["clinic-patient", String(providerId), String(patientId)];
 
-export function useClinicPatients(providerId, q, sort) {
+export function useClinicPatients(providerId, q, sort, onlyGaps = false) {
   return useInfiniteQuery({
-    queryKey: ["clinic-patients", String(providerId), q, sort],
+    queryKey: ["clinic-patients", String(providerId), q, sort, onlyGaps ? "gaps" : "all"],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      call(`${base(providerId)}/patients?${new URLSearchParams({ view: "records", q, sort, offset: String(pageParam) })}`),
+      call(
+        `${base(providerId)}/patients?${new URLSearchParams({
+          view: "records",
+          q,
+          sort,
+          offset: String(pageParam),
+          ...(onlyGaps ? { gaps: "1" } : {}),
+        })}`,
+      ),
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, page) => n + page.patients.length, 0);
       return loaded < last.total ? loaded : undefined;
@@ -35,6 +43,19 @@ export function useAddHistory(providerId, patientId) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (entry) => call(`${base(providerId)}/patients/${patientId}/history`, "POST", entry),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: patientKey(providerId, patientId) }),
+        queryClient.invalidateQueries({ queryKey: ["clinic-patients", String(providerId)] }),
+      ]),
+  });
+}
+
+/** A correction to a row of the history, imported or typed: only the fields it names change. */
+export function useEditHistory(providerId, patientId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (entry) => call(`${base(providerId)}/patients/${patientId}/history`, "PATCH", entry),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: patientKey(providerId, patientId) }),

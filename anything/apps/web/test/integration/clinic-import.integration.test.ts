@@ -733,6 +733,62 @@ describe('editing a client or a patient the import created', () => {
   });
 });
 
+describe('records an old system left half filled in', () => {
+  it('says what each record is missing, and lists only those when asked', async () => {
+    const { id } = await read(
+      'Propietario,DNI,Mascota,Especie,Fecha de nacimiento\n' +
+        'Ana Ruiz,30111222,Mango,Perro,20/03/2019\n' +
+        'Ana Ruiz,30111222,Nube,,\n',
+    );
+    await save(id);
+    const records = async (query = '') =>
+      (await api.request(`/providers/${PROVIDER_ID}/clinic/patients?view=records${query}`)).json();
+    const all = await records();
+    expect(all.total).toBe(2);
+    expect(all.patients.map((p: any) => [p.name, p.missing])).toEqual([
+      ['Mango', []],
+      ['Nube', ['species', 'birth_date']],
+    ]);
+    // The filter counts what it shows, so "Ver más" does not promise rows that are not there.
+    const gaps = await records('&gaps=1');
+    expect(gaps.total).toBe(1);
+    expect(gaps.patients.map((p: any) => p.name)).toEqual(['Nube']);
+  });
+
+  it('corrects a visit and a treatment that came from a file, field by field', async () => {
+    const { id } = await read(
+      'Propietario,DNI,Mascota,Fecha consulta,Motivo,Diagnóstico,Vacuna,Fecha vacuna\n' +
+        'Ana Ruiz,30111222,Mango,20/03/2024,Control,Sano,Séxtuple,20/03/2024\n',
+    );
+    await save(id);
+    const [patient] = await raw`select id from clinic_patients`;
+    const [visit] = await raw`select id from clinic_visits`;
+    const [treatment] = await raw`select id from clinic_treatments`;
+    const history = (body: unknown) => patch(`/patients/${patient.id}/history`, body);
+
+    expect((await history({ entry: 'visit', id: visit.id, diagnosis: 'Otitis externa' })).status).toBe(200);
+    // Everything the edit did not name is exactly as the file left it.
+    expect((await raw`select reason, diagnosis, visit_date::text from clinic_visits`)[0]).toEqual({
+      reason: 'Control',
+      diagnosis: 'Otitis externa',
+      visit_date: '2024-03-20',
+    });
+
+    expect((await history({ entry: 'treatment', id: treatment.id, next_due_on: '2025-03-20' })).status).toBe(200);
+    expect((await raw`select name, given_on::text, next_due_on::text from clinic_treatments`)[0]).toEqual({
+      name: 'Séxtuple',
+      given_on: '2024-03-20',
+      next_due_on: '2025-03-20',
+    });
+
+    // What the file itself said is still there to check against, in the import's own rows.
+    expect((await raw`select raw->>'Diagnóstico' as said from clinic_import_rows where import_id = ${id}`)[0].said).toBe('Sano');
+
+    expect((await history({ entry: 'visit', id: 999999, reason: 'x' })).status).toBe(404);
+    expect((await history({ entry: 'visit', id: visit.id, visit_date: '' })).status).toBe(400);
+  });
+});
+
 describe('the rows with something to check', () => {
   it('shows them with their own cells, and a corrected cell re-reads the file', async () => {
     // A date no month has: the row is kept and flagged, never guessed at.

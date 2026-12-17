@@ -45,12 +45,21 @@ function idOf(value) {
 
 const PAGE = 50;
 
-async function records(providerId, q, recent, offset) {
+/**
+ * What a record is missing. A file from another system arrives with gaps — a pet with no owner, no species, no date
+ * of birth — and a vet needs to see which rows those are, not be told there are forty of them.
+ */
+async function records(providerId, q, recent, offset, onlyGaps) {
   const pattern = q ? searchPattern(q) : null;
   const rows = await sql`
     WITH found AS (
       SELECT p.id, p.name, p.species, p.species_key, p.breed, p.pet_id, p.source, p.deceased_on::text AS deceased_on,
         c.name AS client_name,
+        array_remove(ARRAY[
+          CASE WHEN p.client_id IS NULL THEN 'owner' END,
+          CASE WHEN p.species_key IS NULL AND coalesce(p.species, '') = '' THEN 'species' END,
+          CASE WHEN p.birth_date IS NULL THEN 'birth_date' END
+        ], NULL) AS missing,
         (SELECT max(v.visit_date) FROM clinic_visits v WHERE v.patient_id = p.id AND v.deleted_at IS NULL) AS last_visit
       FROM clinic_patients p
       LEFT JOIN clinic_clients c ON c.id = p.client_id AND c.deleted_at IS NULL
@@ -59,11 +68,12 @@ async function records(providerId, q, recent, offset) {
              OR c.name ILIKE ${pattern} OR c.phone ILIKE ${pattern} OR c.doc_number ILIKE ${pattern})
     ), page AS (
       SELECT *, count(*) OVER ()::int AS total FROM found
+      WHERE ${onlyGaps} IS NOT TRUE OR cardinality(missing) > 0
       ORDER BY CASE WHEN ${recent} THEN last_visit END DESC NULLS LAST, lower(name), id
       LIMIT ${PAGE} OFFSET ${offset}
     )
     SELECT page.id, page.name, page.species, page.species_key, page.breed, page.pet_id, page.source, page.deceased_on,
-      page.client_name, page.total, page.last_visit::text AS last_visit,
+      page.client_name, page.total, page.missing, page.last_visit::text AS last_visit,
       (SELECT min(e.starts_at) FROM clinic_appointments a JOIN provider_calendar_entries e ON e.id = a.calendar_entry_id
        WHERE a.patient_id = page.id AND a.deleted_at IS NULL AND e.deleted_at IS NULL AND e.starts_at > now()) AS next_visit,
       (SELECT min(t.next_due_on)::text FROM clinic_treatments t
@@ -90,7 +100,9 @@ async function GET(request, { params }) {
     try {
       if (searchParams.get("view") === "records") {
         const offset = Math.max(0, Math.min(1_000_000, Number.parseInt(searchParams.get("offset"), 10) || 0));
-        return Response.json(await records(providerId, q, searchParams.get("sort") === "recent", offset));
+        return Response.json(
+          await records(providerId, q, searchParams.get("sort") === "recent", offset, searchParams.get("gaps") === "1"),
+        );
       }
       if (clientId) {
         patients = await sql`

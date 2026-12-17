@@ -8,7 +8,7 @@ const CHIP = "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-s
 
 // The clinic's own patients: what it imported from its previous system and what it wrote here. One row each, opening
 // the patient's whole history. `list` is useClinicPatients; the search box and the order live on the screen above.
-export default function ClinicPatients({ list, searching, isShared, t, lang }) {
+export default function ClinicPatients({ list, searching, onlyGaps = false, isShared, t, lang }) {
   const o = t.own;
   const patients = list.data?.pages.flatMap((page) => page.patients) ?? [];
 
@@ -34,7 +34,7 @@ export default function ClinicPatients({ list, searching, isShared, t, lang }) {
     return (
       <div className="px-6 py-16 text-center">
         <p className="text-base font-semibold text-[#3B241B]">{searching ? t.noMatchTitle : o.emptyTitle}</p>
-        <p className="mt-1 text-sm text-[#7A6254]">{searching ? o.noMatchBody : o.emptyBody}</p>
+        <p className="mt-1 text-sm text-[#7A6254]">{onlyGaps ? o.noGapsBody : searching ? o.noMatchBody : o.emptyBody}</p>
         {searching ? null : (
           <Link
             to="/provider/clients"
@@ -64,6 +64,12 @@ export default function ClinicPatients({ list, searching, isShared, t, lang }) {
                   {p.pet_id ? <span className={`${CHIP} bg-[#E7F4EC] text-[#1F7A4D]`}>{o.inApp}</span> : null}
                   {p.pet_id && isShared(p.pet_id) ? (
                     <span className={`${CHIP} bg-[#E7F4EC] text-[#1F7A4D]`}>{o.alsoShared}</span>
+                  ) : null}
+                  {/* What the old system never said. The record opens on the form that fills it in. */}
+                  {p.missing?.length > 0 ? (
+                    <span className={`${CHIP} bg-[#FFE3DE] text-[#B75D32]`}>
+                      {`! ${fill(o.missing, { what: p.missing.map((key) => o.missingFields[key] ?? key).join(", ") })}`}
+                    </span>
                   ) : null}
                 </span>
                 <span className="block text-sm text-[#7A6254]">

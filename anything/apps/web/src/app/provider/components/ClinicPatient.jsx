@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { AlertTriangle, ArrowLeft, CalendarDays, ChevronRight, Loader2, Lock, Plus, Stethoscope, Syringe } from "lucide-react";
 import { toast } from "sonner";
 import { labelFor } from "@/lib/medical/taxonomy";
-import { useAddHistory, useClinicPatient } from "../hooks/useClinicRecords";
+import { useAddHistory, useClinicPatient, useEditHistory } from "../hooks/useClinicRecords";
 import patientCopy from "../i18n/clinicPatient";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill, formatDate, formatDateTime, formatNumber, PANEL_TIME_ZONE } from "../i18n/lib/format";
@@ -46,7 +46,7 @@ function Fact({ label, value }) {
 }
 
 // One visit, or one vaccine / treatment, in the timeline.
-function Entry({ entry, t, lang }) {
+function Entry({ entry, onEdit, t, lang }) {
   const visit = entry.entry === "visit";
   const Icon = visit ? Stethoscope : Syringe;
   const title = visit ? entry.reason || t.kinds.visit : entry.name;
@@ -85,45 +85,61 @@ function Entry({ entry, t, lang }) {
           <p className="mt-1 text-sm font-semibold text-[#B75D32]">{fill(t.nextDue, { date: formatDate(entry.next_due_on, lang) })}</p>
         ) : null}
         <Private text={entry.internal_notes} t={t} />
+        {/* A row that came from a file is a row like any other: a vet who spots a mistake in it fixes it here. */}
+        <button type="button" className={`${QUIET} -ml-3 mt-1`} onClick={() => onEdit(entry)}>
+          {t.edit}
+        </button>
       </div>
     </li>
   );
 }
 
-// Adding a visit or a dose. Both go through the same route; only the fields differ.
-function AddForm({ entry, providerId, patientId, onClose, t }) {
+// Adding a visit or a dose, or correcting one that is already there. Both kinds, and both jobs, go through the same
+// route and the same fields: `existing` is what the row says now, and only what the vet changes is sent.
+function AddForm({ entry, existing, providerId, patientId, onClose, t }) {
   const add = useAddHistory(providerId, patientId);
+  const change = useEditHistory(providerId, patientId);
+  const saving = existing ? change : add;
   const visit = entry === "visit";
   const id = useId();
   const onSubmit = (event) => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
-    add.mutate(
-      { entry, ...values },
+    saving.mutate(
+      existing ? { entry, id: existing.id, ...values } : { entry, ...values },
       {
         onSuccess: () => {
-          toast.success(t.form.saved);
+          toast.success(existing ? t.form.changed : t.form.saved);
           onClose();
         },
         onError: () => toast.error(t.form.failed),
       },
     );
   };
+  // What the row says now. A date arrives as "2024-03-20"; an empty field is an empty field, not the word "null".
+  const was = (name) => {
+    const value = existing?.[name];
+    return value === null || value === undefined ? "" : String(value).slice(0, name.endsWith("_on") || name.endsWith("_date") ? 10 : undefined);
+  };
   const input = (name, props = {}) => (
     <label className="block text-sm font-semibold text-[#3B241B]" htmlFor={`${id}-${name}`}>
       {t.fields[name]}
-      <input id={`${id}-${name}`} name={name} className={FIELD} {...props} />
+      <input id={`${id}-${name}`} name={name} className={FIELD} {...props} {...(existing ? { defaultValue: was(name) } : {})} />
     </label>
   );
   const area = (name, hint) => (
     <label className="block text-sm font-semibold text-[#3B241B] md:col-span-2" htmlFor={`${id}-${name}`}>
       {t.fields[name]}
       {hint ? <span className="ml-1 font-normal text-[#7A6254]">{hint}</span> : null}
-      <textarea id={`${id}-${name}`} name={name} rows={2} className={FIELD} />
+      <textarea id={`${id}-${name}`} name={name} rows={2} className={FIELD} defaultValue={was(name)} />
     </label>
   );
   return (
-    <form onSubmit={onSubmit} aria-label={visit ? t.addVisit : t.addTreatment} className="border-b border-[#FFD9B3] bg-[#FFFBF6] p-5">
+    <form
+      onSubmit={onSubmit}
+      aria-label={existing ? t.editEntry : visit ? t.addVisit : t.addTreatment}
+      className="border-b border-[#FFD9B3] bg-[#FFFBF6] p-5"
+    >
       <div className="grid gap-3 md:grid-cols-2">
         {visit ? (
           <>
@@ -139,7 +155,7 @@ function AddForm({ entry, providerId, patientId, onClose, t }) {
           <>
             <label className="block text-sm font-semibold text-[#3B241B]" htmlFor={`${id}-kind`}>
               {t.fields.kind}
-              <select id={`${id}-kind`} name="kind" className={FIELD}>
+              <select id={`${id}-kind`} name="kind" className={FIELD} defaultValue={existing?.kind}>
                 {KINDS.map((kind) => (
                   <option key={kind} value={kind}>
                     {t.kinds[kind]}
@@ -160,8 +176,8 @@ function AddForm({ entry, providerId, patientId, onClose, t }) {
         <button type="button" className={QUIET} onClick={onClose}>
           {t.form.cancel}
         </button>
-        <button type="submit" className={PRIMARY} disabled={add.isPending}>
-          {add.isPending ? t.form.saving : t.form.save}
+        <button type="submit" className={PRIMARY} disabled={saving.isPending}>
+          {saving.isPending ? t.form.saving : t.form.save}
         </button>
       </div>
     </form>
@@ -173,6 +189,7 @@ export default function ClinicPatient({ providerId, patientId }) {
   const { data, isLoading, error, refetch } = useClinicPatient(providerId, patientId);
   const [filter, setFilter] = useState("all");
   const [adding, setAdding] = useState(null); // visit | treatment
+  const [editing, setEditing] = useState(null); // the row being corrected
 
   const back = (
     <Link to="/provider/clinical" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#7A6254]">
@@ -283,9 +300,21 @@ export default function ClinicPatient({ providerId, patientId }) {
             <p className="px-6 py-12 text-center text-sm text-[#7A6254]">{t.empty}</p>
           ) : (
             <ul className="divide-y divide-[#FFF1E2]">
-              {visible.map((entry) => (
-                <Entry key={`${entry.entry}-${entry.id}`} entry={entry} t={t} lang={lang} />
-              ))}
+              {visible.map((entry) =>
+                editing && editing.entry === entry.entry && editing.id === entry.id ? (
+                  <AddForm
+                    key={`edit-${entry.entry}-${entry.id}`}
+                    entry={entry.entry}
+                    existing={entry}
+                    providerId={providerId}
+                    patientId={patientId}
+                    onClose={() => setEditing(null)}
+                    t={t}
+                  />
+                ) : (
+                  <Entry key={`${entry.entry}-${entry.id}`} entry={entry} onEdit={setEditing} t={t} lang={lang} />
+                ),
+              )}
             </ul>
           )}
         </section>

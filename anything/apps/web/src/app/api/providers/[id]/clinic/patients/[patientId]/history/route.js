@@ -18,9 +18,15 @@ import {
 // `entry` says which of the two it is; `kind` is the treatment's own kind, the column of the same name. They are
 // separate fields on purpose: a single `kind` could not carry both.
 //
+//   PATCH { entry, id, ... }          a correction to a row that is already there, of either kind. Only the fields
+//                                      the call names change; the rest of the record is left exactly as it was.
+//
 // A treatment may name the visit it belongs to (visit_id), which must be a visit of the same patient.
-// Editing and removing history rows is not here yet: the import and the panel only add, and a wrong row is removed
-// with the import undo. That keeps a vet from quietly rewriting a record that an owner may later hold.
+// Rows are corrected, never removed: a wrong row still goes out with the import undo, and a record an owner may
+// later hold is not something a vet can make disappear.
+//
+// A row that came from a file can be corrected like any other. What the file itself said is not lost by that: it
+// stays in the import's own `clinic_import_rows.raw`, which is kept for as long as the import is.
 
 async function authorize(params) {
   const session = await auth();
@@ -123,6 +129,89 @@ async function POST(request, { params }) {
   }
 }
 
+
+/** The fields of a history row this call is allowed to change, and only those the body actually names. */
+const VISIT_FIELDS = ["visit_date", "visit_type", "body_systems", "reason", "exam", "diagnosis", "plan", "notes", "internal_notes", "vet_name", "weight_kg"];
+const TREATMENT_FIELDS = ["kind", "vaccine_key", "name", "given_on", "next_due_on", "lot", "notes", "internal_notes"];
+
+const asGiven = (row, field) => {
+  const value = row[field];
+  // Dates come back from the database as Date; the normalisers read what the panel sends, which is "2024-03-20".
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return value;
+};
+
+/** What the record says now, with the call's own fields on top: an edit that names one field keeps the other ten. */
+const merged = (row, body, fields) => {
+  const out = {};
+  for (const field of fields) out[field] = Object.hasOwn(body, field) ? body[field] : asGiven(row, field);
+  return out;
+};
+
+async function PATCH(request, { params }) {
+  try {
+    const a = await authorize(params);
+    if (a.response) return a.response;
+    const { providerId, patientId } = a;
+    const body = await request.json().catch(() => ({}));
+    const entry = body.entry === "treatment" ? "treatment" : body.entry === "visit" ? "visit" : null;
+    const id = Number.isInteger(body.id) && body.id > 0 ? body.id : null;
+    if (!entry || !id) {
+      return Response.json({ error: "entry_invalid", code: "entry_invalid" }, { status: 400 });
+    }
+    try {
+      if (entry === "visit") {
+        const found = await sql`
+          SELECT * FROM clinic_visits
+          WHERE id = ${id} AND patient_id = ${patientId} AND provider_id = ${providerId} AND deleted_at IS NULL
+          LIMIT 1`;
+        if (found.length === 0) {
+          return Response.json({ error: "visit_not_found", code: "visit_not_found" }, { status: 404 });
+        }
+        const { visit, error, issues } = normalizeVisit(merged(found[0], body, VISIT_FIELDS));
+        if (error) return Response.json({ error, code: error }, { status: 400 });
+        const rows = await sql`
+          UPDATE clinic_visits SET
+            visit_date = ${visit.visit_date}, visit_type = ${visit.visit_type}, body_systems = ${visit.body_systems},
+            reason = ${visit.reason}, exam = ${visit.exam}, diagnosis = ${visit.diagnosis}, plan = ${visit.plan},
+            notes = ${visit.notes}, internal_notes = ${visit.internal_notes}, vet_name = ${visit.vet_name},
+            weight_kg = ${visit.weight_kg}, updated_at = now()
+          WHERE id = ${id} AND patient_id = ${patientId} AND provider_id = ${providerId} AND deleted_at IS NULL
+          RETURNING *`;
+        return Response.json({ visit: rows[0], issues });
+      }
+
+      const found = await sql`
+        SELECT * FROM clinic_treatments
+        WHERE id = ${id} AND patient_id = ${patientId} AND provider_id = ${providerId} AND deleted_at IS NULL
+        LIMIT 1`;
+      if (found.length === 0) {
+        return Response.json({ error: "treatment_not_found", code: "treatment_not_found" }, { status: 404 });
+      }
+      const { treatment, error, issues } = normalizeTreatment(merged(found[0], body, TREATMENT_FIELDS));
+      if (error) return Response.json({ error, code: error }, { status: 400 });
+      const rows = await sql`
+        UPDATE clinic_treatments SET
+          kind = ${treatment.kind}, vaccine_key = ${treatment.vaccine_key}, name = ${treatment.name},
+          given_on = ${treatment.given_on}, next_due_on = ${treatment.next_due_on}, lot = ${treatment.lot},
+          notes = ${treatment.notes}, internal_notes = ${treatment.internal_notes}, updated_at = now()
+        WHERE id = ${id} AND patient_id = ${patientId} AND provider_id = ${providerId} AND deleted_at IS NULL
+        RETURNING *`;
+      return Response.json({ treatment: rows[0], issues });
+    } catch (e) {
+      if (isMissingClinicTable(e)) return clinicUnavailableResponse();
+      throw e;
+    }
+  } catch (error) {
+    if (error.status === 403) {
+      return Response.json({ error: error.message }, { status: 403 });
+    }
+    console.error("[PATCH /api/providers/[id]/clinic/patients/[patientId]/history] Error:", error.message);
+    return Response.json({ error: "Failed to save the change" }, { status: 500 });
+  }
+}
+
 // RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md).
 const wrappedPOST = withRequestContext(POST);
-export { wrappedPOST as POST };
+const wrappedPATCH = withRequestContext(PATCH);
+export { wrappedPOST as POST, wrappedPATCH as PATCH };

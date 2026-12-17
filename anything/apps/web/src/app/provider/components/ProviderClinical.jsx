@@ -75,12 +75,13 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
   const requestAccess = useRequestAccess(providerId);
   const [requested, setRequested] = useState(() => new Set()); // pet ids asked for in this visit
   const [sort, setSort] = useState("name");
+  const [onlyGaps, setOnlyGaps] = useState(false); // the records an old system left half filled in
   const [typed, setTyped] = useState(initialQuery.trim()); // what the server is asked for, once typing stops
   useEffect(() => {
     const timer = setTimeout(() => setTyped(query.trim()), 300);
     return () => clearTimeout(timer);
   }, [query]);
-  const own = useClinicPatients(providerId, typed, sort);
+  const own = useClinicPatients(providerId, typed, sort, onlyGaps);
   const ownTotal = own.data?.pages[0]?.total ?? 0;
   const [picked, setPicked] = useState(null); // the tab the vet chose; until then, the one with something in it
   const searchId = useId();
@@ -271,6 +272,15 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
             />
           </div>
           <div className="flex items-center gap-2 md:ml-auto">
+            <label className="flex items-center gap-2 text-sm text-[#7A6254]">
+              <input
+                type="checkbox"
+                checked={onlyGaps}
+                onChange={(e) => setOnlyGaps(e.target.checked)}
+                className="h-4 w-4 rounded border-[#FFD9B3] accent-[#FF6F61]"
+              />
+              {t.own.onlyGaps}
+            </label>
             <label htmlFor={sortId} className="text-sm text-[#7A6254]">
               {t.sortLabel}
             </label>
@@ -315,7 +325,7 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
 
       <div id="clinical-panel" role="tabpanel" aria-labelledby={`clinical-tab-${tab}`} className="rounded-2xl border border-[#FFD9B3] bg-white">
         {tab === "own" ? (
-          <ClinicPatients list={own} searching={query.trim() !== ""} isShared={isShared} t={t} lang={lang} />
+          <ClinicPatients list={own} searching={query.trim() !== "" || onlyGaps} onlyGaps={onlyGaps} isShared={isShared} t={t} lang={lang} />
         ) : (
         <>
         {waiting ? (
