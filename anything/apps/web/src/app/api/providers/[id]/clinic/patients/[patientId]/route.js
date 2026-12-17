@@ -2,7 +2,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/providerAuth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
-import { withRequestContext } from "@/app/api/utils/requestContext";
+import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import {
   clinicUnavailableResponse,
   isMissingClinicTable,
@@ -34,6 +34,33 @@ async function authorize(params) {
     return { response: Response.json({ error: "patient_invalid", code: "patient_invalid" }, { status: 400 }) };
   }
   return { userId, providerId: params.id, patientId };
+}
+
+/**
+ * The PawPi side of one patient: the account it is linked to (0215/0222), and the open or refused request if the clinic
+ * has already asked. `asked` is what the panel's button goes by, so it never asks twice.
+ */
+async function linkState(providerId, patientId, petId) {
+  const pet = petId
+    ? ((
+        await sql`
+          SELECT p.id AS pet_id, p.name, p.handle, u.full_name AS owner_name, u.username AS owner_username
+          FROM pets p LEFT JOIN user_profiles u ON u.id = p.owner_user_id
+          WHERE p.id = ${petId} LIMIT 1`
+      ) ?? [])[0] ?? null
+    : null;
+  let request = null;
+  try {
+    [request] = (await withSavepoint(
+      () => sql`
+        SELECT id, status, created_at, decided_at FROM clinic_link_requests
+        WHERE patient_id = ${patientId} AND provider_id = ${providerId}
+        ORDER BY id DESC LIMIT 1`,
+    )) ?? [];
+  } catch (e) {
+    if (!/clinic_link_requests/.test(e?.message ?? "")) throw e;
+  }
+  return { pet: pet ?? null, request: request ?? null };
 }
 
 const notFound = () =>
@@ -81,7 +108,10 @@ async function GET(request, { params }) {
           AND coalesce(e.starts_at, a.starts_at, a.appointment_date + time '23:59') > now()
         ORDER BY a.appointment_date, 3
       `;
-      return Response.json({ patient: rows[0], visits, treatments, alerts, appointments });
+      // Who it belongs to in PawPi, and whether we have asked (0222). Before that migration is applied the table is
+      // not there yet, which only means nothing has been asked.
+      const link = await linkState(providerId, patientId, rows[0].pet_id);
+      return Response.json({ patient: rows[0], visits, treatments, alerts, appointments, link });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;

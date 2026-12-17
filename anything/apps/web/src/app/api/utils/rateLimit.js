@@ -113,6 +113,10 @@ export const RATE_LIMITS = {
   clinic_invite_accept: { limit: 10, windowSeconds: 600 },
   clinic_invite_confirm: { limit: 5, windowSeconds: 600 },
   clinic_invite_decline: { limit: 5, windowSeconds: 600 },
+  // A clinic asking a family it already knows to link a pet (0222). The request rings somebody else's bell, so the
+  // ceiling is low enough that a panel cannot be used to ring a hundred of them.
+  clinic_link_request: { limit: 30, windowSeconds: 3600 },
+  clinic_link_decide: { limit: 30, windowSeconds: 600 },
   vet_invite_create: { limit: 20, windowSeconds: 3600 },
   vet_invite_open: { limit: 30, windowSeconds: 600 },
   vet_invite_accept: { limit: 10, windowSeconds: 600 },

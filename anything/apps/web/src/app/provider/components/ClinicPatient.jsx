@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { labelFor, optionsFor } from "@/lib/medical/taxonomy";
 import {
   useAddHistory,
+  useAskToLink,
+  useCancelLinkRequest,
   useClinicPatient,
   useMergePatients,
   useOriginalEntry,
@@ -346,6 +348,70 @@ function PatientForm({ p, providerId, onClose, t, lang }) {
 }
 
 // A pet entered twice is joined with the other one; one that should not be here is taken out of the list.
+/**
+ * The PawPi side of this patient: the account it is linked to, or the one button that asks the family to link it
+ * (0222). The clinic can never link a pet by itself, so asking is all there is, and we never ask twice.
+ */
+function LinkToPawPi({ p, link, providerId, t }) {
+  const c = t.link;
+  const ask = useAskToLink(providerId, p.id);
+  const cancel = useCancelLinkRequest(providerId, p.id);
+  const status = link?.request?.status ?? null;
+  const REASONS = { clinic_link_no_account: c.noAccount, clinic_link_no_email: c.noEmail, clinic_link_declined_before: c.declinedBefore };
+
+  if (link?.pet) {
+    return (
+      <section className={`${CARD} p-4`}>
+        <h2 className="mb-2 font-bold text-[#3B241B]">{c.title}</h2>
+        <p className="text-sm text-[#3B241B]">{fill(c.pet, { pet: link.pet.name })}</p>
+        {link.pet.owner_name ? (
+          <p className="text-sm text-[#7A6254]">{fill(c.of, { owner: link.pet.owner_name })}</p>
+        ) : null}
+      </section>
+    );
+  }
+  if (p.deceased_on || !p.client_email) return null;
+  return (
+    <section className={`${CARD} p-4`}>
+      <h2 className="mb-2 font-bold text-[#3B241B]">{c.title}</h2>
+      {status === "pending" ? (
+        <>
+          <p className="text-sm text-[#7A6254]">{c.asked}</p>
+          <button
+            type="button"
+            className={`${LINK} mt-2`}
+            disabled={cancel.isPending}
+            onClick={() =>
+              cancel.mutate(undefined, {
+                onSuccess: () => toast.success(c.cancelled),
+                onError: () => toast.error(c.failed),
+              })
+            }
+          >
+            {c.cancel}
+          </button>
+        </>
+      ) : status === "declined" ? (
+        <p className="text-sm text-[#7A6254]">{c.declinedBefore}</p>
+      ) : (
+        <button
+          type="button"
+          className={PRIMARY}
+          disabled={ask.isPending}
+          onClick={() =>
+            ask.mutate(undefined, {
+              onSuccess: () => toast.success(c.asked),
+              onError: (error) => toast.error(REASONS[error.code] ?? c.failed),
+            })
+          }
+        >
+          {ask.isPending ? c.asking : c.ask}
+        </button>
+      )}
+    </section>
+  );
+}
+
 function PatientActions({ p, providerId, t }) {
   const e = t.edit;
   const navigate = useNavigate();
@@ -425,7 +491,7 @@ export default function ClinicPatient({ providerId, patientId }) {
     );
   }
 
-  const { patient: p, visits, treatments, alerts, appointments } = data;
+  const { patient: p, visits, treatments, alerts, appointments, link } = data;
   const history = [
     ...visits.map((v) => ({ ...v, entry: "visit", day: v.visit_date })),
     ...treatments.map((x) => ({ ...x, entry: "treatment", day: x.given_on })),
@@ -573,7 +639,7 @@ export default function ClinicPatient({ providerId, patientId }) {
             ) : (
               <p className="text-sm text-[#7A6254]">{t.noOwner}</p>
             )}
-            {p.client_name && !p.pet_id && !p.deceased_on ? (
+            {p.client_name && !p.pet_id && !p.deceased_on && link?.request?.status !== "pending" ? (
               <Link
                 to={`/provider/clients?${new URLSearchParams({ q: p.client_name })}`}
                 className="mt-3 inline-block text-sm font-semibold text-[#B75D32] underline"
@@ -582,6 +648,7 @@ export default function ClinicPatient({ providerId, patientId }) {
               </Link>
             ) : null}
           </section>
+          <LinkToPawPi p={p} link={link} providerId={providerId} t={t} />
           <section className={`${CARD} p-4`}>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-bold text-[#3B241B]">{t.details}</h2>

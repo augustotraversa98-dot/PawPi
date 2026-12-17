@@ -9,6 +9,7 @@ import { GET as getClient, PATCH as patchClient, DELETE as removeClient } from "
 import { GET as listPatients, POST as addPatient } from "./patients/route";
 import { GET as getPatient, PATCH as patchPatient, DELETE as removePatient } from "./patients/[patientId]/route";
 import { POST as addHistory } from "./patients/[patientId]/history/route";
+import { POST as askToLink, DELETE as cancelLink } from "./patients/[patientId]/link-request/route";
 import { auth } from "@/auth";
 import sql from "@/app/api/utils/sql";
 
@@ -324,6 +325,77 @@ describe("GET /clinic/patients/[patientId]", () => {
   it("404s a patient of another clinic", async () => {
     arrange([]);
     expect((await getPatient(req("GET"), PATIENT_PARAMS)).status).toBe(404);
+  });
+
+  it("says who it belongs to in PawPi, and whether the clinic already asked (0222)", async () => {
+    arrange(
+      [{ ...PATIENT_ROW, pet_id: 55 }],
+      [],
+      [],
+      [],
+      [],
+      [{ pet_id: 55, name: "Mango", owner_name: "Ana Gómez" }],
+      [{ id: 3, status: "pending" }],
+    );
+    const body = await (await getPatient(req("GET"), PATIENT_PARAMS)).json();
+    expect(body.link.pet).toMatchObject({ pet_id: 55, name: "Mango", owner_name: "Ana Gómez" });
+    expect(body.link.request).toMatchObject({ id: 3, status: "pending" });
+  });
+
+  it("is not stopped by a database that has not had 0222 applied yet", async () => {
+    arrange([PATIENT_ROW], [], [], [], [], new Error('relation "clinic_link_requests" does not exist'));
+    const response = await getPatient(req("GET"), PATIENT_PARAMS);
+    expect(response.status).toBe(200);
+    expect((await response.json()).link).toEqual({ pet: null, request: null });
+  });
+});
+
+describe("asking the owner to link a patient (0222)", () => {
+  const LINK_URL = "http://localhost/api/providers/100/clinic/patients/9/link-request";
+
+  it("asks, and answers with the request", async () => {
+    arrange([{ asked: { result: "asked", request_id: 4 } }]);
+    const response = await askToLink(req("POST", null, LINK_URL), PATIENT_PARAMS);
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ request: { id: 4, status: "pending" } });
+    expect(text(2)).toContain("app_clinic_link_request");
+    expect(values(2)).toEqual([100, 9]);
+  });
+
+  it("never says whether an email has an account, beyond its own refusal", async () => {
+    arrange([{ asked: { result: "no_account" } }]);
+    const response = await askToLink(req("POST", null, LINK_URL), PATIENT_PARAMS);
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body.code).toBe("clinic_link_no_account");
+    expect(JSON.stringify(body)).not.toMatch(/@/);
+  });
+
+  it("treats a second ask as the first one", async () => {
+    arrange([{ asked: { result: "already_asked", request_id: 4 } }]);
+    const response = await askToLink(req("POST", null, LINK_URL), PATIENT_PARAMS);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ request: { id: 4, status: "pending" } });
+  });
+
+  it("refuses a patient that is already linked, and one marked deceased", async () => {
+    arrange([{ asked: { result: "already_linked" } }]);
+    expect((await askToLink(req("POST", null, LINK_URL), PATIENT_PARAMS)).status).toBe(409);
+    arrange([{ asked: { result: "deceased" } }]);
+    expect((await askToLink(req("POST", null, LINK_URL), PATIENT_PARAMS)).status).toBe(409);
+  });
+
+  it("takes the question back, and says so when there was none", async () => {
+    arrange([{ id: 4 }], [{ cancelled: { result: "cancelled" } }]);
+    expect(await (await cancelLink(req("DELETE", null, LINK_URL), PATIENT_PARAMS)).json()).toMatchObject({ cancelled: true });
+    arrange([]);
+    expect(await (await cancelLink(req("DELETE", null, LINK_URL), PATIENT_PARAMS)).json()).toEqual({ cancelled: false });
+  });
+
+  it("401s a caller with no session, and never reaches the database", async () => {
+    auth.mockResolvedValue(null);
+    expect((await askToLink(req("POST", null, LINK_URL), PATIENT_PARAMS)).status).toBe(401);
+    expect(sql).not.toHaveBeenCalled();
   });
 });
 

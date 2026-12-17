@@ -22,10 +22,10 @@ export function isPublicPath(pathname) {
 
 // Pages under /p/ (pet tag, vet card) open for anyone holding the private link and show one pet's data,
 // so they must never be indexed: public/robots.txt disallows /p/ and the server-rendered head carries
-// noindex. The vet invite page (/vet-invite), the clinic invitation (/invitacion) and the shared record page (/shared-record) are reached by a private link
+// noindex. The vet invite page (/vet-invite), the clinic invitation (/invitacion), the page where a family answers a clinic that asks to link a pet (/vincular) and the shared record page (/shared-record) are reached by a private link
 // too and also carry noindex. Case-insensitive because the router also matches /P/Tag/....
 export function isPrivateLinkPath(pathname) {
-  return /^\/+(p|vet-invite|invitacion|shared-record)(\/|$)/i.test(String(pathname || ""));
+  return /^\/+(p|vet-invite|invitacion|vincular|shared-record)(\/|$)/i.test(String(pathname || ""));
 }
 
 // <html lang>. A public page follows ?lang (Spanish by default). The provider panel and the private-link pages follow

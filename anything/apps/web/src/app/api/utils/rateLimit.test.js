@@ -341,6 +341,8 @@ describe('the limit catalog', () => {
       'clinic_invite_decline',
       'clinic_invite_open',
       'clinic_invite_send',
+      'clinic_link_decide',
+      'clinic_link_request',
       'dm_message_create',
       'document_extract',
       'document_extract_all_daily',
