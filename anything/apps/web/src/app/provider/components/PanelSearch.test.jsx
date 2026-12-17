@@ -10,15 +10,19 @@ vi.mock("../hooks/useProviders", () => ({
   useProviderServices: vi.fn(),
 }));
 
-vi.mock("../hooks/useClinicRecords", () => ({ useClinicPatients: vi.fn(() => ({})) }));
-import { useClinicPatients } from "../hooks/useClinicRecords";
+vi.mock("../hooks/useClinicRecords", () => ({
+  useClinicPatients: vi.fn(() => ({})),
+  useImportedBookings: vi.fn(() => ({})),
+}));
+import { useClinicPatients, useImportedBookings } from "../hooks/useClinicRecords";
 import {
   useProviderBookings,
   useSharedPets,
   useProviderThreads,
   useProviderServices,
 } from "../hooks/useProviders";
-import PanelSearch, { normalize } from "./PanelSearch";
+import PanelSearch from "./PanelSearch";
+import { normalize } from "../lib/findText";
 
 const PAGES = [
   { key: "clinical", label: "Clinical", href: "/provider/clinical" },
@@ -105,6 +109,15 @@ describe("PanelSearch", () => {
     expect(options[0]).toHaveAttribute("aria-selected", "true");
     fireEvent.keyDown(box(), { key: "ArrowDown" });
     expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("finds an appointment brought from another system by the owner's ID number", () => {
+    useImportedBookings.mockReturnValue({
+      data: [{ id: "imp-1", imported: true, pet_name: "Toby", owner_name: "Valeria", owner_doc: "30.111.222", appointment_date: "2027-02-26" }],
+    });
+    render(<PanelSearch providerId={3} pages={PAGES} hasClinical />);
+    type("30111222");
+    expect(screen.getByRole("option", { name: /Toby/ })).toHaveTextContent("Valeria");
   });
 
   it("says when nothing matches", () => {

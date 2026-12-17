@@ -415,6 +415,13 @@ function timeInDate(written) {
   return m ? readTime(m[1]).time : null;
 }
 
+// A list of everything with no column for the time writes it in the words: "Turno 9:30 vacuna" is at 9:30, for a vaccine.
+function timeInWords(detail) {
+  const m = /^turno\s+(?:a las?\s+)?(\d{1,2}[:.]\d{2})\s*(?:hs?|horas?)?\b[\s.,:·-]*(.*)$/i.exec(detail ?? "");
+  const time = m && readTime(m[1]).time;
+  return time ? { time, detail: m[2] || null } : { time: null, detail };
+}
+
 const APPOINTMENT_STATUS_WORDS = {
   no_show: ["no asist", "no vino", "ausente", "no se present", "no show", "falto"],
   cancelled: ["cancel", "anulad", "suspend"],
@@ -781,11 +788,13 @@ export function buildDraft(row = {}, mapping = {}, now = null) {
     if (statusText && !status) note("appointment.status", "appointment_status_unknown", statusText);
     const minutes = Number(/\d+/.exec(take("appointment.duration") ?? "")?.[0]);
     const type = normalize(record?.typeText) === "turno" ? null : record?.typeText;
+    const written = time ?? timeInDate(rawDate);
+    const words = written || issue ? { time: written, detail: record?.detail } : timeInWords(record?.detail);
     appointment = {
       date: appointmentDate,
-      time: time ?? timeInDate(rawDate),
+      time: words.time,
       minutes: minutes >= 5 && minutes <= 720 ? minutes : null,
-      service: take("appointment.service") ?? ([type, record?.detail].filter(Boolean).join(": ") || (visit ? null : take("visit.reason"))),
+      service: take("appointment.service") ?? ([type, words.detail].filter(Boolean).join(": ") || (visit ? null : take("visit.reason"))),
       status,
       vet_name: take("appointment.vet_name") ?? (visit ? null : take("visit.vet_name")),
       notes: take("appointment.notes") ?? record?.notes ?? null,

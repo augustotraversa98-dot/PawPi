@@ -35,10 +35,10 @@ export function useClinicClients(providerId, q, missing = false) {
   });
 }
 
-// An import also changes the clinic's records and Reservas.
+// An import also changes the clinic's records, Reservas and the calendar.
 export const refresh = (queryClient, providerId) =>
   Promise.all(
-    ["clinic-clients", "clinic-imports", "clinic-patients", "clinic-patient", "clinic-appointments"].map((key) =>
+    ["clinic-clients", "clinic-imports", "clinic-patients", "clinic-patient", "clinic-appointments", "provider-calendar-entries"].map((key) =>
       queryClient.invalidateQueries({ queryKey: [key, String(providerId)] }),
     ),
   );

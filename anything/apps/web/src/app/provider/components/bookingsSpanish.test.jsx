@@ -39,10 +39,15 @@ vi.mock("../hooks/useProviders", () =>
       "useRescheduleBooking",
       "useCalendarClients",
       "useProviderServices",
+      "useOpenFamilyThread",
     ].map((name) => [name, (...args) => hooks[name](...args)]),
   ),
 );
-vi.mock("../hooks/useClinicRecords", () => ({ useImportedBookings: vi.fn(() => ({ data: [] })) }));
+vi.mock("../hooks/useClinicRecords", () => ({
+  useImportedBookings: vi.fn(() => ({ data: [] })),
+  useAppointmentsOffCalendar: vi.fn(() => ({ data: [] })),
+  useSaveAppointment: vi.fn(() => ({ mutate: vi.fn() })),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const chart = vi.hoisted(() => ({}));
 vi.mock("../../../client-integrations/recharts", () => {
@@ -106,6 +111,7 @@ beforeEach(() => {
   hooks.useProviderStaff = query([]);
   hooks.useEndTelehealthConsult = () => mutation();
   hooks.useBookingAction = () => mutation();
+  hooks.useOpenFamilyThread = () => mutation();
   hooks.useProviderCalendarEntries = query({ entries: [], available: true });
   hooks.useSaveCalendarEntry = () => mutation();
   hooks.useDeleteCalendarEntry = () => mutation();

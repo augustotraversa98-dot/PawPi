@@ -59,7 +59,7 @@ const sortTime = (b) => {
   return Number.isNaN(time) ? -Infinity : time;
 };
 
-// Historias clínicas. Two kinds of record, one tab each, one search over both:
+// Historias clínicas. Two kinds of record, one tab each, and "all" with both, so a search always finds the pet:
 //   "own"     the clinic's own patients (clinic_patients): what it imported or wrote. Its data, always open to it.
 //   "shared"  the pets families have in PawPi (c3). Their data, pet-specific and consent-gated.
 //
@@ -85,7 +85,7 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
   const own = useClinicPatients(providerId, typed, sort, missing);
   const incomplete = own.data?.pages[0]?.incomplete ?? 0;
   const ownTotal = own.data?.pages[0]?.total ?? 0;
-  const [picked, setPicked] = useState(null); // the tab the vet chose; until then, the one with something in it
+  const [tab, setTab] = useState("all");
   const searchId = useId();
   const sortId = useId();
 
@@ -217,8 +217,10 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
   // "No pets yet" only once both sources answered with nothing.
   const waiting = (isLoading || shared.isLoading) && pets.length === 0;
   const failed = isError && pets.length === 0;
-  // Own first: it is what a clinic works from. The shared ones only when there is nothing of its own to show.
-  const tab = picked ?? (!own.isLoading && !missing && ownTotal === 0 && (waiting || visible.length > 0) ? "shared" : "own");
+  // In "all", own first (it is what a clinic works from), and only the part that has something to show.
+  const all = tab === "all";
+  const showShared = tab === "shared" || (all && !missing && (waiting || failed || visible.length > 0));
+  const showOwn = tab === "own" || (all && (own.isLoading || own.isError || ownTotal > 0 || !showShared));
   const filtering = query.trim() !== "";
 
   const recordHref = (p) => {
@@ -292,6 +294,7 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
 
       <div role="tablist" aria-label={t.title} className="mb-3 flex flex-col gap-2 md:flex-row">
         {[
+          ["all", own.isSuccess && !waiting ? ownTotal + visible.length : null], // i18n-ok: keys of the copy
           ["own", own.isSuccess ? ownTotal : null], // i18n-ok: keys of the copy
           ["shared", waiting ? null : visible.length], // i18n-ok: keys of the copy
         ].map(([key, count]) => (
@@ -302,7 +305,7 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
             id={`clinical-tab-${key}`}
             aria-selected={tab === key}
             aria-controls="clinical-panel"
-            onClick={() => setPicked(key)}
+            onClick={() => setTab(key)}
             className={`flex-1 rounded-2xl border-2 px-4 py-3 text-left ${
               tab === key ? "border-[#FF6F61] bg-white" : "border-[#FFD9B3] bg-[#FFF7EF] hover:bg-white"
             }`}
@@ -317,8 +320,9 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
       </div>
 
       <div id="clinical-panel" role="tabpanel" aria-labelledby={`clinical-tab-${tab}`} className="rounded-2xl border border-[#FFD9B3] bg-white">
-        {tab === "own" ? (
-          <>
+        {showOwn ? (
+          <div className={all && showShared ? "border-b-8 border-[#FFF1E2]" : ""}>
+            {all && showShared ? <PartTitle>{t.tabs.own.title}</PartTitle> : null}
             {incomplete > 0 || missing ? (
               <div className="border-b border-[#FFF1E2] px-5 py-3">
                 <MissingFilter on={missing} onChange={setMissing}>
@@ -327,9 +331,11 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
               </div>
             ) : null}
             <ClinicPatients list={own} searching={query.trim() !== "" || missing} isShared={isShared} t={t} lang={lang} />
-          </>
-        ) : (
+          </div>
+        ) : null}
+        {showShared ? (
         <>
+        {all && showOwn ? <PartTitle>{t.tabs.shared.title}</PartTitle> : null}
         {waiting ? (
           <div className="flex items-center justify-center gap-3 px-6 py-16 text-[#7A6254]">
             <Loader2 className="h-5 w-5 animate-spin" style={{ color: COLORS.coral }} />
@@ -395,11 +401,15 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
           </div>
         )}
         </>
-        )}
+        ) : null}
       </div>
     </div>
   );
 }
+
+const PartTitle = ({ children }) => (
+  <h2 className="bg-[#FFF7EF] px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-[#7A6254]">{children}</h2>
+);
 
 // One pet. Active: badges + "Abrir historia". Upcoming visit without access: next visit + "Pedir acceso" (the family
 // approves it in the app). Access ended: muted, last visit, "Sin acceso" and a quieter "Pedir acceso".

@@ -290,8 +290,8 @@ describe("the clinic's own patients", () => {
     useSharedPets.mockReturnValue({ data: [{ pet_id: 88, pet_name: "Rocky", expires_at: null }] });
     setOwn([rocky, { ...rocky, id: 5, name: "Coco", pet_id: null, deceased_on: "2023-01-01", last_visit: null }], 426);
     render(<ProviderClinical providerId={3} />);
-    const own = screen.getByRole("tab", { selected: true });
-    expect(own).toHaveTextContent("Your clinic's patients · 426");
+    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("All · 427");
+    expect(screen.getByRole("tab", { name: /your clinic's patients/i })).toHaveTextContent("· 426");
     const [first, second] = screen.getAllByRole("link");
     expect(first).toHaveAttribute("href", "/provider/patients/4");
     expect(first).toHaveTextContent("Ana Ruiz");
@@ -301,13 +301,23 @@ describe("the clinic's own patients", () => {
     expect(second).not.toHaveTextContent("Next dose");
   });
 
-  it("gives way to the shared pets when only those match the search", () => {
+  it("shows both kinds together, so a search finds a pet wherever it is", () => {
+    setBookings([{ id: 1, pet_id: 55, pet_name: "Rex" }]);
+    setOwn([rocky]);
+    render(<ProviderClinical providerId={3} />);
+    const [own, shared] = [screen.getByText("Rocky"), screen.getByText("Rex")];
+    expect(own.compareDocumentPosition(shared) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(sharedTab());
+    expect(screen.queryByText("Rocky")).toBeNull();
+  });
+
+  it("shows only the shared pets when only those match the search", () => {
     setBookings([{ id: 1, pet_id: 55, pet_name: "Rex" }]);
     setOwn([]);
     render(<ProviderClinical providerId={3} initialQuery="rex" />);
     expect(useClinicPatients).toHaveBeenCalledWith(3, "rex", "name", false);
-    expect(sharedTab()).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Rex")).toBeInTheDocument();
+    expect(screen.queryByText("No pets match")).toBeNull();
   });
 });
 

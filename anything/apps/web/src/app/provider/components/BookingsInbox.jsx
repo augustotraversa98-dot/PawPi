@@ -19,6 +19,7 @@ import {
   PhoneOff,
   Search,
   CheckCheck,
+  Pencil,
   Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,9 +29,11 @@ import {
   useProviderStaff,
   useEndTelehealthConsult,
   useProvider,
+  useOpenFamilyThread,
 } from "../hooks/useProviders";
 import { useImportedBookings } from "../hooks/useClinicRecords";
 import { COLORS } from "../lib/colors";
+import { matchesBooking } from "../lib/findText";
 import { formatBookingWhen } from "../lib/bookingTime";
 import { bookingActions } from "../lib/bookingActions";
 import bookingsCopy from "../i18n/bookings";
@@ -38,6 +41,9 @@ import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill } from "../i18n/lib/format";
 import { bookingStatusName, roleName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
+import AppointmentDialog from "./AppointmentDialog";
+import InfoTip from "./InfoTip";
+import Pager, { PAGE_SIZES } from "./Pager";
 
 // Display name for a staff member, falling back to username then a raw id.
 function staffName(member, fallbackId, t) {
@@ -69,8 +75,17 @@ const BADGE_STYLES = {
   no_show: { bg: "#FBE6E4", fg: "#B23B30" },
 };
 
-// Rows drawn at a time: a clinic that brings its old system brings years of appointments.
-const PAGE = 100;
+// A clinic that brings its old system brings years of appointments, so the list comes in pages. How many rows to see is
+// remembered on this computer.
+const SIZE_KEY = "pawpi.bookings.pageSize";
+const savedSize = () => {
+  try {
+    const size = Number(window.localStorage.getItem(SIZE_KEY));
+    return PAGE_SIZES.includes(size) ? size : 20;
+  } catch {
+    return 20;
+  }
+};
 
 // Payment line under the status: green once paid, red when it never happened, warm while waiting.
 const PAYMENT_COLORS = {
@@ -82,7 +97,7 @@ const PAYMENT_COLORS = {
   in_person: "#7A6254",
 };
 
-function StatusBadge({ status, lang }) {
+function StatusBadge({ status, lang, unknown = "—" }) {
   const s = BADGE_STYLES[status] || { bg: "#EFEAE6", fg: "#7A6254" };
   return (
     <span
@@ -91,7 +106,7 @@ function StatusBadge({ status, lang }) {
       }`}
       style={{ backgroundColor: s.bg, color: s.fg }}
     >
-      {status ? bookingStatusName(status, lang) : "—"}
+      {status ? bookingStatusName(status, lang) : unknown}
     </span>
   );
 }
@@ -105,23 +120,6 @@ function apptSortKey(b) {
 }
 function createdSortKey(b) {
   return String(b.created_at ?? "");
-}
-
-// Free-text haystack for the search box: booking context + the booking number
-// (both "#3" and "3" so either query form matches).
-function searchHaystack(b) {
-  return [
-    b.pet_name,
-    b.owner_name,
-    b.service_name,
-    b.notes,
-    b.capability,
-    `#${b.id}`,
-    String(b.id),
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
 }
 
 const columnHelper = createColumnHelper();
@@ -145,7 +143,9 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
 
   // The appointments the clinic brought from its previous system, listed with the PawPi ones.
   const imported = useImportedBookings(providerId);
-  const [shown, setShown] = useState(PAGE);
+  const [size, setSize] = useState(savedSize);
+  const [asked, setAsked] = useState(0); // the page asked for, counting from 0
+  const [editing, setEditing] = useState(null); // the imported appointment being corrected
 
   // The provider's IANA zone (providers.time_zone) so a booking's `start_at`
   // renders in the provider's own wall-clock — same source ProviderAvailability uses.
@@ -155,16 +155,26 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
   // Search + sort are CLIENT-side: the inbox loads unpaginated, so no API change
   // is needed. Status filtering stays server-side (a query param) as before.
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
     const all = [
       ...(bookings ?? []),
       ...(imported.data ?? []).filter((b) => !bookingStatus || b.booking_status === bookingStatus),
     ];
-    const filtered = q ? all.filter((b) => searchHaystack(b).includes(q)) : all;
+    const filtered = all.filter((b) => matchesBooking(b, search));
     const keyOf = sortBy === "created" ? createdSortKey : apptSortKey;
     return [...filtered].sort((a, b) => keyOf(b).localeCompare(keyOf(a)));
   }, [bookings, imported.data, bookingStatus, search, sortBy]);
-  const page = useMemo(() => rows.slice(0, shown), [rows, shown]);
+  // A shorter list (a search, a filter) may not have the page asked for: its last one is shown.
+  const page = Math.min(asked, Math.max(0, Math.ceil(rows.length / size) - 1));
+  const pageRows = useMemo(() => rows.slice(page * size, (page + 1) * size), [rows, page, size]);
+  const onSize = (next) => {
+    setSize(next);
+    setAsked(0);
+    try {
+      window.localStorage.setItem(SIZE_KEY, String(next));
+    } catch {
+      // Private browsing: it is only not remembered.
+    }
+  };
 
   const { mutate, isPending, variables } = useBookingAction(providerId);
   const { mutate: endConsult, isPending: isEnding, variables: endingVars } =
@@ -299,18 +309,38 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
     navigate(`/provider/pets/${b.pet_id}/record${qs ? `?${qs}` : ""}`);
   };
 
-  // An imported appointment: its patient is in the clinic's own records, and one still to come is in the calendar,
-  // where it can be moved or deleted.
+  // The pet's name opens its record; the owner's, their file in Clientes, or the conversation with a PawPi family.
+  const petLink = (b) =>
+    b.imported
+      ? b.clinic_patient_id != null && (() => navigate(`/provider/patients/${b.clinic_patient_id}`))
+      : bookingActions(b).canOpenRecord && (() => onOpenRecord(b));
+  const openFamily = useOpenFamilyThread(providerId);
+  const ownerLink = (b) =>
+    b.imported
+      ? () => navigate(`/provider/clients?${new URLSearchParams({ q: b.owner_doc || b.owner_email || b.owner_name })}`)
+      : b.owner_user_id != null &&
+        (() =>
+          openFamily.mutate(
+            { ownerUserId: b.owner_user_id },
+            {
+              onSuccess: (thread) => navigate(`/provider/chats?thread=${encodeURIComponent(thread.id)}`),
+              onError: (err) => toast.error(errorText(err, t.openOwnerFailed)),
+            },
+          ));
+  const name = (value, onOpen, title) => {
+    if (!value) return <span className="text-[#7A6254]">{t.noData}</span>;
+    if (!onOpen) return value;
+    return (
+      <button type="button" title={title} onClick={onOpen} className={NAME}>
+        {value}
+      </button>
+    );
+  };
+
+  // An imported appointment can be corrected, and one still to come is in the calendar, where it can be moved too.
   const importedActions = (b) => (
     <div className="flex flex-wrap items-center gap-2">
-      {b.clinic_patient_id != null && (
-        <ActionButton
-          label={t.actions.openPatient}
-          Icon={Stethoscope}
-          onClick={() => navigate(`/provider/patients/${b.clinic_patient_id}`)}
-          variant="muted"
-        />
-      )}
+      <ActionButton label={t.actions.edit} Icon={Pencil} onClick={() => setEditing(b)} variant="muted" />
       {b.in_calendar && (
         <ActionButton
           label={t.actions.openCalendar}
@@ -331,7 +361,14 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
         header: t.columns.ref,
         cell: (info) => (
           <span className="whitespace-nowrap font-semibold text-[#7A6254]">
-            {info.row.original.imported ? t.imported : `#${info.getValue()}`}
+            {info.row.original.imported ? (
+              t.imported
+            ) : (
+              <>
+                {`#${info.getValue()}`}
+                <span className="block text-xs font-normal">{t.fromPawpi}</span>
+              </>
+            )}
           </span>
         ),
       }),
@@ -343,20 +380,26 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
         cell: ({ row }) => (
           <span className="whitespace-nowrap font-medium text-[#3B241B]">
             {formatBookingWhen(row.original, timeZone, lang)}
+            {row.original.imported && !row.original.appointment_time ? (
+              <span className="block text-xs font-normal text-[#7A6254]">{t.noTime}</span>
+            ) : null}
           </span>
         ),
       }),
-      columnHelper.accessor((row) => row.pet_name || "—", {
+      columnHelper.display({
         id: "pet",
         header: t.columns.pet,
+        cell: ({ row: { original: b } }) => name(b.pet_name, petLink(b), t.openPet),
       }),
-      columnHelper.accessor((row) => row.owner_name || "—", {
+      columnHelper.display({
         id: "owner",
         header: t.columns.owner,
+        cell: ({ row: { original: b } }) => name(b.owner_name, ownerLink(b), b.imported ? t.openClient : t.openFamily),
       }),
-      columnHelper.accessor((row) => row.service_name || "—", {
+      columnHelper.display({
         id: "service",
         header: t.columns.service,
+        cell: ({ row }) => name(row.original.service_name),
       }),
       // The owner's free-text note for the visit (replaces the old reason chips on mobile).
       // Truncated with the full text on hover; blank when none so the cell stays quiet.
@@ -382,7 +425,10 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
           const pay = info.row.original.payment_state;
           return (
             <div>
-              <StatusBadge status={info.getValue()} lang={lang} />
+              <StatusBadge status={info.getValue()} lang={lang} unknown={t.unknown} />
+              {info.row.original.imported && !info.getValue() ? (
+                <InfoTip label={t.unknownWhy}>{t.unknownHelp}</InfoTip>
+              ) : null}
               {pay && t.payment?.[pay] &&
               // pays-at-the-visit only matters while the booking is still upcoming
               (pay !== "in_person" || info.getValue() === "requested" || info.getValue() === "confirmed") ? (
@@ -539,7 +585,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
   );
 
   const table = useReactTable({
-    data: page,
+    data: pageRows,
     columns,
     getCoreRowModel: getCoreRowModel(),
   });
@@ -575,7 +621,10 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
               aria-label={t.searchAria}
               placeholder={t.searchPlaceholder}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setAsked(0);
+              }}
               className="w-full rounded-xl border-2 border-[#FFD9B3] bg-white py-2 pl-9 pr-3 text-sm font-medium text-[#3B241B] outline-none focus:border-[#FF6F61]"
             />
           </div>
@@ -586,7 +635,10 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
             id="booking-sort"
             aria-label={t.sortAria}
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
+            onChange={(e) => {
+              setSortBy(e.target.value);
+              setAsked(0);
+            }}
             className="rounded-xl border-2 border-[#FFD9B3] bg-white px-3 py-2 text-sm font-semibold text-[#3B241B] outline-none focus:border-[#FF6F61]"
           >
             {SORT_OPTIONS.map((value) => (
@@ -605,7 +657,10 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
             id="booking-status-filter"
             aria-label={t.statusAria}
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setAsked(0);
+            }}
             className="rounded-xl border-2 border-[#FFD9B3] bg-white px-3 py-2 text-sm font-semibold text-[#3B241B] outline-none focus:border-[#FF6F61]"
           >
             {STATUS_FILTERS.map((value) => (
@@ -684,17 +739,12 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
             </tbody>
           </table>
         )}
-        {rows.length > page.length ? (
-          <button
-            type="button"
-            onClick={() => setShown((n) => n + PAGE)}
-            className="w-full border-t border-[#FFF1E2] px-4 py-3 text-sm font-semibold text-[#B75D32] underline"
-          >
-            {fill(t.more, { shown: page.length, total: rows.length })}
-          </button>
+        {!isLoading && !isError && rows.length > PAGE_SIZES[0] ? (
+          <Pager page={page} size={size} total={rows.length} onPage={setAsked} onSize={onSize} />
         ) : null}
       </div>
 
+      {editing && <AppointmentDialog providerId={providerId} booking={editing} onClose={() => setEditing(null)} />}
       {assigning && (
         <AssignModal
           booking={assigning}
@@ -786,6 +836,8 @@ function AssignModal({ booking, staff, currentStaffId, onPick, onClose }) {
     </div>
   );
 }
+
+const NAME = "text-left font-semibold text-[#B75D32] underline decoration-[#FFD9B3] underline-offset-2 hover:decoration-[#B75D32]";
 
 function ActionButton({ label, Icon, onClick, disabled, variant }) {
   const styles = {

@@ -23,6 +23,10 @@ vi.mock("../hooks/useProviders", () => ({
   useProviderServices: vi.fn(),
   useAvailabilityWindows: vi.fn(),
 }));
+vi.mock("../hooks/useClinicRecords", () => ({
+  useAppointmentsOffCalendar: vi.fn(() => ({ data: [] })),
+  useSaveAppointment: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // The "connect a calendar" box under the grid has its own tests (ProviderCalendarFeeds.test.jsx).
 vi.mock("./ProviderCalendarFeeds", () => ({
@@ -42,6 +46,7 @@ import {
   useProviderServices,
   useAvailabilityWindows,
 } from "../hooks/useProviders";
+import { useAppointmentsOffCalendar } from "../hooks/useClinicRecords";
 import ProviderCalendar from "./ProviderCalendar";
 
 const ANCHOR = new Date(2026, 5, 17, 9, 0); // Wed 2026-06-17
@@ -92,6 +97,7 @@ const rescheduleMock = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useAppointmentsOffCalendar.mockReturnValue({ data: [] });
   useBookingAction.mockReturnValue({ mutate: mutateMock, isPending: false });
   useProviderStaff.mockReturnValue({ data: [] });
   useProvider.mockReturnValue({
@@ -116,6 +122,39 @@ const KRAUSS_HOURS = {
     active: true,
   })),
 };
+
+describe("ProviderCalendar, appointments from another system", () => {
+  it("lists the ones without a time over their day, puts the past ones in their place, and opens them to correct", () => {
+    useProviderBookingsCalendar.mockReturnValue({ data: [] });
+    const one = { imported: true, booking_status: null, appointment_date: "2026-06-16", appointment_time: null, start_at: null };
+    useAppointmentsOffCalendar.mockReturnValue({
+      data: [
+        { ...one, id: "imp-1", appointment_id: 1, pet_name: "Toby", owner_name: "Valeria" },
+        { ...one, id: "imp-2", appointment_id: 2, pet_name: "Luna", appointment_time: "10:00", start_at: "2026-06-16T13:00:00Z", end_at: "2026-06-16T13:30:00Z" },
+      ],
+    });
+    render(<ProviderCalendar providerId={3} initialAnchor={ANCHOR} />);
+    expect(useAppointmentsOffCalendar).toHaveBeenCalledWith(3, "2026-06-15", "2026-06-22");
+    const untimed = screen.getByTestId("calendar-untimed");
+    expect(untimed).toHaveTextContent("No time");
+    expect(untimed).not.toHaveTextContent("Luna");
+    expect(screen.getByTestId("calendar-entry")).toHaveTextContent("Luna");
+    fireEvent.click(within(untimed).getByRole("button", { name: "Toby" }));
+    expect(screen.getByRole("dialog", { name: "Toby" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Date")).toHaveValue("2026-06-16");
+    expect(screen.getByLabelText("Status")).toHaveValue("");
+  });
+
+  it("goes straight to a month", () => {
+    useProviderBookingsCalendar.mockReturnValue({ data: [] });
+    render(<ProviderCalendar providerId={3} initialAnchor={ANCHOR} />);
+    fireEvent.change(screen.getByLabelText("Month"), { target: { value: "1" } });
+    expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2026-01-26", "2026-02-02");
+    expect(screen.getByLabelText("Month")).toHaveDisplayValue("February");
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2025" } });
+    expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2025-01-27", "2025-02-03");
+  });
+});
 
 describe("ProviderCalendar business hours", () => {
   const withBookings = (data) =>
