@@ -101,6 +101,20 @@ describe('health-digest workflow safety', () => {
     expect(wf).toContain('--out "$RUNNER_TEMP/digest.md" > /dev/null'); // the digest is never printed in clear
     expect(wf).not.toMatch(/cat .*digest\.md/);
   });
+  it('a failing Grafana query still seals the digest (errexit off before the digest runs)', () => {
+    const run = wf.slice(wf.indexOf('run: |'));
+    const digestAt = run.indexOf('health-digest.mjs');
+    const sealAt = run.indexOf('digest-seal.mjs seal');
+    expect(digestAt).toBeGreaterThan(-1);
+    // `set +e` must come before the digest call: the step shell is `bash -e`, so without it a non-zero digest exit
+    // (EXIT.GRAFANA = every query failed) aborts the step and the caller gets a failed run with nothing sealed.
+    const setPlusE = run.indexOf('set +e');
+    expect(setPlusE).toBeGreaterThan(-1);
+    expect(setPlusE).toBeLessThan(digestAt);
+    expect(sealAt).toBeGreaterThan(digestAt);
+    expect(run.slice(digestAt, sealAt)).not.toContain('set -e');
+  });
+
   it('no input is interpolated into the shell script', () => {
     const run = wf.slice(wf.indexOf('run: |'));
     expect(run).not.toContain('${{');

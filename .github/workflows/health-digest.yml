@@ -50,6 +50,9 @@ jobs:
           [[ "$REQUEST_ID" =~ ^[0-9a-f]{8,32}$ ]] || { echo "::error::bad request_id"; exit 1; }
           [[ "$HOURS" =~ ^[0-9]{1,3}$ ]] || { echo "::error::bad hours"; exit 1; }
           umask 077
+          # errexit off (the step shell runs with bash -e): a Grafana query that fails must still seal the digest file the
+          # script wrote, so the caller learns WHY instead of getting a failed run with nothing in it.
+          set +e
           node scripts/observability/health-digest.mjs --hours "$HOURS" --out "$RUNNER_TEMP/digest.md" > /dev/null
           rc=$?
           [ -s "$RUNNER_TEMP/digest.md" ] || echo "Live metrics unavailable (digest exit $rc)." > "$RUNNER_TEMP/digest.md"
