@@ -39,7 +39,9 @@ async function GET(_request, { params, after }) {
           (SELECT count(*)::int FROM clinic_import_rows r
            WHERE r.import_id = clinic_imports.id AND r.status = 'failed') AS left_out
         FROM clinic_imports
-        WHERE provider_id = ${a.providerId} AND status <> 'undone'
+        WHERE provider_id = ${a.providerId}
+          -- One that was undone stays in view while something of it is still here, to finish it.
+          AND (status <> 'undone' OR (counts->'kept'->>'total')::int > 0)
         ORDER BY created_at DESC, id DESC
         LIMIT 100
       `;

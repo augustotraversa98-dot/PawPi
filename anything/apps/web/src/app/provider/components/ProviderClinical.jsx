@@ -25,6 +25,7 @@ import { bookingStatusName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import ClinicalShareOffers from "./ClinicalShareOffers";
 import ClinicPatients from "./ClinicPatients";
+import { MissingFilter } from "./ClinicDialog";
 import { useClinicPatients } from "../hooks/useClinicRecords";
 
 // A hover / keyboard-focus explanation. The text is the element's accessible description, so it is read out too.
@@ -80,7 +81,9 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
     const timer = setTimeout(() => setTyped(query.trim()), 300);
     return () => clearTimeout(timer);
   }, [query]);
-  const own = useClinicPatients(providerId, typed, sort);
+  const [missing, setMissing] = useState(false); // only the clinic's patients with something to complete
+  const own = useClinicPatients(providerId, typed, sort, missing);
+  const incomplete = own.data?.pages[0]?.incomplete ?? 0;
   const ownTotal = own.data?.pages[0]?.total ?? 0;
   const [picked, setPicked] = useState(null); // the tab the vet chose; until then, the one with something in it
   const searchId = useId();
@@ -215,7 +218,7 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
   const waiting = (isLoading || shared.isLoading) && pets.length === 0;
   const failed = isError && pets.length === 0;
   // Own first: it is what a clinic works from. The shared ones only when there is nothing of its own to show.
-  const tab = picked ?? (!own.isLoading && ownTotal === 0 && (waiting || visible.length > 0) ? "shared" : "own");
+  const tab = picked ?? (!own.isLoading && !missing && ownTotal === 0 && (waiting || visible.length > 0) ? "shared" : "own");
   const filtering = query.trim() !== "";
 
   const recordHref = (p) => {
@@ -254,7 +257,7 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
 
       <ClinicalShareOffers providerId={providerId} />
 
-      {(pets.length > 0 || ownTotal > 0 || query !== "") && (
+      {(pets.length > 0 || ownTotal > 0 || query !== "" || missing) && (
         <div className="mb-3 flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative md:w-80">
             <label htmlFor={searchId} className="sr-only">
@@ -315,7 +318,16 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
 
       <div id="clinical-panel" role="tabpanel" aria-labelledby={`clinical-tab-${tab}`} className="rounded-2xl border border-[#FFD9B3] bg-white">
         {tab === "own" ? (
-          <ClinicPatients list={own} searching={query.trim() !== ""} isShared={isShared} t={t} lang={lang} />
+          <>
+            {incomplete > 0 || missing ? (
+              <div className="border-b border-[#FFF1E2] px-5 py-3">
+                <MissingFilter on={missing} onChange={setMissing}>
+                  {fill(t.own.missingOnly, { count: formatNumber(incomplete, lang) })}
+                </MissingFilter>
+              </div>
+            ) : null}
+            <ClinicPatients list={own} searching={query.trim() !== "" || missing} isShared={isShared} t={t} lang={lang} />
+          </>
         ) : (
         <>
         {waiting ? (

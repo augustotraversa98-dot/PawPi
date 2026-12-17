@@ -42,6 +42,42 @@ export const draftColumns = (drafts) => [
   drafts.map(statusOf),
 ];
 
+/**
+ * Read an import under review again from the rows we kept of it, after the vet said what a column is or corrected some
+ * cells: the file is never fetched or parsed twice. `fixes` is row id -> { header: value }; `raw` stays as the file had
+ * it and every correction, old and new, is kept beside it. Returns the import as it is now.
+ */
+export async function readAgain({ providerId, record, mapping = record.mapping, fixes = new Map() }) {
+  const rows = await sql`
+    SELECT id, raw, proposed->'fixes' AS fixes FROM clinic_import_rows
+    WHERE import_id = ${record.id} AND provider_id = ${providerId} ORDER BY row_number`;
+  const fixed = rows.map((row) => (row.fixes || fixes.has(row.id) ? { ...row.fixes, ...fixes.get(row.id) } : null));
+  const now = await clinicNow(providerId);
+  const drafts = await buildDraftsInTurns(rows.map((row, i) => ({ ...row.raw, ...fixed[i] })), mapping, now);
+  drafts.forEach((draft, i) => fixed[i] && (draft.proposed.fixes = fixed[i]));
+  for (let from = 0; from < rows.length; from += ROW_CHUNK) {
+    const [read, proposed, issues, status] = draftColumns(drafts.slice(from, from + ROW_CHUNK));
+    await sql`
+      UPDATE clinic_import_rows r SET
+        parsed = v.parsed::jsonb, proposed = v.proposed::jsonb, issues = v.issues::jsonb, status = v.status, updated_at = now()
+      FROM unnest(${rows.slice(from, from + ROW_CHUNK).map((row) => row.id)}::int[], ${read}::text[], ${proposed}::text[],
+                  ${issues}::text[], ${status}::text[]) AS v(id, parsed, proposed, issues, status)
+      WHERE r.id = v.id AND r.provider_id = ${providerId}`;
+  }
+  const summary = { ...summarize(drafts, now), skipped_sheets: record.counts?.skipped_sheets ?? [] };
+  const [updated] = await sql`
+    UPDATE clinic_imports SET mapping = (${json(mapping)}::text)::jsonb, counts = (${json(summary)}::text)::jsonb,
+      status = 'review', error = NULL, updated_at = now()
+    WHERE id = ${record.id} AND provider_id = ${providerId} RETURNING *`;
+  return updated;
+}
+
+/** An import's own totals with what another batch, or the vet's answers, added. */
+export const addTotals = (counts, { written, reused }) => {
+  const sum = (before, more) => Object.fromEntries(Object.entries(more).map(([key, n]) => [key, n + (before?.[key] ?? 0)]));
+  return { written: sum(counts?.written, written), reused: sum(counts?.reused, reused) };
+};
+
 // ── reading ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** An import of this clinic holding exactly these rows: the content says it is the same file, not its name. */
@@ -171,9 +207,7 @@ async function saveBatch(importId, { providerId, userId }) {
   const { timeZone, ...now } = await clinicNow(providerId);
   const { written, reused, failed } = await writeImportRows({ providerId: Number(providerId), importId, userId, rows, now, timeZone });
 
-  // The import's own totals add up over its batches, and over a second go at the rows it left out.
-  const sum = (before, more) => Object.fromEntries(Object.entries(more).map(([key, n]) => [key, n + (before?.[key] ?? 0)]));
-  const totals = { written: sum(record.counts?.written, written), reused: sum(record.counts?.reused, reused) };
+  const totals = addTotals(record.counts, { written, reused });
   const remaining = Math.max(0, pending - rows.filter((row) => row.status !== "failed").length);
   const done = remaining === 0;
   const nothing = [...Object.values(totals.written), ...Object.values(totals.reused)].every((n) => n === 0);

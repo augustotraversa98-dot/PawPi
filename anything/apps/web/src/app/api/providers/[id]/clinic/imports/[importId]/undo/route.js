@@ -20,6 +20,29 @@ import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils
 //
 // Deletes here are HARD, not soft: this is "that import never happened". Soft-deleting would leave the file looking
 // clean while a re-import duplicated every row.
+//
+// What stays is told in counts.kept by its reason: `claimed`, history `added` by hand, or history from other `files`.
+// Undoing again finishes the job when that reason is gone.
+const NAMED = 50; // animals named for each reason; the count is always of all of them
+
+function keptByReason(rows) {
+  const groups = [];
+  for (const [why, mine] of [
+    ["claimed", (one) => one.claimed],
+    ["added", (one) => !one.claimed && one.added],
+    ["files", (one) => !one.claimed && !one.added],
+  ]) {
+    const list = rows.filter(mine);
+    if (list.length === 0) continue;
+    groups.push({
+      why,
+      count: list.length,
+      files: why === "files" ? [...new Set(list.flatMap((one) => one.files))].sort() : [],
+      pets: list.slice(0, NAMED).map(({ id, name, client }) => ({ id, name, client })),
+    });
+  }
+  return { total: rows.length, groups };
+}
 
 async function authorize(params) {
   const session = await auth();
@@ -53,10 +76,7 @@ async function POST(request, { params }) {
       if (found.length === 0) {
         return Response.json({ error: "import_not_found", code: "import_not_found" }, { status: 404 });
       }
-      if (found[0].status === "undone") {
-        return Response.json({ error: "import_undone", code: "import_undone" }, { status: 409 });
-      }
-
+      // Done again on purpose: what was kept the first time goes once its reason is gone.
       // A claimed patient belongs to its owner now; it and its history stay, and so does its client.
       const claimed = await sql`
         SELECT id, name FROM clinic_patients
@@ -73,18 +93,32 @@ async function POST(request, { params }) {
           AND (
             EXISTS (
               SELECT 1 FROM clinic_visits v
-              WHERE v.patient_id = p.id AND (v.import_id IS DISTINCT FROM ${importId})
+              WHERE v.patient_id = p.id AND v.deleted_at IS NULL AND (v.import_id IS DISTINCT FROM ${importId})
             )
             OR EXISTS (
               SELECT 1 FROM clinic_treatments t
-              WHERE t.patient_id = p.id AND (t.import_id IS DISTINCT FROM ${importId})
+              WHERE t.patient_id = p.id AND t.deleted_at IS NULL AND (t.import_id IS DISTINCT FROM ${importId})
             )
             OR EXISTS (
               SELECT 1 FROM clinic_appointments a
-              WHERE a.patient_id = p.id AND (a.import_id IS DISTINCT FROM ${importId})
+              WHERE a.patient_id = p.id AND a.deleted_at IS NULL AND (a.import_id IS DISTINCT FROM ${importId})
             )
           )
       `;
+      const kept = keptByReason(await sql`
+        SELECT p.id, p.name, c.name AS client, p.claimed_at IS NOT NULL AS claimed,
+          coalesce(array_agg(DISTINCT i.filename) FILTER (WHERE i.id IS NOT NULL), '{}') AS files,
+          coalesce(bool_or(h.patient_id IS NOT NULL AND i.id IS NULL), false) AS added
+        FROM clinic_patients p
+        LEFT JOIN clinic_clients c ON c.id = p.client_id
+        LEFT JOIN (
+          SELECT patient_id, import_id FROM clinic_visits WHERE deleted_at IS NULL
+          UNION SELECT patient_id, import_id FROM clinic_treatments WHERE deleted_at IS NULL
+          UNION SELECT patient_id, import_id FROM clinic_appointments WHERE deleted_at IS NULL
+        ) h ON h.patient_id = p.id AND h.import_id IS DISTINCT FROM ${importId}
+        LEFT JOIN clinic_imports i ON i.id = h.import_id
+        WHERE p.id = ANY(${[...claimed, ...busy].map((one) => one.id)}::int[]) AND p.deleted_at IS NULL
+        GROUP BY p.id, p.name, c.name, p.claimed_at ORDER BY p.name, p.id`);
       const keptPatientIds = [...claimed.map((p) => p.id), ...busy.map((p) => p.id)];
 
       // The bookings this file brought, with the calendar entries made for them: they leave the calendar as well.
@@ -175,7 +209,7 @@ async function POST(request, { params }) {
       const updated = await sql`
         UPDATE clinic_imports SET
           status = 'undone',
-          counts = counts || (${JSON.stringify({ removed, kept_claimed: claimed.length, kept_busy: busy.length })}::text)::jsonb,
+          counts = counts || (${JSON.stringify({ removed, kept })}::text)::jsonb,
           undone_at = now(),
           error = NULL,
           updated_at = now()
@@ -186,9 +220,7 @@ async function POST(request, { params }) {
       return Response.json({
         import: updated[0],
         removed,
-        // Named, so the panel can tell the vet exactly which animals stayed and why.
-        kept_claimed: claimed.map((p) => ({ id: p.id, name: p.name })),
-        kept_busy: busy.map((p) => ({ id: p.id, name: p.name })),
+        kept,
         undone_by_user_id: userId,
       });
     } catch (e) {

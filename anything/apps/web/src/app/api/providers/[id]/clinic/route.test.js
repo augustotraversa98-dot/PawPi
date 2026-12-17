@@ -451,8 +451,13 @@ describe("POST /clinic/patients/[patientId]/history", () => {
     expect((await response.json()).code).toBe("visit_date_required");
   });
 
-  it("has no way to edit or remove a history row", async () => {
-    const mod = await import("./patients/[patientId]/history/route");
-    expect(Object.keys(mod).sort()).toEqual(["POST"]);
+  it("needs the entry to correct or remove, and says so when it is not there", async () => {
+    const { PATCH, DELETE } = await import("./patients/[patientId]/history/route");
+    for (const handler of [PATCH, DELETE]) {
+      arrange();
+      expect((await handler(req("PATCH", { entry: "visit" }), PATIENT_PARAMS)).status).toBe(404);
+      arrange([]);
+      expect((await handler(req("PATCH", { entry: "visit", id: 3 }), PATIENT_PARAMS)).status).toBe(404);
+    }
   });
 });

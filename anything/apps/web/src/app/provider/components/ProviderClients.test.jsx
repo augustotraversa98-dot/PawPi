@@ -34,8 +34,8 @@ beforeEach(() => {
   vi.stubGlobal("confirm", () => true);
   vi.stubGlobal("fetch", async (url, { method = "GET", body } = {}) => {
     const path = `${method} ${url.split("?")[0]}`;
-    calls.push([path, typeof body === "string" ? JSON.parse(body) : body]);
-    const [status, data] = (await routes[path]?.()) ?? [404, {}];
+    calls.push([path, typeof body === "string" ? JSON.parse(body) : body, url]);
+    const [status, data] = (await routes[path]?.(new URLSearchParams(url.split("?")[1]))) ?? [404, {}];
     return { ok: status < 300, status, json: async () => data };
   });
 });
@@ -43,9 +43,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 const open = () =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <ProviderClients providerId={7} />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <ProviderClients providerId={7} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 const made = (path) => calls.filter(([p]) => p === path);
 
@@ -74,6 +76,26 @@ describe("the clinic's clients", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mandar invitación" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Esta persona pidió no recibir invitaciones."));
     expect(made("PATCH /api/providers/7/clinic/clients/100")[0][1]).toEqual({ email: "ana@nueva.com" });
+  });
+
+  it("marks who has something missing, shows only them, and corrects one", async () => {
+    const luis = { ...ana, id: 101, name: "Luis Paz", email: null, phone: null, doc_number: "30111333" };
+    routes["GET /api/providers/7/clinic/invites"] = (query) => [200, {
+      clients: query.get("missing") ? [luis] : [{ ...ana, phone: "11 4444 4444", doc_number: "1" }, luis], more: false, incomplete: 1,
+    }];
+    routes["PATCH /api/providers/7/clinic/clients/101"] = () => [200, {}];
+    open();
+    expect(await screen.findByText("Falta: email, teléfono")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Faltan datos (1)" }));
+    await waitFor(() => expect(screen.queryByText("Ana Gómez")).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Luis Paz" }));
+    const dialog = screen.getByRole("dialog");
+    // What is missing comes first.
+    expect(within(dialog).getAllByRole("textbox").map((box) => box.name)).toEqual(["email", "phone", "name", "doc_number"]);
+    fireEvent.change(within(dialog).getByLabelText("Email"), { target: { value: "luis@example.com" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cambios guardados"));
+    expect(made("PATCH /api/providers/7/clinic/clients/101")[0][1]).toEqual({ email: "luis@example.com" });
   });
 
   const base = "/api/providers/7/clinic/imports";
@@ -150,14 +172,15 @@ describe("the clinic's clients", () => {
       { ...review, id: 6, filename: "d.csv", status: "failed", error: "save_stopped", counts: { remaining: 40 } },
       saved,
     ] }];
-    routes[`GET ${base}/4/rows`] = () => [200, { total: 1, rows: [{
-      id: 90, row: 12, sheet: "Turnos", reason: "two_patients_match", client: "Hugo Medina", patient: "Coco", date: "2024-03-20", what: "Control",
+    const which = {
+      id: 90, row: 12, sheet: "Turnos", reason: "two_patients_match", client: "Hugo Medina", patient: "Coco", date: "2024-03-20", what: "Control", likely: null,
       patients: [
         { id: 7, name: "Coco", species_key: "dog", birth_date: "2009-03-20", deceased: true },
         { id: 8, name: "Coco", species_key: "dog", birth_date: "2023-06-20", deceased: false },
       ],
       clients: [],
-    }] }];
+    };
+    routes[`GET ${base}/4/rows`] = () => [200, { total: 2, rows: [which, { ...which, id: 91, row: 13, date: "2015-03-20", likely: 7 }] }];
     open();
     expect(await screen.findByText("Guardando c.csv: 1.000 de 1.500 filas")).toBeInTheDocument();
     expect(screen.getByText("Leyendo b.csv…")).toBeInTheDocument();
@@ -169,17 +192,66 @@ describe("the clinic's clients", () => {
 
     expect(screen.getByText("14/12/2026 · 1 cliente · 3 visitas")).toBeInTheDocument();
     expect(await screen.findByText("Turnos, fila 12 · Hugo Medina · Coco · 20/03/2024 · Control")).toBeInTheDocument();
-    routes[`POST ${base}/4/rows`] = () => [200, { ok: true, saved: 1, left: 0 }];
-    // The answer is marked, and nothing is written until the vet presses save: that is what lets them answer forty
-    // doubts and save once.
-    fireEvent.click(screen.getByRole("button", { name: "Coco, Perro, nació el 20/06/2023" }));
-    expect(made(`POST ${base}/4/rows`)).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Guardar esta respuesta" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("1 fila guardada"));
-    expect(made(`POST ${base}/4/rows`)[0][1]).toEqual({ answers: [{ row_id: 90, patient_id: 8 }] });
+    routes[`POST ${base}/4/rows`] = () => [200, { saved: 2, failed: [] }];
+    // The second one is marked by its dates; the first waits for an answer. Both go at once.
+    expect(screen.getByRole("button", { name: "Guardar 1 respuesta" })).toBeEnabled();
+    fireEvent.click(screen.getAllByRole("radio", { name: "Es una mascota nueva" })[0]);
+    fireEvent.click(screen.getAllByRole("radio", { name: "Coco, Perro, nació el 20/06/2023" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Guardar 2 respuestas" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("2 filas guardadas"));
+    expect(made(`POST ${base}/4/rows`)[0][1]).toEqual({ answers: [{ row_id: 90, patient_id: 8 }, { row_id: 91, patient_id: 7 }] });
+    // Neither of them: any other pet of the clinic.
+    routes["GET /api/providers/7/clinic/patients"] = () => [200, { total: 1, patients: [{ id: 30, name: "Coquito", species_key: "dog", client_name: "Hugo Medina" }] }];
+    fireEvent.click(screen.getAllByRole("button", { name: "Elegir otra mascota" })[0]);
+    expect(screen.getByLabelText("¿Qué mascota es?")).toHaveValue("Hugo Medina");
+    fireEvent.click(await screen.findByRole("button", { name: "Coquito · Perro · Hugo Medina" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar 2 respuestas" }));
+    await waitFor(() => expect(made(`POST ${base}/4/rows`)[1]?.[1].answers[0]).toEqual({ row_id: 90, patient_id: 30 }));
     routes[`POST ${base}/4/undo`] = () => [200, {}];
     fireEvent.click(screen.getAllByRole("button", { name: "Deshacer esta importación" })[1]);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Importación deshecha"));
+  });
+
+  it("opens a doubt to see its rows, takes our words or the vet's, and saves them together", async () => {
+    routes[`GET ${base}`] = () => [200, { imports: [{ ...review, counts: { ...review.counts, issues: { text_damaged: 3, row_empty: 1 } } }] }];
+    routes[`GET ${base}/4/rows`] = (query) => query.get("doubt") === "text_damaged" && [200, { total: 2, suggested: 1, groups: [
+      { ids: [1, 2], row: 2, sheet: null, client: "Ana", patient: "Mango", written: "Extracci\uFFFDn", suggestion: "Extracción", cells: [{ header: "Motivo", written: "Extracci\uFFFDn" }] },
+      { ids: [3], row: 9, sheet: null, client: "Luis", patient: null, written: "Zubi\uFFFDa", suggestion: null, cells: [{ header: "Apellido", written: "Zubi\uFFFDa" }] },
+    ] }];
+    routes[`PATCH ${base}/4/rows`] = () => [200, {}];
+    open();
+    const doubt = (await screen.findByText(/Texto con caracteres.*\(3\)/)).closest("details");
+    expect(calls.some(([path]) => path === `GET ${base}/4/rows`)).toBe(false);
+    doubt.open = true;
+    fireEvent(doubt, new Event("toggle"));
+    expect(await screen.findByText("Fila 2 · Ana · Mango y 1 fila más con lo mismo")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Usar 1 sugerencia" }));
+    await waitFor(() => expect(made(`PATCH ${base}/4/rows`)[0]?.[1]).toEqual({ accept: "text_damaged" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Correcciones guardadas"));
+    fireEvent.click(screen.getByRole("button", { name: "Usar “Extracción”" }));
+    expect(screen.getByLabelText("Motivo")).toHaveValue("Extracción");
+    fireEvent.change(screen.getByLabelText("Apellido"), { target: { value: "Zubiña" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar 2 correcciones" }));
+    await waitFor(() => expect(made(`PATCH ${base}/4/rows`)[1]?.[1]).toEqual({
+      fixes: [{ ids: [1, 2], cells: { Motivo: "Extracción" } }, { ids: [3], cells: { Apellido: "Zubiña" } }],
+    }));
+  });
+
+  it("says which pets an undone file left, why, and how to finish", async () => {
+    const claimed = { why: "claimed", count: 1, files: [], pets: [{ id: 5, name: "Mango", client: "Ana Gómez" }] };
+    const files = { why: "files", count: 60, files: ["02.xlsx", "04.csv"], pets: [{ id: 6, name: "Luna", client: "Luis Paz" }] };
+    const kept = { total: 61, groups: [claimed, files] };
+    const undone = { ...review, status: "undone", counts: { kept, written: { clients: 9 } } };
+    routes[`GET ${base}`] = () => [200, { imports: [undone, { ...undone, id: 3, counts: { kept: { total: 1, groups: [claimed] } }, filename: "viejo.csv" }, { ...undone, id: 9, status: "committed", filename: "b.csv" }, { ...undone, id: 2, filename: "b.csv" }] }];
+    routes[`POST ${base}/4/undo`] = () => [200, { kept: { total: 1, groups: [claimed] } }];
+    open();
+    expect(await screen.findAllByText("14/12/2026 · Deshecho")).toHaveLength(2); // b.csv is here again
+    expect(screen.getByText("60: también tienen historia de 02.xlsx, 04.csv. Para sacarlas, deshacé eso también y volvé acá.")).toBeInTheDocument();
+    expect(screen.getByText("Y 59 más.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Luna · Luis Paz" })).toHaveAttribute("href", "/provider/patients/6");
+    // Nothing to finish when all that stays is its owner's.
+    fireEvent.click(screen.getByRole("button", { name: "Terminar de deshacer" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Importación deshecha. Quedó 1 mascota: mirá por qué."));
   });
 
   it("warns while a file is going up, keeps it when the connection fails, and tries it again", async () => {

@@ -24,32 +24,36 @@ const base = (providerId) => `/api/providers/${providerId}/clinic`;
 const importsKey = (providerId) => ["clinic-imports", String(providerId)];
 const listKey = (providerId) => ["clinic-clients", String(providerId)];
 
-export function useClinicClients(providerId, q) {
+export function useClinicClients(providerId, q, missing = false) {
   return useInfiniteQuery({
-    queryKey: [...listKey(providerId), q],
+    queryKey: [...listKey(providerId), q, missing],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      call(`${base(providerId)}/invites?${new URLSearchParams({ q, offset: String(pageParam) })}`),
+      call(`${base(providerId)}/invites?${new URLSearchParams({ q, ...(missing ? { missing: "1" } : {}), offset: String(pageParam) })}`),
     getNextPageParam: (last, pages) => (last.more ? pages.reduce((n, page) => n + page.clients.length, 0) : undefined),
     retry: false,
   });
 }
 
 // An import also changes the clinic's records and Reservas.
-const refresh = (queryClient, providerId) =>
+export const refresh = (queryClient, providerId) =>
   Promise.all(
-    ["clinic-clients", "clinic-imports", "clinic-patients", "clinic-appointments"].map((key) =>
+    ["clinic-clients", "clinic-imports", "clinic-patients", "clinic-patient", "clinic-appointments"].map((key) =>
       queryClient.invalidateQueries({ queryKey: [key, String(providerId)] }),
     ),
   );
 
-function useClinicMutation(providerId, mutationFn) {
+export function useClinicMutation(providerId, mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
     onSettled: () => refresh(queryClient, providerId),
   });
 }
+
+/** Correct a client: only the fields given change. */
+export const useSaveClient = (providerId) =>
+  useClinicMutation(providerId, ({ id, ...fields }) => call(`${base(providerId)}/clients/${id}`, "PATCH", fields));
 
 /** Saves the email first when it changed, so the invitation goes to what the vet sees on screen. */
 export const useInviteClient = (providerId) =>
@@ -135,15 +139,30 @@ export const useFailedRows = (providerId, importId) =>
     retry: false,
   });
 
-export function useSettleRow(providerId, importId) {
+/** What was answered or corrected in a file changes its rows, its totals and the clinic's records. */
+function useRowsMutation(providerId, importId, method) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (choice) => call(`${base(providerId)}/imports/${importId}/rows`, "POST", choice),
+    mutationFn: (body) => call(`${base(providerId)}/imports/${importId}/rows`, method, body),
     onSettled: () =>
-      Promise.all(
-        [rowsKey(providerId, importId), importsKey(providerId)].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
-      ),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: rowsKey(providerId, importId) }),
+        refresh(queryClient, providerId),
+      ]),
   });
 }
+
+/** Who each row is, all answered at once. */
+export const useSettleRows = (providerId, importId) => useRowsMutation(providerId, importId, "POST");
+
+/** The rows with one kind of doubt in a file not saved yet, and the word we propose for each. */
+export const useDoubts = (providerId, importId, code, enabled) =>
+  useQuery({
+    queryKey: [...rowsKey(providerId, importId), code],
+    queryFn: () => call(`${base(providerId)}/imports/${importId}/rows?${new URLSearchParams({ doubt: code })}`),
+    enabled,
+    retry: false,
+  });
+
+/** Correct cells of a file not saved yet, or take every word we proposed. */
+export const useFixRows = (providerId, importId) => useRowsMutation(providerId, importId, "PATCH");

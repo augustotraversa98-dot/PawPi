@@ -24,7 +24,7 @@ import {
   suggestVaccine,
   matchVisitType,
 } from "@/lib/medical/taxonomy";
-import { AMBIGUOUS, ImportIndex, evidence, isNameOnly, normalize, whenOf, whoIs } from "@/app/api/utils/clinicImportMatch";
+import { AMBIGUOUS, ImportIndex, evidence, pastDay, isNameOnly, normalize, whoIs } from "@/app/api/utils/clinicImportMatch";
 
 export const IMPORT_LIMITS = Object.freeze({
   maxRows: 50000,
@@ -884,7 +884,7 @@ export function summarize(drafts = [], now = null) {
       continue;
     }
     const patient = draft.patient && { ...draft.patient, species_key: draft.proposed.species_key };
-    const who = whoIs(index, draft.client, patient, whenOf(draft));
+    const who = whoIs(index, draft.client, patient, pastDay(draft, now));
     let clientId = who.client === AMBIGUOUS ? null : who.client;
     if (who.client === null && draft.client?.name) {
       total.clients += 1;

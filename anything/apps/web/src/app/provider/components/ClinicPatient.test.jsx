@@ -26,8 +26,13 @@ beforeEach(() => {
   answer = [200, mango];
   posted = [];
   vi.stubGlobal("fetch", async (url, { method = "GET", body } = {}) => {
-    if (method === "POST") posted.push([url, JSON.parse(body)]);
-    const [status, data] = method === "POST" ? [201, {}] : answer;
+    if (method !== "GET") posted.push([url, body && JSON.parse(body), method]);
+    const [status, data] = method === "POST" ? [201, { patient_id: 31 }]
+      : method !== "GET" ? [200, {}]
+      : url.includes("/history?") ? [200, { original: { filename: "02.xlsx", row: 7, raw: { Motivo: "Contrl", Peso: "" } } }]
+      : url.includes("/clients?") || url.includes("/patients?") ? [200, { total: 1, patients: [{ id: 30, name: "Mangui", client_name: "Ana Ruiz" }] }]
+      : url.includes("/invites?") ? [200, { clients: [{ id: 60, name: "Luis Paz" }], more: false }]
+      : answer;
     return { ok: status < 300, status, json: async () => data };
   });
 });
@@ -68,7 +73,7 @@ it("adds a visit to the history", async () => {
   fireEvent.change(within(form).getByLabelText(/Notas internas/), { target: { value: "debe" } });
   fireEvent.submit(form);
   await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Se agregó a la historia"));
-  expect(posted[0]).toEqual([`${PATH}/history`, expect.objectContaining({ entry: "visit", reason: "Otitis", internal_notes: "debe" })]);
+  expect(posted[0]).toEqual([`${PATH}/history`, expect.objectContaining({ entry: "visit", reason: "Otitis", internal_notes: "debe" }), "POST"]);
   expect(screen.queryByRole("form")).toBeNull();
 });
 
@@ -83,4 +88,49 @@ it("says when the patient is gone", async () => {
   answer = [404, { error: "patient_not_found" }];
   open();
   expect(await screen.findByText("Este paciente ya no está en tus datos.")).toBeInTheDocument();
+});
+
+it("corrects an entry with what the file said in view, and sends only what changed", async () => {
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Editar Control" }));
+  const form = screen.getByRole("form", { name: "Editar" });
+  expect(await within(form).findByText("Lo que decía tu archivo (02.xlsx, fila 7)")).toBeInTheDocument();
+  expect(within(form).getByText("Contrl")).toBeInTheDocument();
+  expect(within(form).queryByText("Peso:")).toBeNull();
+  fireEvent.change(within(form).getByLabelText("Motivo"), { target: { value: "Control anual" } });
+  fireEvent.change(within(form).getByLabelText("Diagnóstico"), { target: { value: "" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+  await waitFor(() => expect(posted[0]).toEqual([`${PATH}/history`, { entry: "visit", id: 1, reason: "Control anual", diagnosis: null }, "PATCH"]));
+  await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
+});
+
+it("moves an entry to another pet, or removes it", async () => {
+  vi.stubGlobal("confirm", () => true);
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Editar Control" }));
+  fireEvent.click(screen.getByRole("button", { name: "Es de otra mascota" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Mangui · Ana Ruiz" }));
+  await waitFor(() => expect(posted[0]).toEqual([`${PATH}/history`, { entry: "visit", id: 1, patient_id: 30 }, "PATCH"]));
+  await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Editar Séxtuple" }));
+  fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
+  await waitFor(() => expect(posted[1]).toEqual([`${PATH}/history`, { entry: "treatment", id: 1 }, "DELETE"]));
+});
+
+it("says what the pet's record lacks, corrects it, and joins a pet entered twice", async () => {
+  vi.stubGlobal("confirm", () => true);
+  answer = [200, { ...mango, patient: { ...mango.patient, sex: "unknown", birth_date: null } }];
+  open();
+  expect(await screen.findByText("Falta: sexo, nacimiento")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Editar Mango" }));
+  const form = screen.getByRole("form", { name: "Datos" });
+  fireEvent.change(within(form).getByLabelText("Sexo"), { target: { value: "female" } });
+  fireEvent.click(within(form).getByRole("button", { name: "Cambiar" }));
+  fireEvent.click(await within(form).findByRole("button", { name: "Luis Paz" }));
+  fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+  await waitFor(() => expect(posted[0]).toEqual([PATH, { sex: "female", client_id: 60 }, "PATCH"]));
+  fireEvent.click(await screen.findByRole("button", { name: "Es la misma que otra mascota" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Mangui · Ana Ruiz" }));
+  await waitFor(() => expect(posted[1]).toEqual([`${PATH}/merge`, { patient_id: 30 }, "POST"]));
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Ahora es una sola mascota"));
 });

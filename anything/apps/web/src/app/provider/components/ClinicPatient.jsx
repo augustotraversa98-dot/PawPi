@@ -1,19 +1,25 @@
 import { useId, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { AlertTriangle, ArrowLeft, CalendarDays, ChevronRight, Loader2, Lock, Plus, Stethoscope, Syringe } from "lucide-react";
 import { toast } from "sonner";
-import { labelFor } from "@/lib/medical/taxonomy";
-import { useAddHistory, useClinicPatient } from "../hooks/useClinicRecords";
+import { labelFor, optionsFor } from "@/lib/medical/taxonomy";
+import {
+  useAddHistory,
+  useClinicPatient,
+  useMergePatients,
+  useOriginalEntry,
+  useRemoveEntry,
+  useRemovePatient,
+  useSaveEntry,
+  useSavePatient,
+} from "../hooks/useClinicRecords";
 import patientCopy from "../i18n/clinicPatient";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill, formatDate, formatDateTime, formatNumber, PANEL_TIME_ZONE } from "../i18n/lib/format";
 import { COLORS } from "../lib/colors";
-
-const CARD = "rounded-2xl border border-[#FFD9B3] bg-white";
-const FIELD = "mt-1 w-full rounded-xl border border-[#FFD9B3] bg-white px-3 py-2.5 text-base font-normal text-[#3B241B]";
-const PRIMARY =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF6F61] px-4 py-2.5 text-sm font-bold text-[#3B241B] disabled:opacity-50";
-const QUIET = "rounded-xl px-3 py-2 text-sm font-semibold text-[#7A6254] underline disabled:opacity-50";
+import { CARD, FIELD, LINK, PRIMARY, QUIET } from "../lib/panelStyles";
+import { Missing } from "./ClinicDialog";
+import { FindClient, FindPatient } from "./Find";
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: PANEL_TIME_ZONE }).format(new Date()); // i18n-ok: ISO date
 const KINDS = ["vaccine", "deworming", "medication", "other"]; // i18n-ok: stored values
@@ -46,7 +52,7 @@ function Fact({ label, value }) {
 }
 
 // One visit, or one vaccine / treatment, in the timeline.
-function Entry({ entry, t, lang }) {
+function Entry({ entry, onEdit, t, lang }) {
   const visit = entry.entry === "visit";
   const Icon = visit ? Stethoscope : Syringe;
   const title = visit ? entry.reason || t.kinds.visit : entry.name;
@@ -86,49 +92,133 @@ function Entry({ entry, t, lang }) {
         ) : null}
         <Private text={entry.internal_notes} t={t} />
       </div>
+      <button type="button" className={`${QUIET} self-start`} aria-label={`${t.edit.button} ${title}`} onClick={onEdit}>
+        {t.edit.button}
+      </button>
     </li>
   );
 }
 
-// Adding a visit or a dose. Both go through the same route; only the fields differ.
-function AddForm({ entry, providerId, patientId, onClose, t }) {
+/** What changed in a form, against what it was opened with. An emptied field is sent as null. */
+const changesOf = (form, before) =>
+  Object.fromEntries(
+    [...new FormData(form)]
+      .map(([name, value]) => [name, value.trim()])
+      .filter(([name, value]) => value !== String(before[name] ?? "").trim())
+      .map(([name, value]) => [name, value === "" ? null : value]),
+  );
+
+// What an imported entry said in the clinic's file, and the two things that are not a correction of its words: it is
+// another pet's, or it should not be here.
+function EntryActions({ entry, providerId, patientId, petName, inApp, onClose, t }) {
+  const e = t.edit;
+  const original = useOriginalEntry(providerId, patientId, entry).data;
+  const move = useSaveEntry(providerId, patientId);
+  const remove = useRemoveEntry(providerId, patientId);
+  const [finding, setFinding] = useState(false);
+  const which = { entry: entry.entry, id: entry.id };
+  const said = (words) => ({
+    onSuccess: () => {
+      toast.success(words);
+      onClose();
+    },
+    onError: () => toast.error(e.failed),
+  });
+  return (
+    <div className="mt-4 border-t border-[#FFD9B3] pt-3 text-sm text-[#3B241B]">
+      {inApp ? <p className="mb-2">{e.ownerCopy}</p> : null}
+      {original ? (
+        <details className="mb-2">
+          <summary className="cursor-pointer font-semibold">{fill(e.original, { file: original.filename, row: original.row })}</summary>
+          <dl className="mt-2 rounded-xl bg-white p-3">
+            {Object.entries(original.raw)
+              .filter(([, value]) => value !== null && value !== "")
+              .map(([header, value]) => (
+                <div key={header} className="whitespace-pre-wrap break-words">
+                  <dt className="inline font-semibold text-[#7A6254]">{header}: </dt>
+                  <dd className="inline">{String(value)}</dd>
+                </div>
+              ))}
+          </dl>
+        </details>
+      ) : null}
+      {finding ? (
+        <>
+          <FindPatient
+            providerId={providerId}
+            label={e.moveTo}
+            first={petName}
+            not={Number(patientId)}
+            onClose={() => setFinding(false)}
+            onPick={(one) => move.mutate({ ...which, patient_id: one.id }, said(fill(e.moved, { pet: one.label })))}
+          />
+          <button type="button" className={`${LINK} mt-2`} disabled={move.isPending} onClick={() => move.mutate({ ...which, new_patient: true }, said(e.movedNew))}>
+            {e.newPet}
+          </button>
+        </>
+      ) : (
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          <button type="button" className={LINK} onClick={() => setFinding(true)}>
+            {e.move}
+          </button>
+          <button
+            type="button"
+            className={LINK}
+            disabled={remove.isPending}
+            onClick={() => window.confirm(e.removeSure) && remove.mutate(which, said(e.removed))}
+          >
+            {e.remove}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Adding a visit or a dose, or correcting one (`before`). Both go through the same route; only the fields differ.
+function EntryForm({ entry, before, providerId, patientId, petName, inApp, onClose, t }) {
   const add = useAddHistory(providerId, patientId);
+  const change = useSaveEntry(providerId, patientId);
+  const save = before ? change : add;
   const visit = entry === "visit";
   const id = useId();
   const onSubmit = (event) => {
     event.preventDefault();
-    const values = Object.fromEntries(new FormData(event.currentTarget));
-    add.mutate(
-      { entry, ...values },
+    const values = before ? changesOf(event.currentTarget, before) : Object.fromEntries(new FormData(event.currentTarget));
+    if (before && Object.keys(values).length === 0) return onClose();
+    save.mutate(
+      { entry, ...(before ? { id: before.id } : {}), ...values },
       {
         onSuccess: () => {
-          toast.success(t.form.saved);
+          toast.success(before ? t.edit.saved : t.form.saved);
           onClose();
         },
         onError: () => toast.error(t.form.failed),
       },
     );
   };
-  const input = (name, props = {}) => (
+  // An imported entry can have gone without a date, and a dose can have been due long ago: correcting it is not refused.
+  const strict = !before;
+  const input = (name, { defaultValue, ...props } = {}) => (
     <label className="block text-sm font-semibold text-[#3B241B]" htmlFor={`${id}-${name}`}>
       {t.fields[name]}
-      <input id={`${id}-${name}`} name={name} className={FIELD} {...props} />
+      <input id={`${id}-${name}`} name={name} className={FIELD} defaultValue={before ? before[name] ?? "" : defaultValue} {...props} />
     </label>
   );
   const area = (name, hint) => (
     <label className="block text-sm font-semibold text-[#3B241B] md:col-span-2" htmlFor={`${id}-${name}`}>
       {t.fields[name]}
       {hint ? <span className="ml-1 font-normal text-[#7A6254]">{hint}</span> : null}
-      <textarea id={`${id}-${name}`} name={name} rows={2} className={FIELD} />
+      <textarea id={`${id}-${name}`} name={name} rows={2} defaultValue={before?.[name] ?? ""} className={FIELD} />
     </label>
   );
   return (
-    <form onSubmit={onSubmit} aria-label={visit ? t.addVisit : t.addTreatment} className="border-b border-[#FFD9B3] bg-[#FFFBF6] p-5">
+    <form onSubmit={onSubmit} aria-label={before ? t.edit.button : visit ? t.addVisit : t.addTreatment} className="border-b border-[#FFD9B3] bg-[#FFFBF6] p-5">
       <div className="grid gap-3 md:grid-cols-2">
         {visit ? (
           <>
             {input("visit_date", { type: "date", required: true, defaultValue: today(), max: today() })}
-            {input("reason", { required: true, autoFocus: true, maxLength: 200 })}
+            {input("reason", { required: strict, autoFocus: true, maxLength: 200 })}
             {input("vet_name", { maxLength: 120 })}
             {input("weight_kg", { inputMode: "decimal", maxLength: 8 })}
             {area("diagnosis")}
@@ -139,7 +229,7 @@ function AddForm({ entry, providerId, patientId, onClose, t }) {
           <>
             <label className="block text-sm font-semibold text-[#3B241B]" htmlFor={`${id}-kind`}>
               {t.fields.kind}
-              <select id={`${id}-kind`} name="kind" className={FIELD}>
+              <select id={`${id}-kind`} name="kind" defaultValue={before?.kind} className={FIELD}>
                 {KINDS.map((kind) => (
                   <option key={kind} value={kind}>
                     {t.kinds[kind]}
@@ -148,8 +238,8 @@ function AddForm({ entry, providerId, patientId, onClose, t }) {
               </select>
             </label>
             {input("name", { required: true, autoFocus: true, maxLength: 120 })}
-            {input("given_on", { type: "date", required: true, defaultValue: today(), max: today() })}
-            {input("next_due_on", { type: "date", min: today() })}
+            {input("given_on", { type: "date", required: strict, defaultValue: today(), max: today() })}
+            {input("next_due_on", { type: "date", min: strict ? today() : undefined })}
             {input("lot", { maxLength: 60 })}
           </>
         )}
@@ -160,11 +250,143 @@ function AddForm({ entry, providerId, patientId, onClose, t }) {
         <button type="button" className={QUIET} onClick={onClose}>
           {t.form.cancel}
         </button>
-        <button type="submit" className={PRIMARY} disabled={add.isPending}>
-          {add.isPending ? t.form.saving : t.form.save}
+        <button type="submit" className={PRIMARY} disabled={save.isPending}>
+          {save.isPending ? t.form.saving : t.form.save}
+        </button>
+      </div>
+      {before ? (
+        <EntryActions entry={before} providerId={providerId} patientId={patientId} petName={petName} inApp={inApp} onClose={onClose} t={t} />
+      ) : null}
+    </form>
+  );
+}
+
+const YES_NO = { true: "yes", false: "no" }; // i18n-ok: stored values and keys of the copy
+
+// The pet's own details, and whose it is.
+function PatientForm({ p, providerId, onClose, t, lang }) {
+  const save = useSavePatient(providerId, p.id);
+  const [owner, setOwner] = useState(null);
+  const [finding, setFinding] = useState(false);
+  const id = useId();
+  const onSubmit = (event) => {
+    event.preventDefault();
+    const values = { ...changesOf(event.currentTarget, p), ...(owner ? { client_id: owner.id } : {}) };
+    if (Object.keys(values).length === 0) return onClose();
+    save.mutate(values, {
+      onSuccess: () => {
+        toast.success(t.edit.saved);
+        onClose();
+      },
+      onError: () => toast.error(t.form.failed),
+    });
+  };
+  const label = (name, words, control) => (
+    <label key={name} className="block text-sm font-semibold text-[#3B241B]" htmlFor={`${id}-${name}`}>
+      {words}
+      {control}
+    </label>
+  );
+  const input = (name, words, props) =>
+    label(name, words, <input id={`${id}-${name}`} name={name} defaultValue={p[name] ?? ""} className={FIELD} {...props} />);
+  const select = (name, words, options) =>
+    label(
+      name,
+      words,
+      <select id={`${id}-${name}`} name={name} defaultValue={String(p[name] ?? "")} className={FIELD}>
+        <option value="">{t.edit.unknown}</option>
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>,
+    );
+  return (
+    <form onSubmit={onSubmit} aria-label={t.details} className="space-y-3">
+      {input("name", t.facts.name, { required: true, maxLength: 120, autoFocus: true })}
+      {select("species_key", t.facts.species, optionsFor("species", lang).map(({ key, label: text }) => [key, text]))}
+      {input("breed", t.facts.breed, { maxLength: 120 })}
+      {select("sex", t.facts.sex, Object.entries(t.sexes))}
+      {input("birth_date", t.facts.birth, { type: "date", max: today() })}
+      {input("weight_kg", t.fields.weight_kg, { inputMode: "decimal", maxLength: 8 })}
+      {select("neutered", t.facts.neutered, Object.entries(YES_NO).map(([value, key]) => [value, t[key]]))}
+      {input("colour", t.facts.colour, { maxLength: 80 })}
+      {input("microchip_id", t.facts.microchip, { maxLength: 40 })}
+      {input("deceased_on", t.facts.deceased, { type: "date", max: today() })}
+      {p.pet_id ? null : finding ? (
+        <FindClient
+          providerId={providerId}
+          label={t.owner}
+          onClose={() => setFinding(false)}
+          onPick={(one) => {
+            setOwner(one);
+            setFinding(false);
+          }}
+        />
+      ) : (
+        <p className="text-sm text-[#3B241B]">
+          <span className="font-semibold">{t.owner}: </span>
+          {owner?.name ?? p.client_name ?? t.noOwner}{" "}
+          <button type="button" className={LINK} onClick={() => setFinding(true)}>
+            {t.edit.changeOwner}
+          </button>
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <button type="button" className={QUIET} onClick={onClose}>
+          {t.form.cancel}
+        </button>
+        <button type="submit" className={PRIMARY} disabled={save.isPending}>
+          {save.isPending ? t.form.saving : t.form.save}
         </button>
       </div>
     </form>
+  );
+}
+
+// A pet entered twice is joined with the other one; one that should not be here is taken out of the list.
+function PatientActions({ p, providerId, t }) {
+  const e = t.edit;
+  const navigate = useNavigate();
+  const [finding, setFinding] = useState(false);
+  const merge = useMergePatients(providerId, p.id);
+  const remove = useRemovePatient(providerId, p.id);
+  const onMerge = (one) => {
+    if (!window.confirm(fill(e.mergeSure, { pet: one.label }))) return;
+    merge.mutate(one.id, {
+      onSuccess: ({ patient_id: id }) => {
+        toast.success(e.merged);
+        setFinding(false);
+        navigate(`/provider/patients/${id}`);
+      },
+      onError: (error) => toast.error(error.code === "both_in_pawpi" ? e.bothInApp : e.failed),
+    });
+  };
+  const onRemove = () => {
+    if (!window.confirm(fill(e.removePetSure, { pet: p.name }))) return;
+    remove.mutate(undefined, {
+      onSuccess: () => {
+        toast.success(e.removed);
+        navigate("/provider/clinical");
+      },
+      onError: () => toast.error(e.failed),
+    });
+  };
+  if (finding) {
+    return <FindPatient providerId={providerId} label={e.mergeWith} first={p.name} not={p.id} onPick={onMerge} onClose={() => setFinding(false)} />;
+  }
+  return (
+    <div className="mt-4 flex flex-col items-start gap-2 border-t border-[#FFF1E2] pt-3 text-sm">
+      <button type="button" className={LINK} disabled={merge.isPending} onClick={() => setFinding(true)}>
+        {e.merge}
+      </button>
+      {p.pet_id ? null : (
+        <button type="button" className={LINK} disabled={remove.isPending} onClick={onRemove}>
+          {e.removePet}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -173,6 +395,7 @@ export default function ClinicPatient({ providerId, patientId }) {
   const { data, isLoading, error, refetch } = useClinicPatient(providerId, patientId);
   const [filter, setFilter] = useState("all");
   const [adding, setAdding] = useState(null); // visit | treatment
+  const [editing, setEditing] = useState(null); // an entry of the history, or "patient"
 
   const back = (
     <Link to="/provider/clinical" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#7A6254]">
@@ -210,6 +433,13 @@ export default function ClinicPatient({ providerId, patientId }) {
   const counts = { all: history.length };
   for (const entry of history) counts[filterOf(entry)] = (counts[filterOf(entry)] ?? 0) + 1;
   const visible = history.filter((entry) => filter === "all" || filterOf(entry) === filter);
+  // The same four the list marks with "!".
+  const missing = p.deceased_on ? [] : [
+    !p.client_name && t.owner,
+    !p.species_key && t.facts.species,
+    (!p.sex || p.sex === "unknown") && t.facts.sex,
+    !p.birth_date && t.facts.birth,
+  ].filter(Boolean).map((what) => what.toLowerCase());
   const alertsOf = (kind) => alerts.filter((a) => a.kind === kind).map((a) => a.name).join(", ");
 
   return (
@@ -262,7 +492,7 @@ export default function ClinicPatient({ providerId, patientId }) {
             </button>
           </div>
           {adding ? (
-            <AddForm key={adding} entry={adding} providerId={providerId} patientId={patientId} onClose={() => setAdding(null)} t={t} />
+            <EntryForm key={adding} entry={adding} providerId={providerId} patientId={patientId} onClose={() => setAdding(null)} t={t} />
           ) : null}
           <div className="flex flex-wrap gap-2 px-4 pt-3">
             {FILTERS.map((key) => (
@@ -283,9 +513,25 @@ export default function ClinicPatient({ providerId, patientId }) {
             <p className="px-6 py-12 text-center text-sm text-[#7A6254]">{t.empty}</p>
           ) : (
             <ul className="divide-y divide-[#FFF1E2]">
-              {visible.map((entry) => (
-                <Entry key={`${entry.entry}-${entry.id}`} entry={entry} t={t} lang={lang} />
-              ))}
+              {visible.map((entry) => {
+                const key = `${entry.entry}-${entry.id}`;
+                return editing === key ? (
+                  <li key={key}>
+                    <EntryForm
+                      entry={entry.entry}
+                      before={entry}
+                      providerId={providerId}
+                      patientId={patientId}
+                      petName={p.name}
+                      inApp={Boolean(p.pet_id)}
+                      onClose={() => setEditing(null)}
+                      t={t}
+                    />
+                  </li>
+                ) : (
+                  <Entry key={key} entry={entry} onEdit={() => setEditing(key)} t={t} lang={lang} />
+                );
+              })}
             </ul>
           )}
         </section>
@@ -337,17 +583,36 @@ export default function ClinicPatient({ providerId, patientId }) {
             ) : null}
           </section>
           <section className={`${CARD} p-4`}>
-            <h2 className="mb-2 font-bold text-[#3B241B]">{t.details}</h2>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-              <Fact label={t.facts.birth} value={p.birth_date && formatDate(p.birth_date, lang)} />
-              <Fact label={t.facts.weight} value={p.weight_kg && `${formatNumber(p.weight_kg, lang)} kg`} />
-              <Fact label={t.facts.neutered} value={p.neutered === null ? null : p.neutered ? t.yes : t.no} />
-              <Fact label={t.facts.colour} value={p.colour} />
-              <Fact label={t.facts.microchip} value={p.microchip_id} />
-              <Fact label={t.facts.number} value={p.external_ref} />
-              <Fact label={t.fields.notes} value={p.notes} />
-            </dl>
-            <Private text={p.internal_notes} t={t} />
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="font-bold text-[#3B241B]">{t.details}</h2>
+              {editing === "patient" ? null : (
+                <button type="button" className={QUIET} aria-label={`${t.edit.button} ${p.name}`} onClick={() => setEditing("patient")}>
+                  {t.edit.button}
+                </button>
+              )}
+            </div>
+            {editing === "patient" ? (
+              <PatientForm p={p} providerId={providerId} onClose={() => setEditing(null)} t={t} lang={lang} />
+            ) : (
+              <>
+                {missing.length > 0 ? (
+                  <div className="mb-3">
+                    <Missing>{fill(t.missing, { what: missing.join(", ") })}</Missing>
+                  </div>
+                ) : null}
+                <dl className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+                  <Fact label={t.facts.birth} value={p.birth_date && formatDate(p.birth_date, lang)} />
+                  <Fact label={t.facts.weight} value={p.weight_kg && `${formatNumber(p.weight_kg, lang)} kg`} />
+                  <Fact label={t.facts.neutered} value={p.neutered === null ? null : p.neutered ? t.yes : t.no} />
+                  <Fact label={t.facts.colour} value={p.colour} />
+                  <Fact label={t.facts.microchip} value={p.microchip_id} />
+                  <Fact label={t.facts.number} value={p.external_ref} />
+                  <Fact label={t.fields.notes} value={p.notes} />
+                </dl>
+                <Private text={p.internal_notes} t={t} />
+                <PatientActions p={p} providerId={providerId} t={t} />
+              </>
+            )}
           </section>
         </aside>
       </div>

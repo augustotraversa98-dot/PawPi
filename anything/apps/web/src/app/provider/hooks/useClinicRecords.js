@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { call } from "./useClinicClients";
+import { call, useClinicMutation } from "./useClinicClients";
 
 // The clinic's own records in the panel: the patients it brought from another system or added itself, one patient's
 // whole history, and the appointments that came with them.
@@ -7,12 +7,12 @@ import { call } from "./useClinicClients";
 const base = (providerId) => `/api/providers/${providerId}/clinic`;
 const patientKey = (providerId, patientId) => ["clinic-patient", String(providerId), String(patientId)];
 
-export function useClinicPatients(providerId, q, sort) {
+export function useClinicPatients(providerId, q, sort, missing = false) {
   return useInfiniteQuery({
-    queryKey: ["clinic-patients", String(providerId), q, sort],
+    queryKey: ["clinic-patients", String(providerId), q, sort, missing],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      call(`${base(providerId)}/patients?${new URLSearchParams({ view: "records", q, sort, offset: String(pageParam) })}`),
+      call(`${base(providerId)}/patients?${new URLSearchParams({ view: "records", q, sort, ...(missing ? { missing: "1" } : {}), offset: String(pageParam) })}`),
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, page) => n + page.patients.length, 0);
       return loaded < last.total ? loaded : undefined;
@@ -42,6 +42,34 @@ export function useAddHistory(providerId, patientId) {
       ]),
   });
 }
+
+const patientUrl = (providerId, patientId) => `${base(providerId)}/patients/${patientId}`;
+
+/** Correct one entry of the history, or move it to another pet (patient_id / new_patient). */
+export const useSaveEntry = (providerId, patientId) =>
+  useClinicMutation(providerId, (change) => call(`${patientUrl(providerId, patientId)}/history`, "PATCH", change));
+
+export const useRemoveEntry = (providerId, patientId) =>
+  useClinicMutation(providerId, (which) => call(`${patientUrl(providerId, patientId)}/history`, "DELETE", which));
+
+/** What the file said of an imported entry, cell by cell. */
+export const useOriginalEntry = (providerId, patientId, { entry, id }) =>
+  useQuery({
+    queryKey: [...patientKey(providerId, patientId), "original", entry, id],
+    queryFn: async () =>
+      (await call(`${patientUrl(providerId, patientId)}/history?${new URLSearchParams({ entry, id: String(id) })}`)).original,
+    retry: false,
+  });
+
+export const useSavePatient = (providerId, patientId) =>
+  useClinicMutation(providerId, (fields) => call(patientUrl(providerId, patientId), "PATCH", fields));
+
+export const useRemovePatient = (providerId, patientId) =>
+  useClinicMutation(providerId, () => call(patientUrl(providerId, patientId), "DELETE"));
+
+/** The two are one animal: answers the one that stays. */
+export const useMergePatients = (providerId, patientId) =>
+  useClinicMutation(providerId, (otherId) => call(`${patientUrl(providerId, patientId)}/merge`, "POST", { patient_id: otherId }));
 
 // An imported appointment in the words of a PawPi booking, so Reservas lists both together.
 const BOOKING_STATUS = { scheduled: "confirmed", done: "completed", cancelled: "cancelled", no_show: "no_show" };

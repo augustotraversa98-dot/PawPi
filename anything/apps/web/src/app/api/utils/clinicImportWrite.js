@@ -9,7 +9,7 @@
 
 import sql from "@/app/api/utils/sql";
 import { withSavepoint } from "@/app/api/utils/requestContext";
-import { AMBIGUOUS, ImportIndex, normalize, whenOf, whoIs } from "@/app/api/utils/clinicImportMatch";
+import { AMBIGUOUS, ImportIndex, normalize, pastDay, whoIs } from "@/app/api/utils/clinicImportMatch";
 import { wallClockIn } from "@/app/api/utils/calendarEntries";
 import { isUpcoming } from "@/app/api/utils/clinicImportMapping";
 
@@ -64,7 +64,8 @@ export async function loadClinic(providerId, importId) {
   for (const c of clients) index.addClient(c.id, c, { sameFile: String(c.import_id) === String(importId) });
   const patients = await sql`
     SELECT id, client_id, name, microchip_id, external_ref, species_key, birth_date::text AS birth_date,
-      deceased_on::text AS deceased_on FROM clinic_patients
+      deceased_on::text AS deceased_on
+    FROM clinic_patients
     WHERE provider_id = ${providerId} AND deleted_at IS NULL ORDER BY id`;
   const owners = new Map();
   for (const p of patients) {
@@ -92,7 +93,8 @@ function planRow(row, plan, clinic, now) {
   };
 
   const patient = parsed.patient && { ...parsed.patient, species_key: proposed.species_key ?? null };
-  const who = chosen(clinic, choice, parsed.client, patient) ?? whoIs(index, parsed.client, patient, whenOf(parsed));
+  const on = pastDay(parsed, now);
+  const who = chosen(clinic, choice, parsed.client, patient, on, plan) ?? whoIs(index, parsed.client, patient, on);
   let clientId = who.client;
   if (clientId === AMBIGUOUS) throw new RowProblem("two_clients_match");
   if (parsed.client?.name) {
@@ -117,6 +119,8 @@ function planRow(row, plan, clinic, now) {
     if (patient.name) plan.fill.patients.push({ ...patient, id: patientId });
     plan.reused.patients.add(patientId);
   }
+
+  if (choice.is_new) plan.made.set(newKey(parsed.client, patient), { client: clientId, patient: patientId });
 
   const done = { id: row.id, client: clientId, patient: patientId, visit: null, treatment: null, appointment: null };
   if (patientId !== null) {
@@ -150,17 +154,23 @@ function planRow(row, plan, clinic, now) {
   plan.rows.push(done);
 }
 
+const newKey = (client, patient) =>
+  [client?.name, client?.doc_number, patient?.name, patient?.species_key, patient?.birth_date].map(normalize).join("|");
+
 /** A person said who it is: that is the answer, whatever the row's own words fit. */
-function chosen({ index, owners }, choice, client, patient) {
+function chosen({ index, owners }, choice, client, patient, on, plan) {
   if (choice.patient_id) {
     if (!owners.has(choice.patient_id)) throw new RowProblem("patient_not_found");
     return { client: owners.get(choice.patient_id), patient: choice.patient_id };
   }
   if (choice.client_id) {
     if (!index.hasClient(choice.client_id)) throw new RowProblem("client_not_found");
-    return { client: choice.client_id, patient: patient ? index.findPatient(choice.client_id, patient) : null };
+    return { client: choice.client_id, patient: patient ? index.findPatient(choice.client_id, patient, on) : null };
   }
   if (!choice.is_new) return null;
+  // "It's a new one", said of four rows about the same Coco, is one new Coco.
+  const made = plan.made.get(newKey(client, patient));
+  if (made) return made;
   // A new animal of the same person when the person is clear; otherwise both are new.
   const owner = index.findClient(client);
   return { client: owner === AMBIGUOUS ? null : owner, patient: null };
@@ -186,6 +196,7 @@ async function writeBatch(rows, ctx) {
     new: { clients: [], patients: [], alerts: [] },
     fill: { clients: [], patients: [] },
     reused: { clients: new Set(), patients: new Set() },
+    made: new Map(ctx.made),
     rows: [],
   };
   for (const row of rows) planRow(row, plan, clinic, now);
@@ -431,6 +442,7 @@ async function writeBatch(rows, ctx) {
 
   return {
     real,
+    made: new Map([...plan.made].map(([key, who]) => [key, { client: idOf(who.client), patient: idOf(who.patient) }])),
     next: plan.next,
     written: {
       clients: plan.new.clients.length,
@@ -448,7 +460,7 @@ async function writeBatch(rows, ctx) {
  * `now` is the clinic's own { date, time }: what is still to come goes in the calendar, what is past does not.
  */
 export async function writeImportRows({ providerId, importId, userId, rows, now, timeZone }) {
-  const ctx = { providerId, importId, userId, now, timeZone, next: 0, clinic: await loadClinic(providerId, importId) };
+  const ctx = { providerId, importId, userId, now, timeZone, next: 0, made: new Map(), clinic: await loadClinic(providerId, importId) };
   const written = tally();
   const reused = tally();
   const failed = [];
@@ -458,6 +470,7 @@ export async function writeImportRows({ providerId, importId, userId, rows, now,
     try {
       const result = await withSavepoint(() => writeBatch(part, ctx));
       ctx.next = result.next;
+      ctx.made = result.made;
       ctx.clinic.index.rename(result.real);
       for (const key of Object.keys(written)) {
         written[key] += result.written[key];
