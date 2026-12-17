@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   Stethoscope,
@@ -28,6 +28,7 @@ import ClinicPatients from "./ClinicPatients";
 import Pager, { PAGE_SIZES } from "./Pager";
 import { MissingFilter } from "./ClinicDialog";
 import { useClinicRecordsPage } from "../hooks/useClinicRecords";
+import { readSessionState, writeSessionState } from "../lib/sessionState";
 
 // A hover / keyboard-focus explanation. The text is the element's accessible description, so it is read out too.
 function Hint({ text, children, className = "", align = "left" }) {
@@ -71,6 +72,8 @@ const savedOwnSize = () => {
   }
 };
 
+const STATE_KEY = "pawpi.clinical.state";
+
 // Historias clínicas. Two kinds of record, one tab each, and "all" with both, so a search always finds the pet:
 //   "own"     the clinic's own patients (clinic_patients): what it imported or wrote. Its data, always open to it.
 //   "shared"  the pets families have in PawPi (c3). Their data, pet-specific and consent-gated.
@@ -84,19 +87,28 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
   const shared = useSharedPets(providerId);
   const sharedPets = shared.data ?? [];
 
-  const [query, setQuery] = useState(initialQuery);
+  const restored = useRef(readSessionState(STATE_KEY)).current;
+  const startQuery = initialQuery || restored?.query || "";
+  const [query, setQuery] = useState(startQuery);
   const requestAccess = useRequestAccess(providerId);
   const [requested, setRequested] = useState(() => new Set()); // pet ids asked for in this visit
-  const [sort, setSort] = useState("name");
-  const [typed, setTyped] = useState(initialQuery.trim()); // what the server is asked for, once typing stops
+  const [sort, setSort] = useState(restored?.sort ?? "name");
+  const [typed, setTyped] = useState(startQuery.trim()); // what the server is asked for, once typing stops
   useEffect(() => {
     const timer = setTimeout(() => setTyped(query.trim()), 300);
     return () => clearTimeout(timer);
   }, [query]);
-  const [missing, setMissing] = useState(false); // only the clinic's patients with something to complete
-  const [ownPage, setOwnPage] = useState(0);
+  const [missing, setMissing] = useState(restored?.missing ?? false); // only the clinic's patients with something to complete
+  const [ownPage, setOwnPage] = useState(restored?.ownPage ?? 0);
   const [ownSize, setOwnSize] = useState(savedOwnSize);
-  useEffect(() => setOwnPage(0), [typed, sort, missing]);
+  const skipOwnPageReset = useRef(true);
+  useEffect(() => {
+    if (skipOwnPageReset.current) {
+      skipOwnPageReset.current = false;
+      return;
+    }
+    setOwnPage(0);
+  }, [typed, sort, missing]);
   const own = useClinicRecordsPage(providerId, typed, sort, missing, ownPage, ownSize);
   const incomplete = own.data?.incomplete ?? 0;
   const ownTotal = own.data?.total ?? 0;
@@ -110,6 +122,9 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
     }
   };
   const [tab, setTab] = useState("all");
+  useEffect(() => {
+    writeSessionState(STATE_KEY, { query, sort, missing, ownPage });
+  }, [query, sort, missing, ownPage]);
   const searchId = useId();
   const sortId = useId();
 

@@ -27,6 +27,7 @@ let routes;
 let calls;
 beforeEach(() => {
   vi.clearAllMocks();
+  window.sessionStorage.clear(); // each test starts with no remembered filters/page
   useImportUploads.setState({ uploads: [], left: null, busy: {} });
   window.history.replaceState(null, "", "/provider/clients?lang=es");
   calls = [];

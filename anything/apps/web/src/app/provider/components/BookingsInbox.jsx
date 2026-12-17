@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -38,6 +38,7 @@ import { formatBookingWhen } from "../lib/bookingTime";
 import { bookingActions } from "../lib/bookingActions";
 import bookingsCopy from "../i18n/bookings";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
+import { readSessionState, writeSessionState } from "../lib/sessionState";
 import { fill } from "../i18n/lib/format";
 import { bookingStatusName, roleName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
@@ -87,6 +88,8 @@ const savedSize = () => {
   }
 };
 
+const STATE_KEY = "pawpi.bookings.state";
+
 // Payment line under the status: green once paid, red when it never happened, warm while waiting.
 const PAYMENT_COLORS = {
   awaiting: "#B75D32",
@@ -129,9 +132,10 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
   const errorText = (err, fallback) =>
     serverErrorMessage(err, lang, fallback, bookingsCopy);
   const navigate = useNavigate();
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [search, setSearch] = useState(initialQuery);
-  const [sortBy, setSortBy] = useState("appointment");
+  const restored = useRef(readSessionState(STATE_KEY)).current;
+  const [statusFilter, setStatusFilter] = useState(restored?.statusFilter ?? "all");
+  const [search, setSearch] = useState(initialQuery || restored?.search || "");
+  const [sortBy, setSortBy] = useState(restored?.sortBy ?? "appointment");
   const bookingStatus = statusFilter === "all" ? undefined : statusFilter;
 
   const {
@@ -144,7 +148,10 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
   // The appointments the clinic brought from its previous system, listed with the PawPi ones.
   const imported = useImportedBookings(providerId);
   const [size, setSize] = useState(savedSize);
-  const [asked, setAsked] = useState(0); // the page asked for, counting from 0
+  const [asked, setAsked] = useState(restored?.asked ?? 0); // the page asked for, counting from 0
+  useEffect(() => {
+    writeSessionState(STATE_KEY, { statusFilter, search, sortBy, asked });
+  }, [statusFilter, search, sortBy, asked]);
   const [editing, setEditing] = useState(null); // the imported appointment being corrected
 
   // The provider's IANA zone (providers.time_zone) so a booking's `start_at`
