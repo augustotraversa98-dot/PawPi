@@ -1,6 +1,6 @@
 -- 0222_clinic_history_to_account.sql
 -- HUMAN-APPLIED through the approval-gated "DB migration" workflow. Verify: supabase/verify_0222.sql (every row PASS).
--- Apply AFTER 0219. Undo: supabase/rollback_0222.sql.
+-- Apply AFTER 0219 and 0220 (both write the list of notification types; it stops by itself otherwise). Undo: supabase/rollback_0222.sql.
 --
 -- WHY (Tats, 2026-12-17).
 --   1. The owner may already have the pet in PawPi, maybe under another name. The invitation now offers every pet of
@@ -14,6 +14,15 @@
 -- own who already accepted. It never learns whether an email or a phone has an account.
 --
 -- Nothing is linked or copied until the owner accepts. Adds one column and replaces three functions; changes no row.
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'notifications_type_check'
+                   and pg_get_constraintdef(oid) like '%record_import_ready%') then
+    raise exception 'apply 0220 before 0222';
+  end if;
+end
+$$;
 
 alter table clinic_owner_invites
   add column if not exists target_user_id integer references user_profiles(id) on delete cascade;
@@ -385,7 +394,9 @@ alter table notifications add constraint notifications_type_check
     'booking_payment_expired',
     'booking_refunded',
     'report_resolved','content_removed',
-    -- a clinic sent its history of the person's pet: they accept or decline (this migration; subject_ref = the invitation)
+    -- a document was read and is waiting for the owner to accept or edit it (this migration)
+    'record_import_ready',
+    -- a clinic sent its history of the person's pet: they accept or decline (0222; subject_ref = the invitation)
     'clinic_history_offered'
   ]::text[]));
 

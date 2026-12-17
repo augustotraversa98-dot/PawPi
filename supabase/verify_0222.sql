@@ -35,6 +35,7 @@ checks as (
          case when exists (select 1 from pg_constraint where conname = 'notifications_type_check' and convalidated
                              and pg_get_constraintdef(oid) like '%clinic_history_offered%'
                              and pg_get_constraintdef(oid) like '%content_removed%'
+                             and pg_get_constraintdef(oid) like '%record_import_ready%'
                              and pg_get_constraintdef(oid) like '%care_plan_answered%') then 'PASS' else 'FAIL' end
   union all
   select 5, 'the table still forces row level security',

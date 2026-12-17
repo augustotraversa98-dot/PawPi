@@ -3,7 +3,7 @@ delete from notifications where type = 'clinic_history_offered';
 alter table notifications drop constraint if exists notifications_type_check;
 alter table notifications add constraint notifications_type_check
   check (type = any (array[
-    -- existing (through 0201)
+    -- existing (through 0207)
     'paw','bark','follow','lost_alert','emergency_contact','food_recall','report_received',
     'booking_requested','booking_confirmed','booking_declined','booking_cancelled',
     'adoption_under_review','adoption_approved','adoption_declined',
@@ -20,8 +20,9 @@ alter table notifications add constraint notifications_type_check
     'follow_request','follow_accepted',
     'booking_payment_expired',
     'booking_refunded',
-    -- a moderator closed the reporter's report / removed the author's content (this migration)
-    'report_resolved','content_removed'
+    'report_resolved','content_removed',
+    -- a document was read and is waiting for the owner to accept or edit it (this migration)
+    'record_import_ready'
   ]::text[]));
 
 drop function if exists app_clinic_invite_key(integer);
