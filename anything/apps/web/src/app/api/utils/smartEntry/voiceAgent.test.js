@@ -3,12 +3,13 @@
 // never carries the API key.
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
-  ACCESS_TOKEN_API,
+  AGENT_API,
   AGENT_VERSION,
   agentInstructions,
-  agentWebsocketUrl,
   buildAgentConfig,
-  createAgentToken,
+  createAgentSession,
+  dynamicVariables,
+  purgeAgentCall,
   voiceAgentConfig,
   voiceAgentEnabled,
 } from "./voiceAgent";
@@ -120,12 +121,67 @@ describe("buildAgentConfig", () => {
   });
 });
 
-describe("agentWebsocketUrl", () => {
-  it("pins the agent version and escapes the id", () => {
-    expect(agentWebsocketUrl("agent-12345678")).toBe(
-      `wss://api.cartesia.ai/v1/agents/websocket/agent-12345678?cartesia_version=${AGENT_VERSION}`,
-    );
-    expect(agentWebsocketUrl("a/b")).toContain("a%2Fb");
+describe("dynamicVariables", () => {
+  it("always carries both keys, trimmed", () => {
+    expect(dynamicVariables({ ownerName: " Pedro ", petName: " Mango ", locale: "es" })).toEqual({
+      ownerName: "Pedro",
+      petName: "Mango",
+    });
+  });
+
+  it("falls back to a locale-appropriate pet name, never an empty slot", () => {
+    expect(dynamicVariables({ ownerName: "Pedro", petName: "", locale: "es" }).petName).toBe("tu mascota");
+    expect(dynamicVariables({ ownerName: "Pedro", petName: "   ", locale: "en" }).petName).toBe("your pet");
+  });
+
+  it("leaves the owner's name blank when it is not a usable first name, never a placeholder word", () => {
+    expect(dynamicVariables({ ownerName: "", petName: "Mango" }).ownerName).toBe("");
+    expect(dynamicVariables({ ownerName: "123 not a name", petName: "Mango" }).ownerName).toBe("");
+  });
+});
+
+describe("createAgentSession", () => {
+  const config = { apiKey: "key", agentId: "agent-12345678" };
+  const variables = { ownerName: "Pedro", petName: "Mango" };
+
+  it("posts the dynamic variables to the websocket-session endpoint and returns the token, url and call id", async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ token: "tok_live", url: "wss://example/ws", call_id: "call_abc123" }),
+    }));
+    expect(await createAgentSession(config, variables, { fetchImpl })).toEqual({
+      token: "tok_live",
+      url: "wss://example/ws",
+      callId: "call_abc123",
+    });
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe(`${AGENT_API}/websocket/agent-12345678/sessions`);
+    expect(init.method).toBe("POST");
+    expect(init.headers.authorization).toBe("Bearer key");
+    expect(init.headers["cartesia-version"]).toBe(AGENT_VERSION);
+    expect(JSON.parse(init.body)).toEqual({ dynamic_variables: variables });
+  });
+
+  it("escapes the agent id in the path", async () => {
+    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => ({ token: "t", url: "u" }) }));
+    await createAgentSession({ ...config, agentId: "a/b" }, variables, { fetchImpl });
+    expect(fetchImpl.mock.calls[0][0]).toContain("a%2Fb");
+  });
+
+  it("comes back with a null callId when Cartesia does not send one", async () => {
+    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => ({ token: "t", url: "u" }) }));
+    expect(await createAgentSession(config, variables, { fetchImpl })).toEqual({ token: "t", url: "u", callId: null });
+  });
+
+  it.each([
+    ["the call fails", async () => { throw new Error("network"); }],
+    ["they refuse it", async () => ({ ok: false, status: 402 })],
+    ["the answer is not JSON", async () => ({ ok: true, json: async () => { throw new Error("bad"); } })],
+    ["there is no token in it", async () => ({ ok: true, json: async () => ({ url: "u" }) })],
+    ["there is no url in it", async () => ({ ok: true, json: async () => ({ token: "t" }) })],
+    ["the token is empty", async () => ({ ok: true, json: async () => ({ token: "  ", url: "u" }) })],
+  ])("comes back null when %s", async (_name, fetchImpl) => {
+    expect(await createAgentSession(config, variables, { fetchImpl: vi.fn(fetchImpl) })).toBeNull();
   });
 
   it("is pinned to the Agents version, which is not the text-to-speech one", () => {
@@ -133,26 +189,44 @@ describe("agentWebsocketUrl", () => {
   });
 });
 
-describe("createAgentToken", () => {
-  const config = { apiKey: "key", agentId: "agent-12345678" };
+describe("purgeAgentCall", () => {
+  const config = { apiKey: "key" };
 
-  it("asks for an agent grant only, short-lived, and returns just the token", async () => {
-    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => ({ token: "tok_live" }) }));
-    expect(await createAgentToken(config, { fetchImpl, seconds: 300 })).toEqual({ token: "tok_live", expiresIn: 300 });
+  it("deletes the call by id, with the agents version header", async () => {
+    const fetchImpl = vi.fn(async () => ({ ok: true }));
+    expect(await purgeAgentCall("call_abc123", config, { fetchImpl })).toBe(true);
     const [url, init] = fetchImpl.mock.calls[0];
-    expect(url).toBe(ACCESS_TOKEN_API);
+    expect(url).toBe("https://api.cartesia.ai/agents/calls/call_abc123");
+    expect(init.method).toBe("DELETE");
     expect(init.headers.authorization).toBe("Bearer key");
     expect(init.headers["cartesia-version"]).toBe(AGENT_VERSION);
-    expect(JSON.parse(init.body)).toEqual({ grants: { agent: true }, expires_in: 300 });
   });
 
-  it.each([
-    ["the call fails", async () => { throw new Error("network"); }],
-    ["they refuse it", async () => ({ ok: false, status: 402 })],
-    ["the answer is not JSON", async () => ({ ok: true, json: async () => { throw new Error("bad"); } })],
-    ["there is no token in it", async () => ({ ok: true, json: async () => ({}) })],
-    ["the token is empty", async () => ({ ok: true, json: async () => ({ token: "  " }) })],
-  ])("comes back null when %s", async (_name, fetchImpl) => {
-    expect(await createAgentToken(config, { fetchImpl: vi.fn(fetchImpl) })).toBeNull();
+  it("retries once when the call is not yet in a terminal state, then succeeds", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce({ ok: false, status: 400 }).mockResolvedValueOnce({ ok: true });
+    expect(await purgeAgentCall("call_abc123", config, { fetchImpl, retryDelayMs: 0 })).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up after the retry still fails", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce({ ok: false, status: 400 }).mockResolvedValueOnce({ ok: false, status: 400 });
+    expect(await purgeAgentCall("call_abc123", config, { fetchImpl, retryDelayMs: 0 })).toBe(false);
+  });
+
+  it("does not retry a failure that isn't the not-yet-terminal 400", async () => {
+    const fetchImpl = vi.fn(async () => ({ ok: false, status: 404 }));
+    expect(await purgeAgentCall("call_abc123", config, { fetchImpl, retryDelayMs: 0 })).toBe(false);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("never throws on a network failure", async () => {
+    const fetchImpl = vi.fn(async () => { throw new Error("network"); });
+    expect(await purgeAgentCall("call_abc123", config, { fetchImpl, retryDelayMs: 0 })).toBe(false);
+  });
+
+  it("does nothing when there is no call id", async () => {
+    const fetchImpl = vi.fn();
+    expect(await purgeAgentCall(null, config, { fetchImpl })).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

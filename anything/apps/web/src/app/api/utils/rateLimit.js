@@ -233,6 +233,11 @@ export const RATE_LIMITS = {
   panel_speak: { limit: 40, windowSeconds: 600 },
   panel_speak_daily: { limit: 160, windowSeconds: 86400 },
   panel_speak_all_daily: { limit: 3000, windowSeconds: 86400 },
+  // Purging a finished call (smart-entry/voice-agent/end → purgeAgentCall): one DELETE, no AI spend, but still a call
+  // to Cartesia's API per hang-up, roughly bounded to one per session minted below.
+  voice_agent_end: { limit: 6, windowSeconds: 600 },
+  voice_agent_end_all_daily: { limit: 150, windowSeconds: 86400 },
+  voice_agent_end_daily: { limit: 20, windowSeconds: 86400 },
   // A live call on Cartesia's managed agent (smart-entry/voice-agent/session): $0.03 a minute against the grant's $300
   // a month, which is about 333 minutes — roughly 110 calls a day at three minutes each. The shared bucket is set just
   // under that, so the feature cannot spend past the grant even on its worst day. A token is not proof of a call, but it

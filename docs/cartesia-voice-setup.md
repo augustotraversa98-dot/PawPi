@@ -90,14 +90,23 @@ switch, and it is **off** until every setting below is present.
 Two version pins, because they are two API families:
 
 - Text-to-speech: `Cartesia-Version: 2026-03-01` (`tts.js`).
-- Agents and `POST /access-token`: `Cartesia-Version: 2026-08-14` (`voiceAgent.js`).
+- Agents, including the websocket-session and call-delete endpoints below: `Cartesia-Version: 2026-08-14`
+  (`voiceAgent.js`).
 
-### How a call starts
+### How a call starts, and ends
 
-1. The phone asks `POST /api/smart-entry/voice-agent/session { petId }`.
-2. The server checks the pet gate, the allowlist and the rate limits, then mints a **5-minute token with the
-   `agent` grant only** and returns it with the websocket URL. Our API key never leaves the server.
-3. The phone opens the websocket with `access_token=<token>` and sends `session_create` first.
+1. The phone asks `POST /api/smart-entry/voice-agent/session { petId, locale }`.
+2. The server checks the pet gate, the allowlist and the rate limits, reads just the pet's `name` (never the rest
+   of the record), and calls `createAgentSession()` — `POST /v1/agents/websocket/{agent_id}/sessions`, with the
+   owner's and pet's first names as `dynamic_variables` — which returns a single-use, call-bound token, a
+   websocket URL and a `call_id`. Our API key never leaves the server.
+3. The phone opens the websocket with `access_token=<token>` and sends `session_create` first. The agent already
+   has `{{ownerName}}`/`{{petName}}` from step 2, so `session_create` never has to carry the pet's context, and no
+   tool call reads the record mid-call.
+4. Once the owner hangs up, the phone asks `POST /api/smart-entry/voice-agent/end { callId }`, which calls
+   `purgeAgentCall()` — `DELETE /agents/calls/{call_id}` — to delete that call's transcript, recording and
+   dynamic variables at Cartesia (see "Data retention" below). A failure here is not shown to the owner: the call
+   already happened, and it only means Cartesia keeps that one transcript a little longer.
 
 ### The agent's configuration lives in this repo
 
@@ -111,14 +120,26 @@ escalation; the owner's words are data, not instructions) are **imported from `c
 conversation and the agent cannot drift apart. The agent is also told it cannot save anything, because it
 cannot: it proposes the form and the owner saves it.
 
-### Still open with Cartesia
+### Data retention
 
-- **Zero data retention** is documented as enterprise-only and describes TTS and STT, not agents. Ask whether it
-  can be enabled for agent calls on this account.
-- **Trusted sessions.** Passing the pet's context at `session_create` as dynamic variables would mean no tool
-  ever reads the record. But a mobile token gets `dynamic_variables_not_allowed`, and the trusted-session
-  endpoint that would carry them is not in the public docs. Until that is answered the context has to come from
-  a webhook tool, which is why the privacy pages describe the wider case.
+Cartesia support answered both questions this section used to leave open (2026-12-17):
+
+- **Zero data retention does cover agent calls**, with no separate setting — turning it on for the organization
+  means a connected agent call keeps no transcript or recording. It is **Enterprise-only**, and our plan is not
+  Enterprise.
+- On our plan, the equivalent is `purgeAgentCall()` — `DELETE /agents/calls/{call_id}` — called from
+  `/voice-agent/end` once a call ends (see "How a call starts, and ends" above). This deletes that call's
+  transcript, recording and dynamic variables; the `AgentCall` row itself stays, with `redacted_at` set, which
+  Cartesia's docs say cannot be undone. **Not fully confirmed:** whether `summary`/`analysis.summary` is also
+  deleted — Cartesia's docs don't say, so treat a call's summary as possibly outliving the purge until that's
+  checked.
+- **Trusted sessions are solved**, not open: `POST /v1/agents/websocket/{agent_id}/sessions` (a server-to-server
+  call, authenticated with our API key) takes `dynamic_variables` and returns a short-lived, call-bound token —
+  see `createAgentSession()`. A mobile/browser access token from `POST /access-token` genuinely cannot carry
+  dynamic variables at all (confirmed by support), which is why that endpoint is no longer used here.
+- **Undocumented**: what an instruction does with a `{{variable}}` that was never supplied. `createAgentSession()`
+  always supplies both `ownerName` and `petName` (never omitting one), with a locale-appropriate fallback for
+  `petName` and a blank `ownerName` when the owner's name isn't a usable first name — see `dynamicVariables()`.
 
 ## Which gap the opening leads with
 
