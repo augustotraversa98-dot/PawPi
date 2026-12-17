@@ -9,7 +9,7 @@
 
 import sql from "@/app/api/utils/sql";
 import { withSavepoint } from "@/app/api/utils/requestContext";
-import { AMBIGUOUS, ImportIndex, normalize, whoIs } from "@/app/api/utils/clinicImportMatch";
+import { AMBIGUOUS, ImportIndex, normalize, whenOf, whoIs } from "@/app/api/utils/clinicImportMatch";
 import { wallClockIn } from "@/app/api/utils/calendarEntries";
 import { isUpcoming } from "@/app/api/utils/clinicImportMapping";
 
@@ -63,7 +63,8 @@ export async function loadClinic(providerId, importId) {
     WHERE provider_id = ${providerId} AND deleted_at IS NULL ORDER BY id`;
   for (const c of clients) index.addClient(c.id, c, { sameFile: String(c.import_id) === String(importId) });
   const patients = await sql`
-    SELECT id, client_id, name, microchip_id, external_ref, species_key, birth_date::text AS birth_date FROM clinic_patients
+    SELECT id, client_id, name, microchip_id, external_ref, species_key, birth_date::text AS birth_date,
+      deceased_on::text AS deceased_on FROM clinic_patients
     WHERE provider_id = ${providerId} AND deleted_at IS NULL ORDER BY id`;
   const owners = new Map();
   for (const p of patients) {
@@ -91,7 +92,7 @@ function planRow(row, plan, clinic, now) {
   };
 
   const patient = parsed.patient && { ...parsed.patient, species_key: proposed.species_key ?? null };
-  const who = chosen(clinic, choice, parsed.client, patient) ?? whoIs(index, parsed.client, patient);
+  const who = chosen(clinic, choice, parsed.client, patient) ?? whoIs(index, parsed.client, patient, whenOf(parsed));
   let clientId = who.client;
   if (clientId === AMBIGUOUS) throw new RowProblem("two_clients_match");
   if (parsed.client?.name) {

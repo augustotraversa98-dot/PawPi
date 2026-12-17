@@ -169,10 +169,14 @@ describe("the clinic's clients", () => {
 
     expect(screen.getByText("14/12/2026 · 1 cliente · 3 visitas")).toBeInTheDocument();
     expect(await screen.findByText("Turnos, fila 12 · Hugo Medina · Coco · 20/03/2024 · Control")).toBeInTheDocument();
-    routes[`POST ${base}/4/rows`] = () => [200, { ok: true }];
+    routes[`POST ${base}/4/rows`] = () => [200, { ok: true, saved: 1, left: 0 }];
+    // The answer is marked, and nothing is written until the vet presses save: that is what lets them answer forty
+    // doubts and save once.
     fireEvent.click(screen.getByRole("button", { name: "Coco, Perro, nació el 20/06/2023" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Fila guardada"));
-    expect(made(`POST ${base}/4/rows`)[0][1]).toEqual({ row_id: 90, patient_id: 8 });
+    expect(made(`POST ${base}/4/rows`)).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Guardar esta respuesta" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("1 fila guardada"));
+    expect(made(`POST ${base}/4/rows`)[0][1]).toEqual({ answers: [{ row_id: 90, patient_id: 8 }] });
     routes[`POST ${base}/4/undo`] = () => [200, {}];
     fireEvent.click(screen.getAllByRole("button", { name: "Deshacer esta importación" })[1]);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Importación deshecha"));

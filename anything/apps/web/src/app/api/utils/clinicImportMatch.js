@@ -54,6 +54,20 @@ const day = (value) => (value ? (value instanceof Date ? value.toISOString() : S
 const clash = (a, b) => Boolean(a && b && a !== b);
 const only = (found) => (found.length > 1 ? AMBIGUOUS : found[0]?.id ?? null);
 
+/**
+ * Of two animals of one person with the same name, the one that was alive on the day of the row.
+ *
+ * A clinic that had Coco until 2023 and has Coco since is the commonest namesake there is, and a person should not be
+ * asked about it row by row: a visit after the first Coco died is the second one's, a visit before the second was born
+ * is the first one's. It only ever settles a doubt — when the day leaves none or both of them possible, the entries
+ * come back untouched and the vet is still the one who answers.
+ */
+const onThatDay = (entries, when) => {
+  if (!when || entries.length < 2) return entries;
+  const alive = entries.filter((entry) => !(entry.died && entry.died < when) && !(entry.born && entry.born > when));
+  return alive.length === 1 ? alive : entries;
+};
+
 const push = (map, key, entry) => {
   if (!key) return;
   if (map.has(key)) map.get(key).push(entry);
@@ -154,6 +168,7 @@ export class ImportIndex {
       chip: chip(patient.microchip_id),
       species: patient.species_key ?? null,
       born: day(patient.birth_date),
+      died: day(patient.deceased_on),
     };
     this.keep(entry);
     this.put(this.patients.chip, entry.chip, entry);
@@ -211,11 +226,11 @@ export class ImportIndex {
   }
 
   /** The id of the animal a row names, null when it is new, or AMBIGUOUS. */
-  findPatient(clientId, patient) {
-    return only(this.patientsLike(clientId, patient));
+  findPatient(clientId, patient, when = null) {
+    return only(this.patientsLike(clientId, patient, when));
   }
 
-  patientsLike(clientId, patient) {
+  patientsLike(clientId, patient, when = null) {
     const key = ref(patient?.external_ref);
     if (!patient?.name) return (key && this.patients.ref.get(key)) || [];
     const name = normalize(patient.name);
@@ -238,9 +253,9 @@ export class ImportIndex {
     // Without its person there is no safe match by name: "Luna" belongs to dozens of people.
     // An animal the file says has NO person (a rescue) is the exception: it can only be another one without.
     if (clientId === null || clientId === undefined) {
-      return patient.no_owner ? (this.patients.client.get(`none|${name}`) ?? []).filter(fits) : [];
+      return patient.no_owner ? onThatDay((this.patients.client.get(`none|${name}`) ?? []).filter(fits), when) : [];
     }
-    return (this.patients.client.get(`${clientId}|${name}`) ?? []).filter(fits);
+    return onThatDay((this.patients.client.get(`${clientId}|${name}`) ?? []).filter(fits), when);
   }
 }
 
@@ -251,6 +266,10 @@ export class ImportIndex {
 export const evidence = (client) =>
   [ref(client?.external_ref), docKey(client?.doc_number), client?.email, phoneKey(client?.phone)].filter(Boolean).length;
 
+/** The day a row is about: what tells one namesake from another when the clinic had both. */
+export const whenOf = (parsed) =>
+  day(parsed?.visit?.visit_date ?? parsed?.treatment?.given_on ?? parsed?.appointment?.date ?? null);
+
 /** A person with a name and nothing that identifies them: rows of ONE file are joined on it, and the vet is told. */
 export function isNameOnly(client) {
   return Boolean(
@@ -259,19 +278,19 @@ export function isNameOnly(client) {
 }
 
 /** Who a row is about: { client, patient }, each an id, null when new, or AMBIGUOUS. The preview and the commit both ask here. */
-export function whoIs(index, client, patient) {
+export function whoIs(index, client, patient, when = null) {
   let clientId = index.findClient(client);
   if (client?.name && patient?.name && (clientId === AMBIGUOUS || (clientId === null && isNameOnly(client)))) {
     clientId = index.ownerAmong(index.namesakes(client), patient) ?? clientId;
   }
   if (clientId === AMBIGUOUS) return { client: AMBIGUOUS, patient: null };
-  return { client: clientId, patient: patient ? index.findPatient(clientId, patient) : null };
+  return { client: clientId, patient: patient ? index.findPatient(clientId, patient, when) : null };
 }
 
 /** What a person can choose between for a row that fitted two: ids of patients, or of clients when the person is the doubt. */
-export function optionsFor(index, client, patient) {
-  const who = whoIs(index, client, patient);
+export function optionsFor(index, client, patient, when = null) {
+  const who = whoIs(index, client, patient, when);
   if (who.client === AMBIGUOUS) return { clients: index.namesakes(client).map((entry) => entry.id), patients: [] };
-  if (who.patient === AMBIGUOUS) return { clients: [], patients: index.patientsLike(who.client, patient).map((entry) => entry.id) };
+  if (who.patient === AMBIGUOUS) return { clients: [], patients: index.patientsLike(who.client, patient, when).map((entry) => entry.id) };
   return { clients: [], patients: [] };
 }
