@@ -438,7 +438,7 @@ test("Android: the file chooser has the 3 choices and can be cancelled with Back
     fireEvent.press(getByTestId("pick-document-photo"));
     const [, , buttons, options] = Alert.alert.mock.calls[0];
     expect(buttons).toHaveLength(3);
-    expect(buttons.map((b) => b.text)).toEqual(["Take a photo", "Choose a photo", "Choose a file (PDF or image)"]);
+    expect(buttons.map((b) => b.text)).toEqual(["Take a photo", "Choose photos", "Choose files (PDF or image)"]);
     expect(options).toEqual({ cancelable: true });
   } finally {
     Platform.OS = originalOS;
@@ -595,7 +595,7 @@ describe("permission refused", () => {
 
   test("photos blocked: explains with Open settings", async () => {
     mockPerms.library = { granted: false, canAskAgain: false };
-    await choose("Choose a photo");
+    await choose("Choose photos");
     expect(mockLaunch).not.toHaveBeenCalled();
     const [title, , buttons] = Alert.alert.mock.calls[0];
     expect(title).toBe("Permission needed");
