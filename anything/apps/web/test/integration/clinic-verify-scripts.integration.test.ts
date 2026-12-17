@@ -20,7 +20,7 @@ afterAll(async () => {
 });
 
 describe('clinic-file verify scripts run and read all PASS once every migration is applied', () => {
-  it.each(['0210', '0211', '0212', '0213', '0214', '0215', '0216', '0217'])('verify_%s.sql', async (number) => {
+  it.each(['0210', '0211', '0212', '0213', '0214', '0215', '0216', '0217', '0219'])('verify_%s.sql', async (number) => {
     const rows = await raw.unsafe(readFileSync(join(MIGRATIONS_DIR, '..', `verify_${number}.sql`), 'utf8'));
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.filter((r) => r.status !== 'PASS')).toEqual([]);
