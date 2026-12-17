@@ -3,10 +3,12 @@
 // .github/workflows/health-digest.yml. Proves: only the holder of the one-time private key can read the digest, weak or
 // non-RSA keys are refused (never a clear-text fallback), the sealed line is found in a timestamped Actions log, tampering
 // is detected, and the workflow never prints, uploads or summarises the digest in clear.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { MARKER, newKeyPair, openSealed, parsePublicKey, seal } from '../../../../../scripts/observability/digest-seal.mjs';
 import { fetchDigest, findRun } from '../../../../../scripts/observability/fetch-digest.mjs';
@@ -104,5 +106,67 @@ describe('health-digest workflow safety', () => {
   it('no input is interpolated into the shell script', () => {
     const run = wf.slice(wf.indexOf('run: |'));
     expect(run).not.toContain('${{');
+  });
+});
+
+// The workflow step runs under GitHub's `bash -e`, so a non-zero health-digest.mjs (exit 3 = Grafana unreachable or every
+// query failed) used to abort the step before the "Live metrics unavailable" fallback and the seal: the agent sessions saw a
+// failed run with NO digest instead of one naming the failure (main, 2026-12-17). This runs the real step script with a fake
+// node and proves a sealed digest still comes out.
+describe('health-digest step survives a failing digest', () => {
+  vi.setConfig({ testTimeout: 60_000 });
+  const wf = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/health-digest.yml'), 'utf8');
+  const script = wf
+    .slice(wf.indexOf('run: |') + 'run: |\n'.length)
+    .split('\n')
+    .map((l) => l.replace(/^ {10}/, ''))
+    .join('\n');
+
+  function runStep({ digestExit = 0, writesDigest = true } = {}) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'health-digest-step-'));
+    const bin = path.join(tmp, 'bin');
+    fs.mkdirSync(bin);
+    // fake node: health-digest.mjs writes (or does not write) its --out file and exits with the given code; digest-seal.mjs
+    // echoes the marker plus what it was given on stdin, so the test can see what would have been sealed.
+    fs.writeFileSync(
+      path.join(bin, 'node'),
+      `#!/usr/bin/env bash
+case "$1" in
+  *health-digest.mjs)
+    out=""; while [ $# -gt 0 ]; do [ "$1" = "--out" ] && out="$2"; shift; done
+    ${writesDigest ? '[ -n "$out" ] && printf "%s" "2 of 2 queries failed." > "$out"' : ':'}
+    exit ${digestExit};;
+  *digest-seal.mjs) echo "PAWPI_SEALED_DIGEST:$(cat | base64 | tr -d "\\n")"; exit 0;;
+esac
+exit 99
+`,
+      { mode: 0o755 },
+    );
+    const res = spawnSync('bash', ['-e', '-c', script], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: tmp, HOURS: '6', REQUEST_ID: 'abc123abc123', PUBKEY: keys.pubkeyB64 },
+    });
+    fs.rmSync(tmp, { recursive: true, force: true });
+    return res;
+  }
+
+  it('seals the digest the script wrote even when health-digest.mjs exits non-zero', () => {
+    const res = runStep({ digestExit: 3 });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain(MARKER);
+    expect(Buffer.from(res.stdout.trim().slice(MARKER.length), 'base64').toString('utf8')).toContain('queries failed');
+  });
+
+  it('seals the fallback line when the digest file is missing', () => {
+    const res = runStep({ digestExit: 3, writesDigest: false });
+    expect(res.status).toBe(0);
+    expect(Buffer.from(res.stdout.trim().slice(MARKER.length), 'base64').toString('utf8')).toContain('Live metrics unavailable (digest exit 3)');
+  });
+
+  it('still succeeds on the happy path', () => {
+    const res = runStep({ digestExit: 0 });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain(MARKER);
   });
 });
