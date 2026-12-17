@@ -47,7 +47,8 @@ async function POST(request, { params }) {
 
     try {
       const found = await sql`
-        SELECT * FROM clinic_imports WHERE id = ${importId} AND provider_id = ${providerId} LIMIT 1
+        -- Locked: a batch still being saved ends first, and the next one finds the import undone and stops.
+        SELECT * FROM clinic_imports WHERE id = ${importId} AND provider_id = ${providerId} FOR UPDATE
       `;
       if (found.length === 0) {
         return Response.json({ error: "import_not_found", code: "import_not_found" }, { status: 404 });

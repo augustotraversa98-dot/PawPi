@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { toast } from "sonner";
 import ProviderClients from "./ProviderClients";
+import ImportProgress from "./ImportProgress";
+import { useImportUploads } from "../store/importUploads";
 import copy from "../i18n/clients";
 import { IMPORT_FIELDS } from "@/app/api/utils/clinicImportMapping";
 import mappingSource from "@/app/api/utils/clinicImportMapping.js?raw";
@@ -24,6 +27,7 @@ let routes;
 let calls;
 beforeEach(() => {
   vi.clearAllMocks();
+  useImportUploads.setState({ uploads: [], left: null, busy: {} });
   window.history.replaceState(null, "", "/provider/clients?lang=es");
   calls = [];
   routes = { "GET /api/providers/7/clinic/invites": () => [200, { clients: [ana], more: false }] };
@@ -31,7 +35,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url, { method = "GET", body } = {}) => {
     const path = `${method} ${url.split("?")[0]}`;
     calls.push([path, typeof body === "string" ? JSON.parse(body) : body]);
-    const [status, data] = routes[path]?.() ?? [404, {}];
+    const [status, data] = (await routes[path]?.()) ?? [404, {}];
     return { ok: status < 300, status, json: async () => data };
   });
 });
@@ -72,19 +76,81 @@ describe("the clinic's clients", () => {
     expect(made("PATCH /api/providers/7/clinic/clients/100")[0][1]).toEqual({ email: "ana@nueva.com" });
   });
 
-  it("imports a file only after showing what it holds, and carries on until every row is saved", async () => {
-    const imports = "POST /api/providers/7/clinic/imports";
+  const base = "/api/providers/7/clinic/imports";
+  const review = {
+    id: 4, filename: "a.csv", status: "review", rank: 1, row_count: 900, parsed_at: "2026-12-14T15:00:00Z", created_at: "2026-12-14T15:00:00Z", left_out: 0, error: null,
+    counts: { rows: 900, clients: 1, patients: 2, visits: 3, treatments: 4, upcoming: 2, past: 0, alerts: 0, flagged: 4, issues: { email_invalid: 2, time_unreadable: 4 }, skipped_sheets: ["Gráfico"] },
+    mapping: { Dueño: "client.name", Vacuna: "treatment.name", Observaciones: null },
+    unmapped: ["Detalle"],
+  };
+  const csv = (name) => new File(["x"], name, { type: "text/csv" });
+
+  it("brings several files: up one by one, shown before anything is saved, and saved in their order with one yes", async () => {
+    let imports = [];
+    routes[`GET ${base}`] = () => [200, { imports }];
     routes["POST /api/upload"] = () => [200, { key: "providers/7/imports/a.csv", mimeType: "text/csv" }];
-    routes[imports] = () => [201, {
-      import: { id: 4, filename: "a.csv" },
-      summary: { rows: 900, clients: 1, patients: 2, visits: 3, treatments: 4, upcoming: 2, past: 0, alerts: 0, flagged: 1 },
-      skipped_sheets: ["Gráfico"],
-      mapping: { Dueño: "client.name", Vacuna: "treatment.name", Observaciones: null },
-      unmapped: ["Detalle"],
-    }];
-    const answers = [{ remaining: 400, done: false, failed: [] }, { remaining: 0, done: true, failed: [{}] }];
-    routes[`${imports}/4/commit`] = () => [200, answers.shift()];
-    routes["GET /api/providers/7/clinic/imports/4/rows"] = () => [200, { total: 1, rows: [{
+    const visits = { ...review, id: 5, filename: "visitas.csv", rank: 2, unmapped: [] };
+    routes[`POST ${base}`] = () => {
+      imports = imports.length === 0 ? [visits] : [visits, review];
+      return [202, { import: {} }];
+    };
+    open();
+    await screen.findByText("Ana Gómez");
+    fireEvent.change(screen.getByTestId("import-file"), { target: { files: [csv("visitas.csv"), csv("a.csv"), new File(["x"], "rx.jpg")] } });
+    expect(await screen.findByText("Esto es lo que encontramos en tus 2 archivos")).toBeInTheDocument();
+    expect(made(`POST ${base}`).map(([, body]) => body.filename)).toEqual(["visitas.csv", "a.csv"]);
+    const form = made("POST /api/upload")[0][1];
+    expect([form.get("visibility"), form.get("providerId")]).toEqual(["private", "7"]);
+    expect(screen.getByText("rx.jpg: no es Excel ni CSV")).toBeInTheDocument();
+    expect(screen.queryByText(/No cierres esta pestaña/)).toBeNull();
+
+    expect(calls.some(([path]) => path.endsWith("/commit"))).toBe(false);
+    routes[`POST ${base}/4/commit`] = routes[`POST ${base}/5/commit`] = () => [202, {}];
+    fireEvent.click(screen.getByRole("button", { name: "Guardar los 2 archivos en mis clientes" }));
+    // The people first, then the visits that name them.
+    await waitFor(() => expect(calls.filter(([path]) => path.endsWith("/commit")).map(([path]) => path)).toEqual([
+      `POST ${base}/4/commit`, `POST ${base}/5/commit`,
+    ]));
+  });
+
+  it("says what it found, how many doubts in how many rows, and lets the vet place a column or throw the file away", async () => {
+    let one = review;
+    routes[`GET ${base}`] = () => [200, { imports: one ? [one] : [] }];
+    open();
+    expect(await screen.findByText("1 cliente")).toBeInTheDocument();
+    expect(screen.getByText("2 turnos por venir")).toBeInTheDocument();
+    expect(screen.queryByText(/pasados o cancelados/)).toBeNull();
+    expect(screen.getByText("6 cosas para revisar en 4 filas")).toBeInTheDocument();
+    expect(screen.getByText("No pudimos leer estas hojas: Gráfico")).toBeInTheDocument();
+    // The column we did not know gets a field; the one that had that field is freed.
+    routes[`PATCH ${base}/4`] = () => {
+      one = { ...review, counts: { ...review.counts, treatments: 9 } };
+      return [200, {}];
+    };
+    expect(screen.getByLabelText("Observaciones")).toHaveValue("");
+    fireEvent.change(screen.getByLabelText("Detalle"), { target: { value: "treatment.name" } });
+    expect(await screen.findByText("9 vacunas o tratamientos")).toBeInTheDocument();
+    expect(made(`PATCH ${base}/4`)[0][1]).toEqual({
+      mapping: { Detalle: "treatment.name", Dueño: "client.name", Vacuna: null, Observaciones: null },
+    });
+    routes[`DELETE ${base}/4`] = () => {
+      one = null;
+      return [200, {}];
+    };
+    fireEvent.click(screen.getByRole("button", { name: "No importarlo" }));
+    await waitFor(() => expect(screen.queryByText("9 vacunas o tratamientos")).toBeNull());
+  });
+
+  it("shows where a file is, what happened with one that repeats, and asks about the rows left out", async () => {
+    const saved = { ...review, status: "committed", counts: { written: { clients: 1, visits: 3 } }, left_out: 1 };
+    routes[`GET ${base}`] = () => [200, { imports: [
+      { ...review, id: 9, filename: "c.csv", status: "committing", row_count: 1500, counts: { remaining: 500 } },
+      { ...review, id: 8, filename: "b.csv", status: "parsing", parsed_at: null, counts: {} },
+      { ...review, id: 7, filename: "otro.csv", status: "failed", parsed_at: null, error: "repeated_continues", counts: { same_as: "c.csv", saved: 1000, rows: 1500 } },
+      { ...review, id: 6, filename: "d.csv", status: "failed", error: "save_stopped", counts: { remaining: 40 } },
+      saved,
+    ] }];
+    routes[`GET ${base}/4/rows`] = () => [200, { total: 1, rows: [{
       id: 90, row: 12, sheet: "Turnos", reason: "two_patients_match", client: "Hugo Medina", patient: "Coco", date: "2024-03-20", what: "Control",
       patients: [
         { id: 7, name: "Coco", species_key: "dog", birth_date: "2009-03-20", deceased: true },
@@ -93,56 +159,70 @@ describe("the clinic's clients", () => {
       clients: [],
     }] }];
     open();
-    await screen.findByText("Ana Gómez");
-    fireEvent.change(screen.getByTestId("import-file"), { target: { files: [new File(["x"], "a.csv", { type: "text/csv" })] } });
-    expect(await screen.findByText("1 cliente")).toBeInTheDocument();
-    expect(screen.getByText("2 turnos por venir")).toBeInTheDocument();
-    expect(screen.queryByText(/pasados o cancelados/)).toBeNull();
-    expect(screen.getByText("No pudimos leer estas hojas: Gráfico")).toBeInTheDocument();
-    // The vet places a column we did not know; the one that had that field is freed.
-    routes[`PATCH /api/providers/7/clinic/imports/4`] = () => [200, { summary: { rows: 900, clients: 1, patients: 2, visits: 3, treatments: 9, flagged: 1, issues: { email_invalid: 1 } } }];
-    expect(screen.getByLabelText("Observaciones")).toHaveValue("");
-    fireEvent.change(screen.getByLabelText("Detalle"), { target: { value: "treatment.name" } });
-    expect(await screen.findByText("9 vacunas o tratamientos")).toBeInTheDocument();
-    expect(screen.getByText("Email que no es válido (1)")).toBeInTheDocument();
-    expect(made("PATCH /api/providers/7/clinic/imports/4")[0][1]).toEqual({
-      mapping: { Detalle: "treatment.name", Dueño: "client.name", Vacuna: null, Observaciones: null },
-    });
-    expect(made(`${imports}/4/commit`)).toHaveLength(0);
-    const form = made("POST /api/upload")[0][1];
-    expect([form.get("visibility"), form.get("providerId")]).toEqual(["private", "7"]);
+    expect(await screen.findByText("Guardando c.csv: 1.000 de 1.500 filas")).toBeInTheDocument();
+    expect(screen.getByText("Leyendo b.csv…")).toBeInTheDocument();
+    expect(screen.getByText(/Podés seguir usando PawPi/)).toBeInTheDocument();
+    expect(screen.getByText(/Seguimos desde donde quedó: 1.000 de 1.500 filas/)).toBeInTheDocument();
+    routes[`POST ${base}/6/commit`] = () => [202, {}];
+    fireEvent.click(screen.getByRole("button", { name: "Seguir importando" }));
+    await waitFor(() => expect(made(`POST ${base}/6/commit`)).toHaveLength(1));
 
-    const one = { id: 4, filename: "a.csv", status: "committed", created_at: "2026-12-14T15:00:00Z", counts: { written: { clients: 1, visits: 3 } }, left_out: 1 };
-    routes["GET /api/providers/7/clinic/imports"] = () => [200, { imports: [one, { ...one, id: 3, status: "undone" }] }];
-    fireEvent.click(screen.getByRole("button", { name: "Guardar en mis clientes" }));
-    expect(await screen.findByText("14/12/2026 · 1 cliente · 3 visitas")).toBeInTheDocument();
-    // The row left out is asked about, and the answer saves it.
-    expect(await screen.findByText(/más de una mascota que coincide/)).toBeInTheDocument();
-    expect(screen.getByText("Turnos, fila 12 · Hugo Medina · Coco · 20/03/2024 · Control")).toBeInTheDocument();
-    routes[`${imports}/4/rows`] = () => [200, { ok: true }];
+    expect(screen.getByText("14/12/2026 · 1 cliente · 3 visitas")).toBeInTheDocument();
+    expect(await screen.findByText("Turnos, fila 12 · Hugo Medina · Coco · 20/03/2024 · Control")).toBeInTheDocument();
+    routes[`POST ${base}/4/rows`] = () => [200, { ok: true }];
     fireEvent.click(screen.getByRole("button", { name: "Coco, Perro, nació el 20/06/2023" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Fila guardada"));
-    expect(made(`${imports}/4/rows`)[0][1]).toEqual({ row_id: 90, patient_id: 8 });
-    expect(made(`${imports}/4/commit`)).toHaveLength(2);
-
-    routes[`${imports}/4/undo`] = () => [200, {}];
-    fireEvent.click(screen.getByRole("button", { name: "Deshacer esta importación" }));
+    expect(made(`POST ${base}/4/rows`)[0][1]).toEqual({ row_id: 90, patient_id: 8 });
+    routes[`POST ${base}/4/undo`] = () => [200, {}];
+    fireEvent.click(screen.getAllByRole("button", { name: "Deshacer esta importación" })[1]);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Importación deshecha"));
   });
 
-  it("carries on with an import that was cut half way", async () => {
-    routes["GET /api/providers/7/clinic/imports"] = () => [200, { imports: [{ id: 4, filename: "a.csv", status: "committing", created_at: "2026-12-14T15:00:00Z", counts: { remaining: 40 }, left_out: 0 }] }];
-    routes["POST /api/providers/7/clinic/imports/4/commit"] = () => [200, { remaining: 0, done: true, failed: [] }];
+  it("warns while a file is going up, keeps it when the connection fails, and tries it again", async () => {
+    let answer;
+    routes[`GET ${base}`] = () => [200, { imports: [] }];
+    routes["POST /api/upload"] = () => new Promise((resolve) => (answer = resolve));
+    const leaving = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
     open();
-    fireEvent.click(await screen.findByRole("button", { name: "Seguir importando" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Importación terminada"));
+    await screen.findByText("Ana Gómez");
+    expect(leaving()).toBe(false);
+    fireEvent.drop(window, { dataTransfer: { types: ["Files"], files: [csv("a.csv")] } });
+    expect(await screen.findByText("Subiendo a.csv…")).toBeInTheDocument();
+    await waitFor(() => expect(answer).toBeTypeOf("function"));
+    expect(leaving()).toBe(true);
+    answer([502, {}]);
+    expect(await screen.findByText(/No pudimos subirlo/)).toBeInTheDocument();
+    expect(leaving()).toBe(false);
+    routes["POST /api/upload"] = () => [200, { key: "k" }];
+    routes[`POST ${base}`] = () => [202, {}];
+    fireEvent.click(screen.getByRole("button", { name: "Probar de nuevo" }));
+    await waitFor(() => expect(made(`POST ${base}`)).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText("a.csv")).toBeNull());
+  });
+
+  it("on any other page: says it goes on, and tells the vet when a file is saved", async () => {
+    let one = { ...review, status: "committing", counts: { remaining: 400 } };
+    routes[`GET ${base}`] = () => [200, { imports: [one] }];
+    const client = new QueryClient();
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <ImportProgress providerId={7} />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Importando 1 archivo\. Podés seguir usando PawPi/)).toBeInTheDocument();
+    one = { ...review, status: "committed", left_out: 4 };
+    await client.invalidateQueries();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Se guardó a.csv. 4 filas necesitan tu respuesta en Clientes."));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("says so plainly before the database is ready", async () => {
     routes["GET /api/providers/7/clinic/invites"] = () => [503, { error: "x" }];
     open();
     expect(await screen.findByText(/todavía no está disponible/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Importar un archivo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Elegir archivos" })).toBeNull();
   });
 });
 

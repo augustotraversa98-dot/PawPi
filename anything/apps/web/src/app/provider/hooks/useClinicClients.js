@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { retryUpload, uploadFiles, useImportUploads } from "../store/importUploads";
 
 // The clinic's client file in the panel: the list with each invitation's state, sending and cancelling invitations, and
 // importing a file from another system.
@@ -19,6 +21,7 @@ export async function call(url, method = "GET", body) {
 }
 
 const base = (providerId) => `/api/providers/${providerId}/clinic`;
+const importsKey = (providerId) => ["clinic-imports", String(providerId)];
 const listKey = (providerId) => ["clinic-clients", String(providerId)];
 
 export function useClinicClients(providerId, q) {
@@ -32,17 +35,19 @@ export function useClinicClients(providerId, q) {
   });
 }
 
+// An import also changes the clinic's records and Reservas.
+const refresh = (queryClient, providerId) =>
+  Promise.all(
+    ["clinic-clients", "clinic-imports", "clinic-patients", "clinic-appointments"].map((key) =>
+      queryClient.invalidateQueries({ queryKey: [key, String(providerId)] }),
+    ),
+  );
+
 function useClinicMutation(providerId, mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    // An import also changes the clinic's records and Reservas.
-    onSettled: () =>
-      Promise.all(
-        ["clinic-clients", "clinic-imports", "clinic-patients", "clinic-appointments"].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key, String(providerId)] }),
-        ),
-      ),
+    onSettled: () => refresh(queryClient, providerId),
   });
 }
 
@@ -57,18 +62,15 @@ export const useInviteClient = (providerId) =>
 export const useCancelInvite = (providerId) =>
   useClinicMutation(providerId, (clientId) => call(`${base(providerId)}/clients/${clientId}/invite`, "DELETE"));
 
-/** Upload to the clinic's private storage, then read it. Nothing is saved in the client file yet. */
-export const useReadImport = (providerId) =>
-  useClinicMutation(providerId, async ({ file, onStep }) => {
-    onStep("uploading");
-    const form = new FormData();
-    form.append("file", file);
-    form.append("visibility", "private");
-    form.append("providerId", String(providerId));
-    const { key, mimeType } = await call("/api/upload", "POST", form);
-    onStep("reading");
-    return await call(`${base(providerId)}/imports`, "POST", { key, filename: file.name, mimeType });
-  });
+/** Choose or drop files: they go up one after another, and the server reads them. */
+export function useUploadFiles(providerId) {
+  const queryClient = useQueryClient();
+  const onUp = () => queryClient.invalidateQueries({ queryKey: importsKey(providerId) });
+  return {
+    add: (files) => uploadFiles(providerId, files, onUp),
+    retry: (id) => retryUpload(id, onUp),
+  };
+}
 
 /** The vet says which column is which; the server reads every row again from what it kept of the file. */
 export const useMapImport = (providerId) =>
@@ -76,28 +78,52 @@ export const useMapImport = (providerId) =>
     call(`${base(providerId)}/imports/${importId}`, "PATCH", { mapping }),
   );
 
-/** The server saves a batch per call and says how many rows are left; carry on until none are. */
-export const useCommitImport = (providerId) =>
-  useClinicMutation(providerId, async ({ importId, onRemaining }) => {
-    let last = Infinity;
-    for (;;) {
-      const answer = await call(`${base(providerId)}/imports/${importId}/commit`, "POST", {});
-      if (answer.done || answer.remaining >= last) return answer;
-      last = answer.remaining;
-      onRemaining(last);
+/** Yes to these files, in the order they have to be saved: the server does it, with or without this page. */
+export const useCommitImports = (providerId) =>
+  useClinicMutation(providerId, async (imports) => {
+    for (const { id } of [...imports].sort((x, y) => x.rank - y.rank || x.id - y.id)) {
+      await call(`${base(providerId)}/imports/${id}/commit`, "POST", {});
     }
   });
+
+/** Forget a file nothing was saved of. */
+export const useDiscardImport = (providerId) =>
+  useClinicMutation(providerId, (importId) => call(`${base(providerId)}/imports/${importId}`, "DELETE"));
 
 export const useUndoImport = (providerId) =>
   useClinicMutation(providerId, (importId) => call(`${base(providerId)}/imports/${importId}/undo`, "POST", {}));
 
-/** The files this clinic brought, newest first: what each one added, and how many of its rows were left out. */
-export const useImports = (providerId) =>
+export const isBusy = (one) => ["parsing", "committing"].includes(one.status);
+
+/**
+ * The files this clinic brought, newest first: what each one adds, how far it is, how many of its rows were left out.
+ * Asked again every two seconds while one is being read or saved, and always when a screen that shows it opens.
+ */
+export const useImports = (providerId, { enabled = true } = {}) =>
   useQuery({
-    queryKey: ["clinic-imports", String(providerId)],
-    queryFn: async () => (await call(`${base(providerId)}/imports`)).imports,
+    queryKey: importsKey(providerId),
+    queryFn: async () => (await call(`${base(providerId)}/imports`)).imports ?? [],
+    enabled,
     retry: false,
+    refetchOnMount: "always",
+    refetchInterval: ({ state }) => (state.data?.some(isBusy) ? 2000 : false),
   });
+
+/** Says when a file ends, on whatever screen the vet is, and refreshes what it changed. */
+export function useImportEnds(providerId, imports, onEnd) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const { busy } = useImportUploads.getState();
+    const ended = (imports ?? []).filter((one) => busy[one.id] && !isBusy(one));
+    const now = Object.fromEntries((imports ?? []).filter(isBusy).map((one) => [one.id, one.status]));
+    if (ended.length === 0 && Object.keys(now).every((id) => busy[id] === now[id])) return;
+    useImportUploads.setState({ busy: now });
+    const saved = ended.filter((one) => busy[one.id] === "committing"); // i18n-ok: stored value
+    if (saved.length === 0) return;
+    refresh(queryClient, providerId);
+    saved.forEach(onEnd);
+  });
+}
 
 const rowsKey = (providerId, importId) => ["clinic-import-rows", String(providerId), importId];
 
@@ -115,7 +141,7 @@ export function useSettleRow(providerId, importId) {
     mutationFn: (choice) => call(`${base(providerId)}/imports/${importId}/rows`, "POST", choice),
     onSettled: () =>
       Promise.all(
-        [rowsKey(providerId, importId), ["clinic-imports", String(providerId)]].map((queryKey) =>
+        [rowsKey(providerId, importId), importsKey(providerId)].map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
         ),
       ),
