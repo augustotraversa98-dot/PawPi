@@ -151,3 +151,42 @@ test("a lifetime that could not be saved says so instead of showing a date that 
   await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
   expect(mockSetQueryData).not.toHaveBeenCalled();
 });
+
+// ── Nothing exists until the owner asks ─────────────────────────────────────
+// Opening Medical history used to mint an address by itself. With expiry in place that silently started a clock on
+// something nobody wanted, so the card now offers one instead of presenting one.
+
+test("with no address yet it explains and offers one, instead of showing an address nobody asked for", () => {
+  mockQueryResult = { data: { available: true, address: null } };
+  const { getByTestId, queryByTestId } = render(<ForwardingAddressCard petId={3} petName="Buddy" />);
+
+  expect(getByTestId("forwarding-address-create")).toBeTruthy();
+  expect(queryByTestId("forwarding-address-value")).toBeNull();
+  // Nothing to copy, replace or set a lifetime on until it exists.
+  expect(queryByTestId("forwarding-address-copy")).toBeNull();
+  expect(queryByTestId("forwarding-address-change")).toBeNull();
+  expect(queryByTestId("forwarding-address-days-30")).toBeNull();
+});
+
+test("getting an address is one tap and asks nothing, because it takes nothing away", async () => {
+  mockQueryResult = { data: { available: true, address: null } };
+  const { getByTestId } = render(<ForwardingAddressCard petId={3} petName="Buddy" />);
+  fireEvent.press(getByTestId("forwarding-address-create"));
+
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledWith("/api/pets/3/inbox-address", { method: "POST" }));
+  expect(Alert.alert).not.toHaveBeenCalled();
+  await waitFor(() => expect(mockSetQueryData).toHaveBeenCalled());
+});
+
+test("once there is an address the offer is gone", () => {
+  const { queryByTestId, getByTestId } = render(<ForwardingAddressCard petId={3} petName="Buddy" />);
+  expect(queryByTestId("forwarding-address-create")).toBeNull();
+  expect(getByTestId("forwarding-address-value")).toBeTruthy();
+});
+
+test("while receiving is not set up there is no offer either, not even an empty card", () => {
+  mockQueryResult = { data: { available: false } };
+  const { queryByTestId } = render(<ForwardingAddressCard petId={3} petName="Buddy" />);
+  expect(queryByTestId("forwarding-address")).toBeNull();
+  expect(queryByTestId("forwarding-address-create")).toBeNull();
+});

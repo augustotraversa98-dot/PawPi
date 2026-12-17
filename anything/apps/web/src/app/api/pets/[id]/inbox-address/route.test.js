@@ -65,20 +65,22 @@ describe("GET", () => {
     expect(await res.json()).toMatchObject({ available: true, address: `pawpi-${TOKEN}@inbox.pawpi.info` });
   });
 
-  it("creates one on the first ask: there is only one possible answer", async () => {
-    sql
-      .mockResolvedValueOnce([]) // nothing live yet
-      .mockResolvedValueOnce([{ token: TOKEN, created_at: "2026-12-17T00:00:00.000Z", last_used_at: null }]);
+  it("creates NOTHING: looking at the medical history must not mint an address nobody asked for", async () => {
+    sql.mockResolvedValue([]); // nothing live yet
     const res = await GET(request(), params);
+
     expect(res.status).toBe(200);
-    expect(statements().some((s) => s.includes("INSERT INTO pet_inbound_addresses"))).toBe(true);
+    expect(await res.json()).toEqual({ available: true, address: null });
+    // Auto-creating here would start an expiry clock on an address the owner never wanted, and leave a live inbound
+    // address on every pet anyone had ever opened.
+    expect(statements().some((s) => s.includes("INSERT INTO pet_inbound_addresses"))).toBe(false);
   });
 
   it("belongs to the pet's owner even when a family Editor asks, so mail lands in the owner's Documents", async () => {
     resolvePetLogOwner.mockResolvedValue({ ownerUserId: 7, isOwner: false });
     resolveUserId.mockResolvedValue(42);
     sql.mockResolvedValueOnce([]).mockResolvedValueOnce([{ token: TOKEN, created_at: "x", last_used_at: null }]);
-    await GET(request(), params);
+    await POST(request("POST"), params);
     const insert = sql.mock.calls.find((c) => (Array.isArray(c[0]) ? c[0].join(" ") : "").includes("INSERT INTO pet_inbound_addresses"));
     expect(insert.slice(1)).toContain(7);
     expect(insert.slice(1)).not.toContain(42);
@@ -118,7 +120,7 @@ describe("POST — a new address", () => {
 describe("expiry", () => {
   it("a new address gets 30 days unless the owner says otherwise", async () => {
     sql.mockResolvedValueOnce([]).mockResolvedValueOnce([{ token: TOKEN, created_at: "x", expires_at: "y" }]);
-    const res = await GET(request(), params);
+    const res = await POST(request("POST"), params);
 
     expect(await res.json()).toMatchObject({ expires_at: "y" });
     const insert = sql.mock.calls.find((c) => (Array.isArray(c[0]) ? c[0].join(" ") : "").includes("INSERT INTO pet_inbound_addresses"));

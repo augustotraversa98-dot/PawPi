@@ -9,14 +9,16 @@ import {
   inboundAddressFor,
   newInboundToken,
   expiryDaysFrom,
-  DEFAULT_INBOUND_EXPIRY_DAYS,
 } from "@/app/api/utils/email/inbound";
 
 // This pet's forwarding address (0221): the address a clinic's mail can be sent to so the paperwork lands in PawPi.
-//   GET   — the address, creating it on first ask (there is only one possible answer, so nothing asks the owner first).
+//   GET   — the address if this dog has one. It CREATES NOTHING: opening Medical history used to mint an address
+//           nobody had asked for, which (once addresses expire) quietly started the clock on it, and left a live
+//           inbound address on every pet anyone had ever looked at. 200 with `address: null` means "none yet".
 //   PATCH — how long it lasts (7, 30 or 90 days), WITHOUT changing the address: a clinic that already has it keeps
 //           working. Changing the lifetime and losing the address are different intentions and different calls.
-//   POST  — a NEW address: the old token is revoked and stops resolving at once.
+//   POST  — issue one: the first, or a replacement. Any live token is revoked first and stops resolving at once, so
+//           the app asks before replacing — but creating the first one is nothing to warn about.
 //
 // Expiry (0224): the address is an ONBOARDING tool — forward the old paperwork once, then the clinic attaches records
 // to the profile properly — so a new one lasts 30 days unless the owner says otherwise. An address issued before 0224
@@ -77,11 +79,9 @@ async function GET(_request, { params }) {
     const a = await authorize(params);
     if (a.response) return a.response;
 
-    // The row belongs to the pet's OWNER, not to whoever asked: an Editor is giving out the owner's address, not
-    // their own, and the webhook has to land the document in the owner's Documents.
-    const row =
-      (await liveAddress(a.petId)) ?? (await issue(a.petId, a.ownerUserId, DEFAULT_INBOUND_EXPIRY_DAYS));
-    return Response.json(addressPayload(row, cfg));
+    // Read only. Whether this dog should have an address at all is the owner's call, and they make it in the app.
+    const row = await liveAddress(a.petId);
+    return Response.json(row ? addressPayload(row, cfg) : { available: true, address: null });
   } catch (error) {
     console.error("[GET /api/pets/[id]/inbox-address] Error:", error?.message);
     return Response.json({ error: "Failed to load the address" }, { status: 500 });

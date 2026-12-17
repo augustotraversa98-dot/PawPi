@@ -746,7 +746,9 @@
         "expiresNever": "Doesn't expire",
         "lasts": "How long it lasts",
         "days": "{{days}} days",
-        "expiryError": "We couldn't change when it expires. Try again in a moment."
+        "expiryError": "We couldn't change when it expires. Try again in a moment.",
+        "bodyNone": "Get an address to give the clinic, or to forward their email to. What arrives waits here for you to check.",
+        "create": "Get an address"
       }
     },
     "trackerSoon": "Soon",

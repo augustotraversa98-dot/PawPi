@@ -746,7 +746,9 @@
         "expiresNever": "No vence",
         "lasts": "Cuánto dura",
         "days": "{{days}} días",
-        "expiryError": "No pudimos cambiar cuándo vence. Probá de nuevo en un momento."
+        "expiryError": "No pudimos cambiar cuándo vence. Probá de nuevo en un momento.",
+        "bodyNone": "Conseguí una dirección para darle a la clínica, o para reenviarle su correo. Lo que llega te espera acá para que lo revises.",
+        "create": "Conseguir una dirección"
       }
     },
     "trackerSoon": "Pronto",

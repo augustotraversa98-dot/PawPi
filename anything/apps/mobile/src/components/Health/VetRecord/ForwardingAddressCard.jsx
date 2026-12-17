@@ -11,9 +11,13 @@ import { formatLocalDate } from "@/utils/localeDateTime";
 // This dog's forwarding address (0221): the address a clinic's mail can be sent to so the paperwork lands in PawPi
 // by itself. Shown inside Medical history, where the paperwork it produces appears.
 //
-// The server creates the address on the first ask — there is only one possible answer, so nothing asks the owner
-// first — and answers 503 { available: false } while receiving is not set up, in which case this renders nothing
-// rather than showing an address that leads nowhere.
+// NOTHING IS CREATED UNTIL THE OWNER ASKS. Opening Medical history used to mint an address by itself, which — now
+// that addresses expire — quietly started the clock on one nobody wanted, and left a live inbound address on every
+// pet anyone had ever looked at. So the card explains what this is and offers one button; the address exists only
+// after that tap. Creating one takes nothing away, so it asks nothing first.
+//
+// While receiving is not set up the server answers 503 { available: false } and this renders nothing at all, rather
+// than offering an address that would lead nowhere.
 //
 // "New address" cannot be undone (whoever was given the old one can no longer reach it), so that one does ask.
 //
@@ -42,7 +46,9 @@ export function ForwardingAddressCard({ petId, petName }) {
     staleTime: 5 * 60 * 1000,
   });
 
-  const address = data?.available ? data.address : null;
+  // Three states, not two: no receiving at all (no card), receiving but no address yet (offer one), and an address.
+  const receiving = data?.available === true;
+  const address = receiving ? (data.address ?? null) : null;
   const expiresAt = data?.available ? (data.expires_at ?? null) : null;
 
   // Whole days left, rounded up: "stops working in 0 days" is never what someone means by an address that still works
@@ -58,7 +64,7 @@ export function ForwardingAddressCard({ petId, petName }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const replace = async () => {
+  const issue = async () => {
     setChanging(true);
     try {
       const response = await fetch(`/api/pets/${petId}/inbox-address`, { method: "POST" });
@@ -88,14 +94,16 @@ export function ForwardingAddressCard({ petId, petName }) {
     }
   };
 
+  // Replacing one loses whatever the clinic already has, so that asks. Creating the first loses nothing, so it does
+  // not — a question with one sensible answer is just a step in the way.
   const askToReplace = () => {
     Alert.alert(t("health.vetRecord.forwarding.changeTitle"), t("health.vetRecord.forwarding.changeBody"), [
       { text: t("common.cancel"), style: "cancel" },
-      { text: t("health.vetRecord.forwarding.changeConfirm"), style: "destructive", onPress: replace },
+      { text: t("health.vetRecord.forwarding.changeConfirm"), style: "destructive", onPress: issue },
     ]);
   };
 
-  if (!address) return null;
+  if (!receiving) return null;
 
   return (
     <View
@@ -116,8 +124,39 @@ export function ForwardingAddressCard({ petId, petName }) {
           {t("health.vetRecord.forwarding.title", { name: petName || "" })}
         </Text>
       </View>
-      <Text style={[TYPE.footnote, { color: COLORS.warmBrown }]}>{t("health.vetRecord.forwarding.body")}</Text>
+      <Text style={[TYPE.footnote, { color: COLORS.warmBrown }]}>
+        {t(address ? "health.vetRecord.forwarding.body" : "health.vetRecord.forwarding.bodyNone")}
+      </Text>
 
+      {/* No address yet: one button, no question. Until this is tapped nothing exists and no clock is running. */}
+      {!address && (
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={t("health.vetRecord.forwarding.create")}
+          testID="forwarding-address-create"
+          onPress={issue}
+          disabled={changing}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: SPACING.sm,
+            borderRadius: RADIUS.control,
+            paddingVertical: 12,
+            backgroundColor: COLORS.coral + "15",
+            borderWidth: 1,
+            borderColor: COLORS.coral,
+          }}
+        >
+          {changing ? <ActivityIndicator size="small" color={COLORS.coral} /> : <Mail size={16} color={COLORS.coral} />}
+          <Text style={[TYPE.footnote, { fontWeight: "800", color: COLORS.coral }]}>
+            {t("health.vetRecord.forwarding.create")}
+          </Text>
+        </PressableScale>
+      )}
+
+      {address && (
+        <>
       {/* The address copies on a tap as well as from the button: the button names the action, but the address itself
           is what the hand goes to. Still `selectable`, so a long press can pick out part of it. */}
       <Text
@@ -231,6 +270,8 @@ export function ForwardingAddressCard({ petId, petName }) {
           </Text>
         </PressableScale>
       </View>
+        </>
+      )}
     </View>
   );
 }
