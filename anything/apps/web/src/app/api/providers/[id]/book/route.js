@@ -18,6 +18,7 @@ import {
   DEFAULT_TIME_ZONE,
 } from "@/app/api/utils/availability";
 import { recordBusinessEvent } from "@/lib/telemetry/business";
+import { bookingOrigin } from "@/app/api/utils/bookingOrigin";
 import { isUnclaimedProvider, unclaimedProviderResponse } from "@/app/api/utils/providerClaim";
 
 /** Add `n` days to a 'YYYY-MM-DD' string, returning a 'YYYY-MM-DD' string. */
@@ -474,6 +475,7 @@ async function POST(request, { params }) {
         meet_and_greet,
         calendar_event_id,
         source,
+        origin,
         booking_status,
         status
       ) VALUES (
@@ -496,6 +498,7 @@ async function POST(request, { params }) {
         ${meet_and_greet === true},
         ${calendar_event_id ?? null},
         ${"owner"},
+        ${bookingOrigin(request)},
         ${resolvedBookingStatus},
         ${"scheduled"}
       )

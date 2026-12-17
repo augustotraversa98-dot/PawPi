@@ -184,7 +184,7 @@ describe("ProviderPetRecord — consent states", () => {
     expect(screen.getByText("Sensitive to penicillin")).toBeInTheDocument();
     expect(screen.getByText("Healthy on exam")).toBeInTheDocument();
     expect(screen.getByText("Rabies")).toBeInTheDocument();
-    expect(screen.getByText(/Booking #9/)).toBeInTheDocument();
+    expect(screen.getByText(/From a booking/)).toBeInTheDocument();
   });
 
   it("granted + null profile → medical profile empty state", () => {

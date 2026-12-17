@@ -29,7 +29,7 @@ export default {
     state: {
       joined: "Joined PawPi",
       sent: "Invited on {date}",
-      declined: "Said it isn't their pet. Check the email.",
+      declined: "Said it isn't their pet. Check their details.",
       expired: "The invitation expired",
     },
     invite: "Invite",
@@ -38,6 +38,20 @@ export default {
     cancelSure: "Cancel the invitation for {name}? The link and the code they got will stop working.",
     cancelled: "Invitation cancelled",
     cancelFailed: "Couldn't cancel the invitation",
+    whatsapp: {
+      button: "WhatsApp",
+      title: "Write to {name}",
+      areaCode: "Add the area code, like 11 5555-0799.",
+      invite: "Invite to PawPi",
+      inviteBody: "The link and the code to see the history of {pets}",
+      inviteNote: "Check that all these pets are theirs: whoever accepts will see their history. Your internal notes are never sent.",
+      visit: "Remind them of the appointment",
+      due: "Remind them of the next dose",
+      free: "Write a message",
+      freeBody: "Opens the chat for you to write",
+      open: "Open WhatsApp",
+      failed: "Couldn't prepare the message",
+    },
     dialog: {
       title: "Invite {name}",
       emailLabel: "Email",
@@ -158,6 +172,7 @@ export default {
           },
           appointment: {
             label: "Appointment",
+            number: "Number in your system",
             date: "Appointment date",
             time: "Time",
             duration: "Length (minutes)",
@@ -272,6 +287,7 @@ export default {
     },
     server: {
       noEmail: "This client has no valid email. Add one first.",
+      noPhone: "We can't write to this phone. Add the area code.",
       optedOut: "This person asked not to receive invitations.",
       tooMany: "This client already got three invitations this week.",
       noPets: "This client has no pets left to invite for.",
@@ -316,6 +332,20 @@ export default {
     cancelSure: "¿Cancelar la invitación de {name}? El enlace y el código que recibió dejan de funcionar.",
     cancelled: "Invitación cancelada",
     cancelFailed: "No pudimos cancelar la invitación",
+    whatsapp: {
+      button: "WhatsApp",
+      title: "Escribirle a {name}",
+      areaCode: "Agregá el código de área, por ejemplo 11 5555-0799.",
+      invite: "Invitar a PawPi",
+      inviteBody: "El enlace y el código para ver la historia de {pets}",
+      inviteNote: "Fijate que todas estas mascotas sean suyas: quien acepte va a ver su historia. Tus notas internas nunca se mandan.",
+      visit: "Recordarle el turno",
+      due: "Recordarle la próxima dosis",
+      free: "Escribir un mensaje",
+      freeBody: "Abre el chat para que escribas",
+      open: "Abrir WhatsApp",
+      failed: "No pudimos preparar el mensaje",
+    },
     dialog: {
       title: "Invitar a {name}",
       emailLabel: "Email del cliente",
@@ -436,6 +466,7 @@ export default {
           },
           appointment: {
             label: "Turno",
+            number: "Número en tu sistema",
             date: "Fecha del turno",
             time: "Hora",
             duration: "Duración (minutos)",
@@ -553,6 +584,7 @@ export default {
     },
     server: {
       noEmail: "Este cliente no tiene un email válido. Agregalo primero.",
+      noPhone: "No podemos escribirle a este teléfono. Agregale el código de área.",
       optedOut: "Esta persona pidió no recibir invitaciones.",
       tooMany: "Este cliente ya recibió tres invitaciones esta semana.",
       noPets: "A este cliente no le quedan mascotas para invitar.",
@@ -563,4 +595,4 @@ export default {
 };
 
 /** The same word in both languages. */
-export const SAME_IN_BOTH = ["edit.fields.email", "missingWhat.email"];
+export const SAME_IN_BOTH = ["edit.fields.email", "missingWhat.email", "whatsapp.button"];

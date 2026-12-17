@@ -39,6 +39,27 @@ async function GET(request, { params }) {
             WHEN i.expires_at <= now() THEN 'expired'
             ELSE 'sent' END AS state,
           i.sent_at, i.expires_at,
+          -- What there is to remind this client of: their next appointment, and the next dose nobody gave yet.
+          (SELECT jsonb_build_object('pet', p.name, 'date', t.date, 'time', t.time)
+           FROM clinic_appointments a
+           JOIN providers pr ON pr.id = a.provider_id
+           LEFT JOIN provider_calendar_entries e ON e.id = a.calendar_entry_id
+           LEFT JOIN clinic_patients p ON p.id = a.patient_id
+           CROSS JOIN LATERAL (
+             SELECT coalesce((coalesce(e.starts_at, a.starts_at) AT TIME ZONE pr.time_zone)::date, a.appointment_date) AS date,
+                    to_char(coalesce(e.starts_at, a.starts_at) AT TIME ZONE pr.time_zone, 'HH24:MI') AS time) t
+           WHERE a.client_id = c.id AND a.deleted_at IS NULL AND coalesce(a.status, 'scheduled') = 'scheduled'
+             AND e.deleted_at IS NULL AND p.deceased_on IS NULL
+             AND t.date >= (now() AT TIME ZONE pr.time_zone)::date
+           ORDER BY t.date, t.time NULLS LAST LIMIT 1) AS next_visit,
+          (SELECT jsonb_build_object('pet', p.name, 'name', d.name, 'date', d.next_due_on)
+           FROM clinic_treatments d JOIN clinic_patients p ON p.id = d.patient_id
+           WHERE p.client_id = c.id AND p.deleted_at IS NULL AND p.deceased_on IS NULL AND d.deleted_at IS NULL
+             AND d.next_due_on >= current_date - 60
+             AND NOT EXISTS (SELECT 1 FROM clinic_treatments later
+                             WHERE later.patient_id = d.patient_id AND later.deleted_at IS NULL AND later.given_on > d.given_on
+                               AND (lower(later.name) = lower(d.name) OR later.vaccine_key = d.vaccine_key))
+           ORDER BY d.next_due_on LIMIT 1) AS next_due,
           EXISTS (SELECT 1 FROM clinic_import_rows r
                   WHERE r.clinic_client_id = c.id AND r.issues @> '[{"code":"client_name_only"}]'::jsonb) AS check_pets
         FROM clinic_clients c
@@ -54,10 +75,11 @@ async function GET(request, { params }) {
         ORDER BY lower(c.name), c.id
         LIMIT ${PAGE + 1} OFFSET ${offset}`,
     );
-    const [{ incomplete }] = await sql`
-      SELECT count(*)::int AS incomplete FROM clinic_clients
+    const [{ incomplete, clinic_name }] = await sql`
+      SELECT count(*)::int AS incomplete, (SELECT name FROM providers WHERE id = ${params.id}) AS clinic_name
+      FROM clinic_clients
       WHERE provider_id = ${params.id} AND deleted_at IS NULL AND (email IS NULL OR phone IS NULL OR doc_number IS NULL)`;
-    return Response.json({ clients: clients.slice(0, PAGE), more: clients.length > PAGE, incomplete });
+    return Response.json({ clients: clients.slice(0, PAGE), more: clients.length > PAGE, incomplete, clinic_name });
   } catch (error) {
     if (error.status === 403) return Response.json({ error: error.message }, { status: 403 });
     if (isMissingClinicTable(error)) return clinicInvitesUnavailable();

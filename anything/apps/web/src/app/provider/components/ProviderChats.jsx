@@ -127,9 +127,9 @@ function Conversation({ providerId, thread, onBack }) {
         <p className="truncate text-base font-bold text-[#3B241B]">
           {thread.owner_name || t.petOwner}
         </p>
-        {thread.booking_id && (
+        {thread.booking_code && (
           <p className="text-xs text-[#7A6254]">
-            {fill(t.aboutBooking, { id: thread.booking_id })}
+            {fill(t.aboutBooking, { id: thread.booking_code })}
           </p>
         )}
         </div>

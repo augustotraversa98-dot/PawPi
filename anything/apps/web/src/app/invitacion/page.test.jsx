@@ -163,4 +163,23 @@ describe("the clinic invitation page", () => {
       Object.entries(node).flatMap(([k, v]) => (v && typeof v === "object" ? keys(v, `${at}${k}.`) : [`${at}${k}`]));
     expect(keys(CLINIC_INVITE_COPY.en)).toEqual(keys(CLINIC_INVITE_COPY.es));
   });
+
+  it("invited by WhatsApp, asks for the end of the phone and sends no email", async () => {
+    fetchMock
+      .mockReturnValueOnce(answer(200, { invite: invite({ needs_phone_digits: true, email_hint: null }) }))
+      .mockReturnValueOnce(answer(400, { code: "clinic_invite_phone_wrong" }))
+      .mockReturnValueOnce(answer(200, done));
+    render(<ClinicInvitePage />);
+    const digits = await screen.findByLabelText(/últimos 4 números/);
+    const accept = screen.getByRole("button", { name: t.accept });
+    expect(accept).toBeDisabled();
+    expect(screen.queryByRole("button", { name: t.confirmSend })).toBeNull();
+    fireEvent.change(digits, { target: { value: "1234" } });
+    fireEvent.click(accept);
+    expect(await screen.findByRole("alert")).toHaveTextContent(t.errors.phone_wrong);
+    fireEvent.change(digits, { target: { value: "5555" } });
+    fireEvent.click(screen.getByRole("button", { name: t.accept }));
+    expect(await screen.findByText("Mango ya está en tu PawPi")).toBeInTheDocument();
+    expect(sent(2)).toEqual(["/api/clinic-invites/accept", { token: TOKEN, choices: {}, confirm: "5555" }]);
+  });
 });

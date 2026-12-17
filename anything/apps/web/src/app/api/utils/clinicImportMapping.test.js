@@ -381,11 +381,11 @@ describe("appointments, conditions and lists of everything", () => {
   it("reads an appointment, and tells one still to come from a past or cancelled one", () => {
     const row = {
       Propietario: "Ana Ruiz", DNI: "30111222", Mascota: "Mango", "Fecha turno": "20/12/2026", "Hora turno": "9:30",
-      Duración: "45 min", Servicio: "Control", "Estado turno": "Confirmado", Profesional: "Dra. Paz",
+      Duración: "45 min", Servicio: "Control", "Estado turno": "Confirmado", Profesional: "Dra. Paz", "Nro. turno": "T-881",
     };
     const { appointment, visit, issues } = draftOf(row);
     expect(appointment).toEqual({
-      date: "2026-12-20", time: "09:30", minutes: 45, service: "Control", status: "scheduled", vet_name: "Dra. Paz", notes: null,
+      number: "T-881", date: "2026-12-20", time: "09:30", minutes: 45, service: "Control", status: "scheduled", vet_name: "Dra. Paz", notes: null,
     });
     expect(visit).toBeNull();
     expect(issues).toEqual([]);
