@@ -86,7 +86,14 @@ export function ForwardingAddressCard({ petId, petName }) {
       </View>
       <Text style={[TYPE.footnote, { color: COLORS.warmBrown }]}>{t("health.vetRecord.forwarding.body")}</Text>
 
-      <Text selectable testID="forwarding-address-value" style={[TYPE.footnote, { fontWeight: "700", color: COLORS.coral }]}>
+      <Text
+        selectable
+        onPress={copy}
+        accessibilityRole="button"
+        accessibilityLabel={t("health.vetRecord.forwarding.copy")}
+        testID="forwarding-address-value"
+        style={[TYPE.footnote, { fontWeight: "700", color: COLORS.coral }]}
+      >
         {address}
       </Text>
 
