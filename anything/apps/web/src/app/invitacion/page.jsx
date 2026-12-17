@@ -263,7 +263,7 @@ export default function ClinicInvitePage() {
       } else if (Array.isArray(CLINIC_INVITE_COPY.es.errors[error])) {
         storage.write(null);
         setView({ phase: "failed", error });
-      } else if (error === "choose_pet" || error === "confirm_email") {
+      } else if (["choose_pet", "confirm_email", "confirm_phone"].includes(error)) {
         setAttempt((n) => n + 1); // something changed since this page opened: read the invitation again
       } else {
         setProblem(error);
@@ -355,7 +355,9 @@ export default function ClinicInvitePage() {
     const clinic = invite.clinic_name;
     const unanswered = invite.pets.some((p) => p.same_name.length > 0 && !choices[p.patient_id]);
     const needsDigits = userId && invite.needs_email_code;
-    const ready = !busy && !unanswered && (!needsDigits || digits.replace(/\s/g, "").length === 6);
+    const needsPhone = userId && invite.needs_phone_digits;
+    const typedDigits = digits.replace(/\s/g, "").length;
+    const ready = !busy && !unanswered && (!needsDigits || typedDigits === 6) && (!needsPhone || typedDigits === 4);
     content = (
       <Card
         title={fill(t.heading, { clinic, pets: joinNames(invite.pets.map((p) => p.name), lang) })}
@@ -394,6 +396,20 @@ export default function ClinicInvitePage() {
                   onChange={(choice) => setChoices((all) => ({ ...all, [pet.patient_id]: choice }))}
                 />
               ))}
+            {needsPhone ? (
+              <label style={{ display: "block", marginTop: 16 }}>
+                <strong>{t.confirmTitle}</strong>
+                <span style={{ display: "block", marginTop: 4, lineHeight: 1.5 }}>{t.phoneBody}</span>
+                <input
+                  value={digits}
+                  onChange={(event) => setDigits(event.target.value.replace(/\D/g, ""))}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={4}
+                  style={input}
+                />
+              </label>
+            ) : null}
             {needsDigits ? (
               <div style={{ marginTop: 16 }}>
                 <strong>{t.confirmTitle}</strong>

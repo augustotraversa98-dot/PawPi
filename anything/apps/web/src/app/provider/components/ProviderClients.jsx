@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Contact, Mail, Search } from "lucide-react";
+import { Contact, Mail, MessageCircle, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useCancelInvite, useClinicClients, useInviteClient, useSaveClient } from "../hooks/useClinicClients";
 import { ClinicDialog, Missing, MissingFilter } from "./ClinicDialog";
 import ClinicImport from "./ClinicImport";
+import WhatsappDialog from "./WhatsappDialog";
 import clientsCopy from "../i18n/clients";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill, formatDate, formatNumber, PANEL_TIME_ZONE } from "../i18n/lib/format";
@@ -119,7 +120,7 @@ function EditDialog({ client, providerId, onClose, t, lang }) {
   );
 }
 
-function ClientRow({ client, onInvite, onCancel, onEdit, busy, t, lang }) {
+function ClientRow({ client, onInvite, onWhatsapp, onCancel, onEdit, busy, t, lang }) {
   const missing = CONTACT.filter((field) => client[field] === null);
   const invitable = client.pets.some((p) => !p.linked && !p.deceased);
   const state =
@@ -149,6 +150,12 @@ function ClientRow({ client, onInvite, onCancel, onEdit, busy, t, lang }) {
           {t.cancel}
         </button>
       ) : null}
+      {client.phone ? (
+        <button type="button" className={QUIET} aria-label={`${t.whatsapp.button} ${client.name}`} onClick={onWhatsapp}>
+          <MessageCircle className="h-4 w-4" />
+          {t.whatsapp.button}
+        </button>
+      ) : null}
       {invitable ? (
         <button type="button" className={PRIMARY} onClick={onInvite}>
           <Mail className="h-4 w-4" />
@@ -165,6 +172,7 @@ export default function ProviderClients({ providerId, initialQuery = "" }) {
   const [q, setQ] = useState(initialQuery.trim());
   const [inviting, setInviting] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [writing, setWriting] = useState(null);
   const [missing, setMissing] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setQ(typed.trim()), 300);
@@ -251,6 +259,7 @@ export default function ProviderClients({ providerId, initialQuery = "" }) {
                     lang={lang}
                     busy={cancel.isPending}
                     onInvite={() => setInviting(client)}
+                    onWhatsapp={() => setWriting(client)}
                     onEdit={() => setEditing(client)}
                     onCancel={() => onCancel(client)}
                   />
@@ -266,6 +275,16 @@ export default function ProviderClients({ providerId, initialQuery = "" }) {
         </>
       )}
       {editing ? <EditDialog client={editing} providerId={providerId} onClose={() => setEditing(null)} t={t} lang={lang} /> : null}
+      {writing ? (
+        <WhatsappDialog
+          client={writing}
+          clinic={list.data?.pages[0]?.clinic_name ?? ""}
+          providerId={providerId}
+          onClose={() => setWriting(null)}
+          t={t}
+          lang={lang}
+        />
+      ) : null}
       {inviting ? (
         <InviteDialog client={inviting} providerId={providerId} onClose={() => setInviting(null)} t={t} lang={lang} />
       ) : null}

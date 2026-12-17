@@ -127,6 +127,63 @@ beforeEach(async () => {
   await treat(500, 'medication', 'Amoxicilina', '2026-03-10');
 });
 
+describe('by WhatsApp (0221)', () => {
+  const byWhatsapp = async (clientId = 100) => {
+    as(VET);
+    const res = await call('POST', `/providers/${CLINIC}/clinic/clients/${clientId}/invite`, { channel: 'whatsapp' });
+    const text = decodeURIComponent(res.data?.whatsapp ?? '');
+    return { ...res, text, token: /#([A-Za-z0-9_-]{43})/.exec(text)?.[1], code: /\b([2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4})\b/.exec(text)?.[1] };
+  };
+
+  it('writes the chat with the link and the code, and a client with no email gets in with the end of the phone', async () => {
+    await raw`update clinic_clients set email = null where id = 100`;
+    const { status, text, token, code } = await byWhatsapp();
+    expect(status).toBe(201);
+    expect(text).toMatch(/^https:\/\/wa\.me\/5491144445555\?text=Hola Ana, te escribimos de Vet Patitas Felices\./);
+    expect(text).toContain('la historia de Mango');
+    expect(text).not.toContain('SECRET');
+    expect(mail.out).toHaveLength(0);
+
+    as(BETO);
+    expect((await call('POST', '/clinic-invites/preview', { token })).data.invite).toMatchObject({ channel: 'whatsapp', needs_email_code: false, needs_phone_digits: true });
+    expect((await call('POST', '/clinic-invites/confirm', { token })).data.code).toBe('clinic_invite_confirm_phone');
+    expect((await accept(BETO, { code })).data.code).toBe('clinic_invite_confirm_phone');
+    expect((await accept(BETO, { code, confirm: '1234' })).data.code).toBe('clinic_invite_phone_wrong');
+    const done = await accept(BETO, { code, confirm: '5555' });
+    expect(done.status).toBe(200);
+    expect((await recordsOf(done.data.pets[0].pet_id)).vaccines).toBe(1);
+  });
+
+  it('replaces the email invitation, and refuses a phone with no area code', async () => {
+    const first = await invite(100);
+    expect((await byWhatsapp()).status).toBe(201);
+    expect((await accept(ANA, { token: first.token })).data.code).toBe('clinic_invite_revoked');
+    await raw`update clinic_clients set phone = '4444-5555' where id = 100`;
+    expect(await byWhatsapp()).toMatchObject({ status: 400, data: { code: 'clinic_invite_no_phone' } });
+    as(VET2);
+    expect((await call('POST', `/providers/${CLINIC}/clinic/clients/100/invite`, { channel: 'whatsapp' })).status).toBe(403);
+  });
+
+  it('knows what there is to remind each client of', async () => {
+    const list = async () => {
+      as(VET);
+      return (await call('GET', `/providers/${CLINIC}/clinic/invites`)).data;
+    };
+    const day = async (n: number) => (await raw`select ((now() at time zone 'America/Argentina/Buenos_Aires')::date + ${n}::int)::text as d`)[0].d;
+    expect((await list()).clinic_name).toBe('Vet Patitas Felices');
+    expect((await list()).clients[0].next_visit).toBeNull();
+    const [late, soon, past] = [await day(9), await day(3), await day(-3)];
+    for (const [on, status] of [[late, 'scheduled'], [soon, null], [past, 'scheduled'], [await day(1), 'cancelled']] as const)
+      await raw`insert into clinic_appointments (provider_id, client_id, patient_id, appointment_date, status) values (${CLINIC}, 100, 500, ${on}, ${status})`;
+    await treat(500, 'vaccine', 'Séxtuple', '2025-01-01', { next_due_on: past });
+    const [client] = (await list()).clients;
+    expect(client.next_visit).toEqual({ pet: 'Mango', date: soon, time: null });
+    expect(client.next_due).toEqual({ pet: 'Mango', name: 'Séxtuple', date: past });
+    await treat(500, 'vaccine', 'séxtuple', past); // given since: nothing to remind
+    expect((await list()).clients[0].next_due?.name).not.toBe('Séxtuple');
+  });
+});
+
 describe('the invitation works', () => {
   it('emails the client, and accepting gives them the pet with its whole history', async () => {
     const sent = await invite(100);

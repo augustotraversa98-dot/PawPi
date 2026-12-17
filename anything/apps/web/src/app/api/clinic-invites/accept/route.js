@@ -14,7 +14,8 @@ import {
 // POST /api/clinic-invites/accept { token | code, choices?, confirm? } — the owner accepts: each pet of the invitation
 // becomes a pet of theirs (a new one, or the one they say it is), and the clinic's history is copied into its record.
 //   choices  { "<patient id>": "new" | "skip" | <id of a pet of mine> }; needed only for a pet whose name I already have
-//   confirm  the 6 digits, when the account's email is not the one the clinic has
+//   confirm  when the account's email is not the one the clinic has: the 6 digits we emailed or, for an invitation sent
+//            by WhatsApp, the last 4 of that phone
 //
 // Nothing new is shared with the clinic here. "Keep sharing?" is asked afterwards and goes through
 // POST /api/care-access/grants like any other share.

@@ -102,6 +102,8 @@ async function GET(request, { params }) {
       const calendar = await sql`
         SELECT
           va.id,
+          va.booking_code,
+          va.origin,
           va.pet_id,
           va.owner_user_id,
           va.title,
@@ -166,6 +168,8 @@ async function GET(request, { params }) {
       ? await sql`
           SELECT
             va.id,
+            va.booking_code,
+            va.origin,
             va.pet_id,
             va.owner_user_id,
             va.title,
@@ -213,6 +217,8 @@ async function GET(request, { params }) {
       : await sql`
           SELECT
             va.id,
+            va.booking_code,
+            va.origin,
             va.pet_id,
             va.owner_user_id,
             va.title,

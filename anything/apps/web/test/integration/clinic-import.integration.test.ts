@@ -518,8 +518,8 @@ describe('appointments, conditions and private notes', () => {
     return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
   };
   const turnos = () =>
-    'Propietario,DNI,Email,Mascota,Especie,Fecha turno,Hora turno,Duración,Servicio,Estado turno,Notas turno\n' +
-    `Ana Ruiz,30111222,ana@example.com,Mango,Perro,${day(20)},9:30,45,Control,Confirmado,INTERNO: debe la última\n` +
+    'Propietario,DNI,Email,Mascota,Especie,Fecha turno,Hora turno,Duración,Servicio,Estado turno,Notas turno,Nro turno\n' +
+    `Ana Ruiz,30111222,ana@example.com,Mango,Perro,${day(20)},9:30,45,Control,Confirmado,INTERNO: debe la última,T-881\n` +
     `Ana Ruiz,30111222,ana@example.com,Mango,Perro,${day(21)},10:00,30,Control,Cancelado,\n` +
     `Ana Ruiz,30111222,ana@example.com,Mango,Perro,${day(-30)},10:00,30,Control,Realizado,\n` +
     `Ana Ruiz,30111222,ana@example.com,Mango,Perro,${day(22)},,30,Baño,Pendiente,\n`;
@@ -575,6 +575,7 @@ describe('appointments, conditions and private notes', () => {
     const correct = (one: number, body: any) => patch(`/appointments/${one}`, body);
     const live = () => raw`select * from provider_calendar_entries where deleted_at is null order by id`;
     const [untimed, , booked, past] = await list();
+    expect(booked).toMatchObject({ external_number: 'T-881', booking_code: expect.stringMatching(/^[2-9A-Z]{4}-[2-9A-Z]{4}$/) });
 
     // Only what has no entry in the calendar, and not the cancelled one.
     const days = `${url}?from=2000-01-01&to=2999-01-01`;

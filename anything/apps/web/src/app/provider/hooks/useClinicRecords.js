@@ -78,6 +78,8 @@ export const asBooking = (a) => ({
   id: `imp-${a.id}`,
   appointment_id: a.id,
   imported: true,
+  booking_code: a.booking_code,
+  external_number: a.external_number,
   clinic_patient_id: a.patient_id,
   pet_name: a.pet_name,
   owner_name: a.owner_name,

@@ -20,7 +20,7 @@ export default {
     family: "Family: {owner}",
     unnamedPet: "Pet #{id}",
     unnamedOwner: "Pet owner",
-    bookingNumber: "Booking #{id}",
+    bookingNumber: "Booking {id}",
     // Extra words that find a section, so "hours" or "Mercado Pago" lead to the right page.
     aliases: {
       dashboard: "home start summary",
@@ -58,7 +58,7 @@ export default {
     family: "Familia: {owner}",
     unnamedPet: "Mascota n.º {id}",
     unnamedOwner: "Dueño de mascota",
-    bookingNumber: "Turno n.º {id}",
+    bookingNumber: "Turno {id}",
     aliases: {
       dashboard: "inicio resumen",
       chats: "chat conversaciones",

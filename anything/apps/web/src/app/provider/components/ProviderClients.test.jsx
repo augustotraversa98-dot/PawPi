@@ -65,6 +65,87 @@ describe("the clinic's clients", () => {
     expect(calls.some(([p]) => p.startsWith("PATCH"))).toBe(false);
   });
 
+  describe("writing by WhatsApp", () => {
+    const withPhone = {
+      ...ana,
+      phone: "11 5555-0799",
+      next_visit: { pet: "Mango", date: "2026-12-20", time: "10:30" },
+      next_due: { pet: "Mango", name: "Antirrábica", date: "2027-03-10" },
+    };
+    const INVITE = "POST /api/providers/7/clinic/clients/100/invite";
+    let tab;
+    beforeEach(() => {
+      tab = { location: { replace: vi.fn() }, close: vi.fn() };
+      vi.stubGlobal("open", vi.fn(() => tab));
+      routes["GET /api/providers/7/clinic/invites"] = () => [200, { clients: [withPhone], more: false, clinic_name: "Vet Patitas" }];
+    });
+    const openDialog = async () => {
+      open();
+      fireEvent.click(await screen.findByRole("button", { name: "WhatsApp Ana Gómez" }));
+      return within(screen.getByRole("dialog", { name: "Escribirle a Ana Gómez" }));
+    };
+
+    it("invites: the server writes the message, and the chat opens in the tab of the press", async () => {
+      routes[INVITE] = () => [201, { whatsapp: "https://wa.me/549?text=x" }];
+      const dialog = await openDialog();
+      expect(dialog.getByRole("button", { name: /Invitar a PawPi/ })).toHaveTextContent("Mango");
+      fireEvent.click(dialog.getByRole("button", { name: /Invitar a PawPi/ }));
+      expect(window.open).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith("https://wa.me/549?text=x"));
+      expect(made(INVITE)[0][1]).toEqual({ petsChecked: true, channel: "whatsapp" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("reminds them of the appointment or the next dose, and writes freely, without an invitation", async () => {
+      for (const [name, words] of [
+        [/Recordarle el turno/, "el turno de Mango: 20/12/2026 a las 10:30"],
+        [/Recordarle la próxima dosis/, "Antirrábica el 10/03/2027"],
+        [/Escribir un mensaje/, "Hola Ana, te escribimos de Vet Patitas."],
+      ]) {
+        if (!screen.queryByRole("dialog")) {
+          if (!screen.queryByText("Ana Gómez")) open();
+          fireEvent.click(await screen.findByRole("button", { name: "WhatsApp Ana Gómez" }));
+        }
+        fireEvent.click(screen.getByRole("button", { name }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        const link = tab.location.replace.mock.lastCall[0];
+        expect(link.startsWith("https://wa.me/5491155550799?text=")).toBe(true);
+        expect(decodeURIComponent(link)).toContain(words);
+      }
+      expect(made(INVITE)).toHaveLength(0);
+    });
+
+    it("asks for the area code instead of guessing it, and keeps the corrected phone", async () => {
+      routes["GET /api/providers/7/clinic/invites"] = () => [200, { clients: [{ ...withPhone, phone: "5555-0799" }], more: false, clinic_name: "Vet" }];
+      routes["PATCH /api/providers/7/clinic/clients/100"] = () => [200, {}];
+      const dialog = await openDialog();
+      expect(dialog.getByText(/código de área/)).toBeInTheDocument();
+      expect(dialog.getByRole("button", { name: /Escribir un mensaje/ })).toBeDisabled();
+      fireEvent.change(dialog.getByLabelText("Teléfono"), { target: { value: "11 5555-0799" } });
+      fireEvent.click(dialog.getByRole("button", { name: /Escribir un mensaje/ }));
+      await waitFor(() => expect(tab.location.replace).toHaveBeenCalled());
+      expect(made("PATCH /api/providers/7/clinic/clients/100")[0][1]).toEqual({ phone: "11 5555-0799" });
+    });
+
+    it("says why it could not invite, closes the empty tab, and offers the link when the browser blocks it", async () => {
+      routes[INVITE] = () => [429, { error: "This client already got three invitations this week." }];
+      const dialog = await openDialog();
+      fireEvent.click(dialog.getByRole("button", { name: /Invitar a PawPi/ }));
+      expect(await dialog.findByRole("alert")).toHaveTextContent("ya recibió tres invitaciones");
+      expect(tab.close).toHaveBeenCalled();
+      window.open.mockReturnValue(null);
+      fireEvent.click(dialog.getByRole("button", { name: /Escribir un mensaje/ }));
+      expect(await dialog.findByRole("link", { name: "Abrir WhatsApp" })).toHaveAttribute("href", expect.stringContaining("wa.me"));
+    });
+
+    it("is not offered without a phone", async () => {
+      routes["GET /api/providers/7/clinic/invites"] = () => [200, { clients: [ana], more: false }];
+      open();
+      await screen.findByText("Ana Gómez");
+      expect(screen.queryByRole("button", { name: /WhatsApp/ })).toBeNull();
+    });
+  });
+
   it("saves a missing email first, and warns when the file joined people by name only", async () => {
     routes["GET /api/providers/7/clinic/invites"] = () => [200, { clients: [{ ...ana, email: null, check_pets: true }], more: false }];
     routes["PATCH /api/providers/7/clinic/clients/100"] = () => [200, {}];

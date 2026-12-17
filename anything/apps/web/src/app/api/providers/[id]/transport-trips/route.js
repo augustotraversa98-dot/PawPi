@@ -1,3 +1,4 @@
+import { bookingOrigin } from "@/app/api/utils/bookingOrigin";
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
@@ -99,10 +100,10 @@ async function POST(request, { params }) {
     const booking = await sql`
       INSERT INTO vet_appointments (
         pet_id, owner_user_id, title, appointment_date, appointment_time,
-        provider_id, capability, start_at, source, booking_status, status, notes
+        provider_id, capability, start_at, source, origin, booking_status, status, notes
       ) VALUES (
         ${petId}, ${userId}, ${`Pet taxi with ${provider.name}`}, ${apptDate}, ${apptTime},
-        ${providerId}, 'transport', ${scheduled_at}, 'owner', 'requested', 'scheduled', ${notes ?? null}
+        ${providerId}, 'transport', ${scheduled_at}, 'owner', ${bookingOrigin(request)}, 'requested', 'scheduled', ${notes ?? null}
       )
       RETURNING id
     `;

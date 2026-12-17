@@ -63,6 +63,12 @@ export const useInviteClient = (providerId) =>
     return await call(`${url}/invite`, "POST", { petsChecked: true });
   });
 
+/** The answer carries the chat to open, with the link and the code in its message. Never keep it. */
+export const useInviteByWhatsapp = (providerId) =>
+  useClinicMutation(providerId, (clientId) =>
+    call(`${base(providerId)}/clients/${clientId}/invite`, "POST", { petsChecked: true, channel: "whatsapp" }),
+  );
+
 export const useCancelInvite = (providerId) =>
   useClinicMutation(providerId, (clientId) => call(`${base(providerId)}/clients/${clientId}/invite`, "DELETE"));
 

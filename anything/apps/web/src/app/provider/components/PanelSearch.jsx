@@ -224,11 +224,11 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
         const when = b.start_at ?? b.appointment_date;
         return {
           id: b.id,
-          title: [b.pet_name || (b.imported ? b.owner_name : fill(t.bookingNumber, { id: b.id })), b.service_name].filter(Boolean).join(" · "),
+          title: [b.pet_name || (b.imported ? b.owner_name : fill(t.bookingNumber, { id: b.booking_code })), b.service_name].filter(Boolean).join(" · "),
           detail: [when && formatDateTime(when, lang, { timeZone: PANEL_TIME_ZONE }), b.owner_name && fill(t.family, { owner: b.owner_name })]
             .filter(Boolean)
             .join(" · "),
-          href: `/provider/bookings?q=${encodeURIComponent(b.pet_name || b.owner_name || `#${b.id}`)}`,
+          href: `/provider/bookings?q=${encodeURIComponent(b.pet_name || b.owner_name || b.booking_code)}`,
         };
       }),
     });

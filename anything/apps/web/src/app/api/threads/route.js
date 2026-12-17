@@ -42,6 +42,7 @@ function threadCards(userId, whereClause) {
       t.owner_user_id,
       t.provider_id,
       t.booking_id,
+      (SELECT va.booking_code FROM vet_appointments va WHERE va.id = t.booking_id) AS booking_code,
       t.created_at,
       t.last_message_at,
       pr.name AS provider_name,

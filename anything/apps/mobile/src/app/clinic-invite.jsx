@@ -143,7 +143,7 @@ export default function ClinicInviteScreen() {
         onSuccess: (data) => setSelectedPetId(data.pets[0].pet_id),
         onError: (error) => {
           // Something changed since this screen opened: read the invitation again.
-          if (error.code === "choose_pet" || error.code === "confirm_email") setAttempt((n) => n + 1);
+          if (["choose_pet", "confirm_email", "confirm_phone"].includes(error.code)) setAttempt((n) => n + 1);
           else setProblem(clinicInviteErrorKey(error));
         },
       },
@@ -194,7 +194,9 @@ export default function ClinicInviteScreen() {
   } else {
     const unanswered = invite.pets.some((p) => p.same_name.length > 0 && !choices[p.patient_id]);
     const needsDigits = invite.needs_email_code;
-    const ready = !accept.isPending && !unanswered && (!needsDigits || /^\d{6}$/.test(digits));
+    const needsPhone = invite.needs_phone_digits; // invited by WhatsApp: the end of the phone the clinic wrote to
+    const ready =
+      !accept.isPending && !unanswered && (!needsDigits || /^\d{6}$/.test(digits)) && (!needsPhone || /^\d{4}$/.test(digits));
     content = (
       <>
         <Text style={styles.title}>
@@ -211,6 +213,20 @@ export default function ClinicInviteScreen() {
               onChange={(choice) => setChoices((all) => ({ ...all, [pet.patient_id]: choice }))}
             />
           ))}
+        {needsPhone ? (
+          <View style={{ marginTop: 18 }}>
+            <Text style={styles.strong}>{t("clinicInvite.confirmTitle")}</Text>
+            <Text style={styles.body}>{t("clinicInvite.phoneBody")}</Text>
+            <TextInput
+              testID="clinic-invite-phone-digits"
+              accessibilityLabel={t("clinicInvite.phoneBody")}
+              value={digits}
+              onChangeText={(text) => setDigits(text.replace(/\D/g, "").slice(0, 4))}
+              keyboardType="number-pad"
+              style={styles.input}
+            />
+          </View>
+        ) : null}
         {needsDigits ? (
           <View style={{ marginTop: 18 }}>
             <Text style={styles.strong}>{t("clinicInvite.confirmTitle")}</Text>

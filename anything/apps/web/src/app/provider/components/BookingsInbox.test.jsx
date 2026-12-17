@@ -340,17 +340,27 @@ describe("BookingsInbox", () => {
     expect(screen.queryByText("Join consult")).not.toBeInTheDocument();
   });
 
-  it("shows the booking number (#id) and search matches on it", () => {
-    render(<BookingsInbox providerId={3} />);
-    expect(screen.getByText("#1")).toBeInTheDocument();
-    expect(screen.getByText("#2")).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText("Search bookings"), {
-      target: { value: "#2" },
+  it("shows each booking's code, never its number, with where it came from, and finds it by code", () => {
+    setBookings([
+      { ...REQUESTED, booking_code: "K7QM-4RXT", origin: "pawpi_app" },
+      { ...CONFIRMED, booking_code: "ABCD-2345", origin: null },
+    ]);
+    useImportedBookings.mockReturnValue({
+      data: [{ id: "imp-9", appointment_id: 9, imported: true, pet_name: "Toby", booking_code: "ZZZZ-9999", external_number: "T-881", booking_status: null, appointment_date: "2026-02-26" }],
     });
-    // Only booking #2 (Milo) survives.
-    expect(screen.getByText("Milo")).toBeInTheDocument();
-    expect(screen.queryByText("Rex")).not.toBeInTheDocument();
+    render(<BookingsInbox providerId={3} />);
+    expect(screen.getByText("K7QM-4RXT")).toHaveTextContent("PawPi app");
+    expect(screen.getByText("ABCD-2345")).toHaveTextContent(/PawPi$/);
+    expect(screen.getByText("ZZZZ-9999")).toHaveTextContent("Imported · was T-881");
+    expect(document.body).not.toHaveTextContent(/#\d/);
+    const search = (value) => fireEvent.change(screen.getByLabelText("Search bookings"), { target: { value } });
+    search("k7qm");
+    expect(screen.getByText("Rex")).toBeInTheDocument();
+    expect(screen.queryByText("Milo")).not.toBeInTheDocument();
+    search("t-881");
+    expect(screen.getByText("Toby")).toBeInTheDocument();
+    search("2");
+    expect(screen.queryByText("Toby")).not.toBeInTheDocument();
   });
 
   it("search filters rows over pet / owner / service (case-insensitive)", () => {
@@ -368,6 +378,7 @@ describe("BookingsInbox", () => {
     const A = {
       ...REQUESTED,
       id: 10,
+      booking_code: "AAAA-2222",
       pet_name: "Alpha",
       appointment_date: "2026-07-20",
       appointment_time: "09:00",
@@ -376,6 +387,7 @@ describe("BookingsInbox", () => {
     const B = {
       ...CONFIRMED,
       id: 11,
+      booking_code: "BBBB-3333",
       pet_name: "Bravo",
       appointment_date: "2026-07-10",
       appointment_time: "09:00",
@@ -385,16 +397,16 @@ describe("BookingsInbox", () => {
     render(<BookingsInbox providerId={3} />);
 
     const ids = () =>
-      screen.getAllByText(/^#\d+$/).map((el) => el.firstChild.textContent);
+      screen.getAllByText(/^(AAAA|BBBB)/).map((el) => el.firstChild.textContent);
 
-    // Default (appointment date, desc): later appointment (A, #10) first.
-    expect(ids()).toEqual(["#10", "#11"]);
+    // Default (appointment date, desc): later appointment (A) first.
+    expect(ids()).toEqual(["AAAA-2222", "BBBB-3333"]);
 
-    // Date created (desc): newer booking (B, #11) first.
+    // Date created (desc): newer booking (B) first.
     fireEvent.change(screen.getByLabelText("Sort bookings"), {
       target: { value: "created" },
     });
-    expect(ids()).toEqual(["#11", "#10"]);
+    expect(ids()).toEqual(["BBBB-3333", "AAAA-2222"]);
   });
 
   it("offers a Completed status filter and renders its badge", () => {

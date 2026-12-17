@@ -419,12 +419,14 @@ async function writeBatch(rows, ctx) {
     }
     await sql`
       INSERT INTO clinic_appointments (id, provider_id, client_id, patient_id, appointment_date, starts_at, ends_at, service,
-                                       status, vet_name, notes, calendar_entry_id, source, import_id, created_by_user_id)
+                                       status, vet_name, notes, calendar_entry_id, source, import_id, created_by_user_id,
+                                       external_number)
       SELECT v.id, ${providerId}, v.client_id, v.patient_id, v.date, (v.date + v.time) AT TIME ZONE ${timeZone},
              (v.date + v.time) AT TIME ZONE ${timeZone} + make_interval(mins => v.minutes), v.service, v.status, v.vet_name,
-             v.notes, v.entry_id, 'import', ${importId}, ${userId}
+             v.notes, v.entry_id, 'import', ${importId}, ${userId}, v.number
       FROM jsonb_to_recordset(${json(fresh.appointments)}::text::jsonb) AS v(id int, client_id int, patient_id int, date date,
-             time time, minutes int, service text, status text, vet_name text, notes text, entry_id int)`;
+             time time, minutes int, service text, status text, vet_name text, notes text, entry_id int,
+             number text)`;
   }
   const done = plan.rows.map((r) => ({
     id: r.id,
