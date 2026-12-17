@@ -81,9 +81,9 @@ const SIZE_KEY = "pawpi.bookings.pageSize";
 const savedSize = () => {
   try {
     const size = Number(window.localStorage.getItem(SIZE_KEY));
-    return PAGE_SIZES.includes(size) ? size : 20;
+    return PAGE_SIZES.includes(size) ? size : PAGE_SIZES[0];
   } catch {
-    return 20;
+    return PAGE_SIZES[0];
   }
 };
 
@@ -317,7 +317,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
   const openFamily = useOpenFamilyThread(providerId);
   const ownerLink = (b) =>
     b.imported
-      ? () => navigate(`/provider/clients?${new URLSearchParams({ q: b.owner_doc || b.owner_email || b.owner_name })}`)
+      ? b.clinic_client_id != null && (() => navigate(`/provider/clients/${b.clinic_client_id}`))
       : b.owner_user_id != null &&
         (() =>
           openFamily.mutate(
@@ -339,7 +339,8 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
 
   // An imported appointment can be corrected, and one still to come is in the calendar, where it can be moved too.
   const importedActions = (b) => (
-    <div className="flex flex-wrap items-center gap-2">
+    // nowrap: a table column sized for two buttons side by side, never one stacked on the other (0225, Tats).
+    <div className="flex flex-nowrap items-center gap-2">
       <ActionButton label={t.actions.edit} Icon={Pencil} onClick={() => setEditing(b)} variant="muted" />
       {b.in_calendar && (
         <ActionButton
@@ -478,7 +479,8 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
           const ending =
             isEnding && endingVars?.sessionId === b.telehealth_session_id;
           return (
-            <div className="flex flex-wrap items-center gap-2">
+            // nowrap for the same reason as importedActions above; a row with several actions stays one line.
+            <div className="flex flex-nowrap items-center gap-2">
               {canJoinConsult && (
                 <ActionButton
                   label={t.actions.join}

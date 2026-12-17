@@ -32,6 +32,11 @@ export default {
       declined: "Said it isn't their pet. Check their details.",
       expired: "The invitation expired",
     },
+    profile: {
+      back: "Back to clients",
+      notFound: "We couldn't find that client",
+      pets: "Pets",
+    },
     invite: "Invite",
     inviteAgain: "Invite again",
     cancel: "Cancel invitation",
@@ -325,6 +330,11 @@ export default {
       sent: "Invitado el {date}",
       declined: "Avisó que no es su mascota. Revisá el email.",
       expired: "La invitación venció",
+    },
+    profile: {
+      back: "Volver a clientes",
+      notFound: "No encontramos ese cliente",
+      pets: "Mascotas",
     },
     invite: "Invitar",
     inviteAgain: "Invitar de nuevo",

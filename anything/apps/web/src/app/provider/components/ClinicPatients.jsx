@@ -8,10 +8,11 @@ import { fill, formatDate, formatDateTime, PANEL_TIME_ZONE } from "../i18n/lib/f
 const CHIP = "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold";
 
 // The clinic's own patients: what it imported from its previous system and what it wrote here. One row each, opening
-// the patient's whole history. `list` is useClinicPatients; the search box and the order live on the screen above.
+// the patient's whole history. `list` is useClinicRecordsPage; the search box, the order and the Pager live on the
+// screen above.
 export default function ClinicPatients({ list, searching, isShared, t, lang }) {
   const o = t.own;
-  const patients = list.data?.pages.flatMap((page) => page.patients) ?? [];
+  const patients = list.data?.patients ?? [];
 
   if (list.isLoading) {
     return (
@@ -93,16 +94,6 @@ export default function ClinicPatients({ list, searching, isShared, t, lang }) {
           </li>
         ))}
       </ul>
-      {list.hasNextPage ? (
-        <button
-          type="button"
-          disabled={list.isFetchingNextPage}
-          onClick={() => list.fetchNextPage()}
-          className="w-full border-t border-[#FFF1E2] px-4 py-3 text-sm font-semibold text-[#B75D32] underline disabled:opacity-50"
-        >
-          {o.more}
-        </button>
-      ) : null}
     </>
   );
 }

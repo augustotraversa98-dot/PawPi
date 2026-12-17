@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Contact, Mail, MessageCircle, Search } from "lucide-react";
 import { toast } from "sonner";
-import { useCancelInvite, useClinicClients, useInviteClient, useSaveClient } from "../hooks/useClinicClients";
+import { useCancelInvite, useClinicClientsPage, useInviteClient, useSaveClient } from "../hooks/useClinicClients";
+import Pager, { PAGE_SIZES } from "./Pager";
 import { ClinicDialog, Missing, MissingFilter } from "./ClinicDialog";
 import ClinicImport from "./ClinicImport";
 import WhatsappDialog from "./WhatsappDialog";
@@ -73,7 +74,7 @@ function InviteDialog({ client, providerId, onClose, t, lang }) {
 const CONTACT = ["email", "phone", "doc_number"]; // i18n-ok: columns
 
 /** The client's own details. What is missing is asked first. */
-function EditDialog({ client, providerId, onClose, t, lang }) {
+export function EditDialog({ client, providerId, onClose, t, lang }) {
   const e = t.edit;
   const save = useSaveClient(providerId);
   const fields = [...CONTACT.filter((field) => !client[field]), "name", ...CONTACT.filter((field) => client[field])];
@@ -131,23 +132,15 @@ function ClientRow({ client, onInvite, onWhatsapp, onCancel, onEdit, busy, t, la
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3.5">
       <div className="min-w-[200px] flex-1">
-        {/* The name opens what the person wants to check: the only pet's record, or this client's pets in Historias
-            clínicas when there is more than one. Each pet opens its own record too. */}
+        {/* The name opens the owner's own profile, as a step — never a search already typed for them. Each pet
+            opens its own record too. */}
         <div className="font-semibold text-[#3B241B]">
-          {client.pets.length > 0 ? (
-            <Link
-              to={
-                client.pets.length === 1
-                  ? `/provider/patients/${client.pets[0].id}`
-                  : `/provider/clinical?${new URLSearchParams({ q: client.name })}`
-              }
-              className="underline decoration-[#FFD9B3] underline-offset-2 hover:decoration-[#B75D32]"
-            >
-              {client.name}
-            </Link>
-          ) : (
-            client.name
-          )}
+          <Link
+            to={`/provider/clients/${client.id}`}
+            className="underline decoration-[#FFD9B3] underline-offset-2 hover:decoration-[#B75D32]"
+          >
+            {client.name}
+          </Link>
         </div>
         <div className="text-sm text-[#3B241B]">
           {client.pets.length === 0
@@ -192,6 +185,17 @@ function ClientRow({ client, onInvite, onWhatsapp, onCancel, onEdit, busy, t, la
   );
 }
 
+// How many rows to see is remembered on this computer, like Reservas.
+const SIZE_KEY = "pawpi.clients.pageSize";
+const savedSize = () => {
+  try {
+    const size = Number(window.localStorage.getItem(SIZE_KEY));
+    return PAGE_SIZES.includes(size) ? size : PAGE_SIZES[0];
+  } catch {
+    return PAGE_SIZES[0];
+  }
+};
+
 export default function ProviderClients({ providerId, initialQuery = "" }) {
   const { t, lang } = useProviderCopy(clientsCopy);
   const [typed, setTyped] = useState(initialQuery);
@@ -200,16 +204,29 @@ export default function ProviderClients({ providerId, initialQuery = "" }) {
   const [editing, setEditing] = useState(null);
   const [writing, setWriting] = useState(null);
   const [missing, setMissing] = useState(false);
+  const [page, setPage] = useState(0);
+  const [size, setSize] = useState(savedSize);
   useEffect(() => {
     const timer = setTimeout(() => setQ(typed.trim()), 300);
     return () => clearTimeout(timer);
   }, [typed]);
+  useEffect(() => setPage(0), [q, missing]);
 
-  const list = useClinicClients(providerId, q, missing);
+  const list = useClinicClientsPage(providerId, q, missing, page, size);
   const cancel = useCancelInvite(providerId);
-  const clients = list.data?.pages.flatMap((page) => page.clients) ?? [];
-  const incomplete = list.data?.pages[0]?.incomplete ?? 0;
+  const clients = list.data?.clients ?? [];
+  const total = list.data?.total ?? 0;
+  const incomplete = list.data?.incomplete ?? 0;
   const unavailable = list.error?.status === 503;
+  const onSize = (next) => {
+    setSize(next);
+    setPage(0);
+    try {
+      window.localStorage.setItem(SIZE_KEY, String(next));
+    } catch {
+      // Private browsing: it is only not remembered.
+    }
+  };
 
   const onCancel = (client) => {
     if (!window.confirm(fill(t.cancelSure, { name: client.name }))) return;
@@ -292,19 +309,15 @@ export default function ProviderClients({ providerId, initialQuery = "" }) {
                 ))}
               </ul>
             )}
+            {total > PAGE_SIZES[0] ? <Pager page={page} size={size} total={total} onPage={setPage} onSize={onSize} /> : null}
           </div>
-          {list.hasNextPage ? (
-            <button type="button" className={`${QUIET} mt-3`} disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
-              {t.more}
-            </button>
-          ) : null}
         </>
       )}
       {editing ? <EditDialog client={editing} providerId={providerId} onClose={() => setEditing(null)} t={t} lang={lang} /> : null}
       {writing ? (
         <WhatsappDialog
           client={writing}
-          clinic={list.data?.pages[0]?.clinic_name ?? ""}
+          clinic={list.data?.clinic_name ?? ""}
           providerId={providerId}
           onClose={() => setWriting(null)}
           t={t}

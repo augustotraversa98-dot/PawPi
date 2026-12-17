@@ -23,6 +23,27 @@ export function useClinicPatients(providerId, q, sort, missing = false) {
   });
 }
 
+/** Historias clínicas' own list, in real pages (Pager) rather than "load more": one request per page and size. */
+export function useClinicRecordsPage(providerId, q, sort, missing, page, size) {
+  return useQuery({
+    queryKey: ["clinic-patients-page", String(providerId), q, sort, missing, page, size],
+    queryFn: () =>
+      call(
+        `${base(providerId)}/patients?${new URLSearchParams({
+          view: "records",
+          q,
+          sort,
+          ...(missing ? { missing: "1" } : {}),
+          offset: String(page * size),
+          limit: String(size),
+        })}`,
+      ),
+    placeholderData: (previous) => previous, // the list stays put while the next page loads
+    enabled: providerId != null && providerId !== "",
+    retry: false,
+  });
+}
+
 export const useClinicPatient = (providerId, patientId) =>
   useQuery({
     queryKey: patientKey(providerId, patientId),
@@ -88,6 +109,7 @@ export const asBooking = (a) => ({
   booking_code: a.booking_code,
   external_number: a.external_number,
   clinic_patient_id: a.patient_id,
+  clinic_client_id: a.client_id,
   pet_name: a.pet_name,
   owner_name: a.owner_name,
   owner_phone: a.owner_phone,

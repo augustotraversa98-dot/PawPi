@@ -35,6 +35,34 @@ export function useClinicClients(providerId, q, missing = false) {
   });
 }
 
+/** One client, with their pets: the owner's profile page in Clientes. */
+export const useClinicClient = (providerId, clientId) =>
+  useQuery({
+    queryKey: ["clinic-client", String(providerId), String(clientId)],
+    queryFn: () => call(`${base(providerId)}/clients/${clientId}`),
+    enabled: providerId != null && providerId !== "" && clientId != null && clientId !== "",
+    retry: false,
+  });
+
+/** Clientes' own list, in real pages (Pager) rather than "load more": one request per page and size. */
+export function useClinicClientsPage(providerId, q, missing, page, size) {
+  return useQuery({
+    queryKey: ["clinic-clients-page", String(providerId), q, missing, page, size],
+    queryFn: () =>
+      call(
+        `${base(providerId)}/invites?${new URLSearchParams({
+          q,
+          ...(missing ? { missing: "1" } : {}),
+          offset: String(page * size),
+          limit: String(size),
+        })}`,
+      ),
+    placeholderData: (previous) => previous, // the list stays put while the next page loads
+    enabled: providerId != null && providerId !== "",
+    retry: false,
+  });
+}
+
 // An import also changes the clinic's records, Reservas and the calendar.
 export const refresh = (queryClient, providerId) =>
   Promise.all(

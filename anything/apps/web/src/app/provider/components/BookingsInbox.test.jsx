@@ -446,20 +446,22 @@ describe("BookingsInbox", () => {
     window.localStorage.clear();
     setBookings(Array.from({ length: 45 }, (_, i) => ({ ...REQUESTED, id: i + 1, pet_name: `Pet ${i + 1}` })));
     const first = render(<BookingsInbox providerId={3} />);
-    expect(screen.getAllByRole("row")).toHaveLength(21);
-    expect(screen.getByRole("status")).toHaveTextContent("1–20 of 45");
+    expect(screen.getAllByRole("row")).toHaveLength(11);
+    expect(screen.getByRole("status")).toHaveTextContent("1–10 of 45");
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(screen.getByRole("status")).toHaveTextContent("41–45 of 45");
     expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
     // A search looks at all of them, not only at the page.
     fireEvent.change(screen.getByLabelText("Search bookings"), { target: { value: "pet 1" } });
-    expect(screen.getAllByRole("row")).toHaveLength(12);
-    fireEvent.change(screen.getByLabelText("Per page"), { target: { value: "10" } });
     expect(screen.getAllByRole("row")).toHaveLength(11);
+    fireEvent.change(screen.getByLabelText("Per page"), { target: { value: "20" } });
+    expect(screen.getAllByRole("row")).toHaveLength(12);
     first.unmount();
     render(<BookingsInbox providerId={3} />);
-    expect(screen.getByLabelText("Per page")).toHaveValue("10");
+    expect(screen.getByLabelText("Per page")).toHaveValue("20");
     window.localStorage.clear();
   });
 
@@ -467,14 +469,14 @@ describe("BookingsInbox", () => {
     setBookings([{ ...CONFIRMED, owner_user_id: 12 }]);
     useImportedBookings.mockReturnValue({
       data: [
-        { id: "imp-9", appointment_id: 9, imported: true, clinic_patient_id: 4, pet_name: "Toby", owner_name: "Valeria Moreno", owner_doc: "30.111.222", owner_email: "vale@example.com", owner_phone: "+54 9 11 5555-0001", booking_status: null, appointment_date: "2027-02-26", appointment_time: null },
+        { id: "imp-9", appointment_id: 9, imported: true, clinic_patient_id: 4, clinic_client_id: 55, pet_name: "Toby", owner_name: "Valeria Moreno", owner_doc: "30.111.222", owner_email: "vale@example.com", owner_phone: "+54 9 11 5555-0001", booking_status: null, appointment_date: "2027-02-26", appointment_time: null },
       ],
     });
     render(<BookingsInbox providerId={3} />);
     fireEvent.click(screen.getByRole("button", { name: "Toby" }));
     expect(navigateMock).toHaveBeenLastCalledWith("/provider/patients/4");
     fireEvent.click(screen.getByRole("button", { name: "Valeria Moreno" }));
-    expect(navigateMock).toHaveBeenLastCalledWith("/provider/clients?q=30.111.222");
+    expect(navigateMock).toHaveBeenLastCalledWith("/provider/clients/55");
     fireEvent.click(screen.getByRole("button", { name: "Jo Owner" }));
     expect(familyMock).toHaveBeenCalledWith({ ownerUserId: 12 }, expect.any(Object));
 

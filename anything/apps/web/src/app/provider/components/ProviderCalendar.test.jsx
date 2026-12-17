@@ -148,10 +148,14 @@ describe("ProviderCalendar, appointments from another system", () => {
   it("goes straight to a month", () => {
     useProviderBookingsCalendar.mockReturnValue({ data: [] });
     render(<ProviderCalendar providerId={3} initialAnchor={ANCHOR} />);
-    fireEvent.change(screen.getByLabelText("Month"), { target: { value: "1" } });
+    fireEvent.click(screen.getByLabelText("Jump to a month"));
+    fireEvent.click(screen.getByRole("button", { name: "2026" }));
+    fireEvent.click(screen.getByRole("button", { name: "Feb" }));
     expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2026-01-26", "2026-02-02");
-    expect(screen.getByLabelText("Month")).toHaveDisplayValue("February");
-    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2025" } });
+    expect(screen.getByLabelText("Jump to a month")).toHaveTextContent("Feb 2026");
+    fireEvent.click(screen.getByLabelText("Jump to a month"));
+    fireEvent.click(screen.getByRole("button", { name: "2025" }));
+    fireEvent.click(screen.getByRole("button", { name: "Feb" }));
     expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2025-01-27", "2025-02-03");
   });
 });
