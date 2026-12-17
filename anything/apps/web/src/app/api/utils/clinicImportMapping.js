@@ -27,7 +27,7 @@ import {
 import { AMBIGUOUS, ImportIndex, evidence, isNameOnly, normalize, whoIs } from "@/app/api/utils/clinicImportMatch";
 
 export const IMPORT_LIMITS = Object.freeze({
-  maxRows: 20000,
+  maxRows: 50000,
   maxColumns: 60,
   maxCellChars: 20000, // what the clinic file itself keeps of one text (clinicFile MAX_LONG)
 });
@@ -820,7 +820,7 @@ const US_DATE = /^(\s*)(\d{1,2})([/.-])(\d{1,2})([/.-]\d{4})/;
  * Every row of a file. A date like 03/04/2019 could be read two ways on its own, but the file answers for it: another
  * row of the same column saying 25/04/2019 makes the whole column day first, and nobody has to be asked.
  */
-export function buildDrafts(rows = [], mapping = {}, now = null) {
+function draftReader(rows, mapping, now) {
   const order = new Map();
   for (const [header, field] of Object.entries(mapping)) {
     if (!field) continue;
@@ -848,10 +848,23 @@ export function buildDrafts(rows = [], mapping = {}, now = null) {
     issue.code === "date_ambiguous" &&
     (monthFirst(issue.field) || (order.get(issue.field)?.day > 0 && order.get(issue.field).month === 0)) &&
     /\d{4}/.test(String(issue.value));
-  return rows.map((row) => {
+  return (row) => {
     const draft = buildDraft(dayFirst(row ?? {}), mapping, now);
     return { ...draft, issues: draft.issues.filter((issue) => !settled(issue)) };
-  });
+  };
+}
+
+export const buildDrafts = (rows = [], mapping = {}, now = null) => rows.map(draftReader(rows, mapping, now));
+
+/** The same, letting other requests through: 50,000 rows take three seconds, and this server answers everybody. */
+export async function buildDraftsInTurns(rows, mapping, now) {
+  const read = draftReader(rows, mapping, now);
+  const drafts = [];
+  for (let from = 0; from < rows.length; from += 500) {
+    for (const row of rows.slice(from, from + 500)) drafts.push(read(row));
+    await new Promise(setImmediate);
+  }
+  return drafts;
 }
 
 /** What is stored of a draft in clinic_import_rows.parsed, for the commit to write later. */

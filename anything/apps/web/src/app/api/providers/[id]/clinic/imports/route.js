@@ -2,23 +2,18 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/providerAuth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
-import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
-import { clinicNow } from "@/app/api/utils/clinicImportWrite";
-import { buildDrafts, guessMapping, mappedShape, storedDraft, summarize } from "@/app/api/utils/clinicImportMapping";
-import { parseImportFile, readImportBytes } from "@/app/api/utils/clinicImportParse";
+import { detectImportKind } from "@/app/api/utils/clinicImportParse";
+import { importRank, isStalled, startsWork } from "@/app/api/utils/clinicImportRun";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
 
 // The vet import (migration 0212).
-//   GET  — this clinic's imports, newest first
-//   POST { key, filename, mimeType } — read a file the clinic already uploaded to its own private storage
-//     (providers/<id>/imports/…, see utils/mediaAccess), work out what each column is, and store one row per line
-//     with what it said, what we read and what we could not. WRITES NOTHING INTO THE CLINIC FILE: the vet reviews
-//     and then commits. Answers 201 { import, summary, mapping, ambiguous, unmapped }.
+//   GET  — this clinic's imports, newest first: the ones being read, the ones waiting for a yes, and the ones saved.
+//   POST { key, filename } — read a file the clinic already uploaded to its own private storage
+//     (providers/<id>/imports/…, see utils/mediaAccess). Answers 202 at once; utils/clinicImportRun.js does the reading,
+//     whether or not the browser is still there. READING WRITES NOTHING INTO THE CLINIC FILE: the vet reviews and commits.
 //
 // The file itself stays where it is, forever, so a vet can check any imported line against their own source.
-// Parsing happens OUTSIDE the request transaction (it reads a file and may run a worker thread); only the inserts
-// are inside one.
 
 async function authorize(params) {
   const session = await auth();
@@ -33,21 +28,23 @@ async function authorize(params) {
   return { userId, providerId: params.id };
 }
 
-async function GET(request, { params }) {
+async function GET(_request, { params, after }) {
   try {
     const a = await authorize(params);
     if (a.response) return a.response;
     try {
-      const imports = await sql`
-        SELECT id, filename, kind, status, counts, row_count, error, created_at, parsed_at, committed_at, undone_at,
+      const rows = await sql`
+        SELECT id, filename, kind, status, mapping, unmapped, counts, row_count, error, created_at, updated_at, parsed_at,
+          committed_at, undone_at,
           (SELECT count(*)::int FROM clinic_import_rows r
            WHERE r.import_id = clinic_imports.id AND r.status = 'failed') AS left_out
         FROM clinic_imports
-        WHERE provider_id = ${a.providerId}
-        ORDER BY created_at DESC
-        LIMIT 50
+        WHERE provider_id = ${a.providerId} AND status <> 'undone'
+        ORDER BY created_at DESC, id DESC
+        LIMIT 100
       `;
-      return Response.json({ imports, available: true });
+      if (rows.some(isStalled)) after.work = [a.providerId, a.userId];
+      return Response.json({ imports: rows.map((one) => ({ ...one, rank: importRank(one.mapping) })), available: true });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;
@@ -59,29 +56,14 @@ async function GET(request, { params }) {
   }
 }
 
-/** Rows per INSERT statement. 500 keeps one statement's parameters well inside Postgres' 65,535 limit. */
-const ROW_CHUNK = 500;
-
-const PARSE_ERRORS = {
-  kind_not_supported_yet: "We can't read that kind of file yet. Send a CSV or an Excel file.",
-  kind_unknown: "That file isn't a CSV or an Excel file.",
-  file_unreadable: "That file couldn't be read.",
-  file_too_big_unpacked: "That file unpacks to far more than we can read. Export it again as a CSV.",
-  file_empty: "That file has no rows.",
-  file_not_what_it_says: "That file isn't really a CSV or an Excel file.",
-  no_headers: "That file has no column headings.",
-  file_has_password: "That file has a password. Save it without one and upload it again.",
-  too_many_rows: "That file has more rows than we can read at once. Split it and import it in parts.",
-};
-
-async function POST(request, { params }) {
+async function POST(request, { params, after }) {
   try {
     const a = await authorize(params);
     if (a.response) return a.response;
     const { providerId, userId } = a;
 
-    // Reading a file parses it in a worker thread and writes thousands of rows: the most expensive thing a business
-    // can ask for, and the thing to cap so one account cannot feed us the same unpacking file over and over.
+    // Reading a file parses it and writes thousands of rows: the most expensive thing a business can ask for, and the
+    // thing to cap so one account cannot feed us the same unpacking file over and over.
     const limited = await enforceRateLimit("clinic_import_create", request, { userId });
     if (limited) return limited;
 
@@ -91,84 +73,15 @@ async function POST(request, { params }) {
     if (!key || !filename) {
       return Response.json({ error: "key_and_filename_required", code: "key_and_filename_required" }, { status: 400 });
     }
-
-    // 1. The file, by its key, which must be this provider's own (readImportBytes checks that).
-    let bytes;
+    const kind = detectImportKind({ filename });
     try {
-      bytes = await readImportBytes(key, providerId);
-    } catch (e) {
-      console.error("[POST clinic/imports] read failed:", e?.message);
-      bytes = null;
-    }
-    if (!bytes) {
-      return Response.json({ error: "That file couldn't be read.", code: "file_unreadable" }, { status: 400 });
-    }
-
-    // 2. Read it into rows, outside any transaction.
-    const parsed = await parseImportFile({ bytes, filename, mimeType: body.mimeType });
-    if (parsed.error) {
-      return Response.json(
-        { error: PARSE_ERRORS[parsed.error] ?? "That file couldn't be read.", code: parsed.error },
-        { status: 400 },
-      );
-    }
-
-    // 3. Guess the columns and read every row. Still nothing written.
-    const { mapping, ambiguous, unmapped } = guessMapping(parsed.headers);
-    const shape = mappedShape(mapping);
-    const now = await clinicNow(providerId);
-    const drafts = buildDrafts(parsed.rows, mapping, now);
-    const summary = summarize(drafts, now);
-
-    // 4. Store the import and its rows. The clinic file itself is untouched until the vet commits.
-    try {
-      const created = await sql`
-        INSERT INTO clinic_imports (
-          provider_id, filename, storage_key, kind, status, mapping, unmapped, counts, row_count,
-          created_by_user_id, parsed_at
-        ) VALUES (
-          ${providerId}, ${filename}, ${key}, ${parsed.kind}, 'review',
-          (${JSON.stringify(mapping)}::text)::jsonb, (${JSON.stringify(unmapped)}::text)::jsonb,
-          (${JSON.stringify(summary)}::text)::jsonb, ${drafts.length}, ${userId}, now()
-        )
-        RETURNING *
+      const [created] = await sql`
+        INSERT INTO clinic_imports (provider_id, filename, storage_key, kind, status, created_by_user_id)
+        VALUES (${providerId}, ${filename}, ${key}, ${kind === "unknown" ? "csv" : kind}, 'parsing', ${userId})
+        RETURNING id, filename, status
       `;
-      const record = created[0];
-
-      // One statement per CHUNK of rows, not one per row. The database is in another region and every parameterised
-      // statement costs two network flights, so inserting 5,000 rows one at a time took tens of minutes and the
-      // request died long before it finished.
-      for (let from = 0; from < drafts.length; from += ROW_CHUNK) {
-        const slice = drafts.slice(from, from + ROW_CHUNK);
-        await sql`
-          INSERT INTO clinic_import_rows (
-            import_id, provider_id, row_number, raw, parsed, proposed, issues, status
-          )
-          SELECT ${record.id}, ${providerId}, v.n, v.raw::jsonb, v.parsed::jsonb, v.proposed::jsonb, v.issues::jsonb, v.status
-          FROM unnest(
-            ${slice.map((_, i) => parsed.lines?.[from + i] ?? from + i + 1)}::int[],
-            ${slice.map((_, i) => JSON.stringify(parsed.rows[from + i] ?? {}))}::text[],
-            ${slice.map((d) => storedDraft(d))}::text[],
-            ${slice.map((d) => JSON.stringify(d.proposed))}::text[],
-            ${slice.map((d) => JSON.stringify(d.issues))}::text[],
-            ${slice.map((d) => (d.blocking ? "empty" : d.issues.length > 0 ? "flagged" : "ready"))}::text[]
-          ) AS v(n, raw, parsed, proposed, issues, status)
-        `;
-      }
-
-      return Response.json(
-        {
-          import: record,
-          summary,
-          mapping,
-          ambiguous,
-          unmapped,
-          shape,
-          sheets: parsed.sheets ?? [],
-          skipped_sheets: parsed.skippedSheets ?? [],
-        },
-        { status: 201 },
-      );
+      after.work = [providerId, userId];
+      return Response.json({ import: created }, { status: 202 });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;
@@ -180,7 +93,6 @@ async function POST(request, { params }) {
   }
 }
 
-// RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md).
-const wrappedGET = withRequestContext(GET);
-const wrappedPOST = withRequestContext(POST);
-export { wrappedGET as GET, wrappedPOST as POST };
+const startsGET = startsWork(GET);
+const startsPOST = startsWork(POST);
+export { startsGET as GET, startsPOST as POST };

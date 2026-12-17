@@ -5,12 +5,14 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
 import { clinicNow } from "@/app/api/utils/clinicImportWrite";
-import { IMPORT_FIELDS, buildDrafts, mappedShape, storedDraft, summarize } from "@/app/api/utils/clinicImportMapping";
+import { IMPORT_FIELDS, buildDraftsInTurns, mappedShape, summarize } from "@/app/api/utils/clinicImportMapping";
+import { ROW_CHUNK, draftColumns } from "@/app/api/utils/clinicImportRun";
 
 // One import (migration 0212).
 //   GET   ?status=&limit=&offset=  the import, with its rows: what the file said, what we read, what we could not.
 //   PATCH { mapping }              the vet corrects which column is which. Every row is read again from its own
 //                                  stored `raw`, so the file is never re-uploaded and nothing is lost.
+//   DELETE                         the vet does not want it: only while nothing of it has been saved.
 //
 // A committed import is read-only: its mapping cannot be changed afterwards, because rows in the clinic file already
 // came from it. Undo it first.
@@ -31,9 +33,6 @@ async function authorize(params) {
   }
   return { userId, providerId: params.id, importId };
 }
-
-/** Rows per statement; see the same constant in the parent route. */
-const ROW_CHUNK = 500;
 
 const notFound = () =>
   Response.json({ error: "import_not_found", code: "import_not_found" }, { status: 404 });
@@ -114,7 +113,7 @@ async function PATCH(request, { params }) {
         SELECT * FROM clinic_imports WHERE id = ${importId} AND provider_id = ${providerId} LIMIT 1
       `;
       if (found.length === 0) return notFound();
-      if (found[0].status === "committed" || found[0].status === "committing") {
+      if (found[0].status !== "review") {
         return Response.json(
           { error: "This import has already been applied. Undo it first.", code: "import_committed" },
           { status: 409 },
@@ -128,30 +127,20 @@ async function PATCH(request, { params }) {
         ORDER BY row_number ASC
       `;
       const now = await clinicNow(providerId);
-      const drafts = buildDrafts(rows.map((row) => row.raw ?? {}), mapping, now);
-      // One statement per CHUNK of rows: a per-row UPDATE of a 5,000-row import cannot finish inside one request.
+      const drafts = await buildDraftsInTurns(rows.map((row) => row.raw ?? {}), mapping, now);
       for (let from = 0; from < rows.length; from += ROW_CHUNK) {
-        const slice = rows.slice(from, from + ROW_CHUNK);
-        const part = drafts.slice(from, from + ROW_CHUNK);
+        const [read, proposed, issues, status] = draftColumns(drafts.slice(from, from + ROW_CHUNK));
         await sql`
           UPDATE clinic_import_rows r SET
-            parsed = v.parsed::jsonb,
-            proposed = v.proposed::jsonb,
-            issues = v.issues::jsonb,
-            status = v.status,
+            parsed = v.parsed::jsonb, proposed = v.proposed::jsonb, issues = v.issues::jsonb, status = v.status,
             updated_at = now()
-          FROM unnest(
-            ${slice.map((row) => row.id)}::int[],
-            ${part.map((d) => storedDraft(d))}::text[],
-            ${part.map((d) => JSON.stringify(d.proposed))}::text[],
-            ${part.map((d) => JSON.stringify(d.issues))}::text[],
-            ${part.map((d) => (d.blocking ? "empty" : d.issues.length > 0 ? "flagged" : "ready"))}::text[]
-          ) AS v(id, parsed, proposed, issues, status)
+          FROM unnest(${rows.slice(from, from + ROW_CHUNK).map((row) => row.id)}::int[], ${read}::text[], ${proposed}::text[],
+                      ${issues}::text[], ${status}::text[]) AS v(id, parsed, proposed, issues, status)
           WHERE r.id = v.id AND r.provider_id = ${providerId}
         `;
       }
 
-      const summary = summarize(drafts, now);
+      const summary = { ...summarize(drafts, now), skipped_sheets: found[0].counts?.skipped_sheets ?? [] };
       const updated = await sql`
         UPDATE clinic_imports SET
           mapping = (${JSON.stringify(mapping)}::text)::jsonb,
@@ -175,7 +164,32 @@ async function PATCH(request, { params }) {
   }
 }
 
+// DELETE — the vet does not want this file: nothing of it was saved, so nothing is left of it here.
+async function DELETE(_request, { params }) {
+  try {
+    const a = await authorize(params);
+    if (a.response) return a.response;
+    const { providerId, importId } = a;
+    try {
+      const gone = await sql`
+        DELETE FROM clinic_imports i
+        WHERE i.id = ${importId} AND i.provider_id = ${providerId} AND i.status IN ('review', 'failed')
+          AND NOT EXISTS (SELECT 1 FROM clinic_import_rows r WHERE r.import_id = i.id AND r.status = 'imported')
+        RETURNING i.id`;
+      return gone.length === 0 ? notFound() : Response.json({ ok: true });
+    } catch (e) {
+      if (isMissingClinicTable(e)) return clinicUnavailableResponse();
+      throw e;
+    }
+  } catch (error) {
+    if (error.status === 403) return Response.json({ error: error.message }, { status: 403 });
+    console.error("[DELETE /api/providers/[id]/clinic/imports/[importId]] Error:", error.message);
+    return Response.json({ error: "Failed to remove the file" }, { status: 500 });
+  }
+}
+
 // RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md).
 const wrappedGET = withRequestContext(GET);
 const wrappedPATCH = withRequestContext(PATCH);
-export { wrappedGET as GET, wrappedPATCH as PATCH };
+const wrappedDELETE = withRequestContext(DELETE);
+export { wrappedGET as GET, wrappedPATCH as PATCH, wrappedDELETE as DELETE };

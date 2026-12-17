@@ -3,24 +3,24 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // /api/providers/[id]/clinic/imports/* — bringing a vet's old system in (migration 0212).
 //
 // The behaviours that matter, and that these tests exist to pin down:
-//   • Reading a file WRITES NOTHING into the clinic file. The vet reviews first.
 //   • Correcting the column mapping re-reads every row from its own stored `raw` — the file is never fetched twice.
 //   • A committed import is read-only until it is undone.
 //
-// WHAT IS NOT HERE. Committing and undoing are proven in test/integration/clinic-import.integration.test.ts against
+// WHAT IS NOT HERE. Reading, committing and undoing are proven in test/integration/clinic-import.integration.test.ts against
 // real Postgres, not here. Mocking `sql` can only check which statements a route SENDS, and that is precisely what
 // missed the bug that mattered most: the writes were well formed, the parameters were double-encoded JSON, and the
 // commit cheerfully answered 200 having saved nothing. A mocked test cannot see that. These keep what mocking can
-// honestly prove: who is allowed in, what a bad request gets back, and that reading a file writes nothing.
+// honestly prove: who is allowed in and what a bad request gets back.
 //
 // auth() and `sql` are mocked; resolveUserId + requireProviderRole run for real against the mock.
 // sql order per request: 1) profile, 2) membership, then the route's own queries.
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/app/api/utils/sql", () => ({ default: vi.fn(), getActiveTx: () => null, runWithTx: (_tx, fn) => fn() }));
+vi.mock("@/app/api/utils/sql", () => ({ default: Object.assign(vi.fn(), { begin: undefined }), getActiveTx: () => null, runWithTx: (_tx, fn) => fn() }));
 vi.mock("@/app/api/utils/clinicImportParse", () => ({
   readImportBytes: vi.fn(),
   parseImportFile: vi.fn(),
+  detectImportKind: () => "csv",
 }));
 
 // The clinic's clock is one more query, tested with the writer in the integration file.
@@ -120,72 +120,20 @@ describe("who may touch an import", () => {
   });
 });
 
-describe("reading an uploaded file", () => {
-  it("stores the import and one row per line, and writes nothing into the clinic file", async () => {
-    arrange(STAFF, [IMPORT_ROW], []);
+describe("uploading a file", () => {
+  it("answers at once and leaves the reading to the server", async () => {
+    arrange(STAFF, [{ id: 3, filename: "clientes.csv", status: "parsing" }]);
     const res = await createImport(req("POST", { key: KEY, filename: "clientes.csv" }), PARAMS);
-    expect(res.status).toBe(201);
-
-    const body = await res.json();
-    expect(body.import.id).toBe(3);
-    expect(body.mapping).toMatchObject({ Mascota: "patient.name", DNI: "client.doc_number" });
-    // A bare "Nombre" beside "Mascota" is the person.
-    expect(body.mapping.Nombre).toBe("client.name");
-
-    // The clinic file itself is untouched: nothing was inserted into a clinic_clients/patients/visits/treatments.
-    const written = calls().join(" | ");
-    expect(written).toMatch(/INSERT INTO clinic_imports/);
-    expect(written).toMatch(/INSERT INTO clinic_import_rows/);
-    expect(written).not.toMatch(/INSERT INTO clinic_clients/);
-    expect(written).not.toMatch(/INSERT INTO clinic_patients/);
-  });
-
-  it("keeps the row exactly as the file had it, so the vet can always be shown their own line", async () => {
-    arrange(STAFF, [IMPORT_ROW], []);
-    await createImport(req("POST", { key: KEY, filename: "clientes.csv" }), PARAMS);
-    const rowInsert = sql.mock.calls.findIndex((c) => (c[0] ?? []).join(" ").includes("INSERT INTO clinic_import_rows"));
-    const raw = JSON.parse(values(rowInsert)[3]);
-    expect(raw).toEqual({
-      Nombre: "Florencia Gómez",
-      DNI: "30111222",
-      Mascota: "Mango",
-      Vacuna: "Antirrábica",
-      Fecha: "10/03/2026",
-    });
+    expect(res.status).toBe(202);
+    expect((await res.json()).import.status).toBe("parsing");
+    expect(values(2)).toEqual(expect.arrayContaining(["100", "clientes.csv", KEY, 7]));
+    expect(readImportBytes).not.toHaveBeenCalled();
   });
 
   it("needs a key and a filename", async () => {
     arrange(STAFF);
     expect((await createImport(req("POST", { key: KEY }), PARAMS)).status).toBe(400);
     expect(sql).toHaveBeenCalledTimes(2);
-  });
-
-  it("refuses a file it could not read, before parsing anything", async () => {
-    readImportBytes.mockResolvedValue(null);
-    arrange(STAFF);
-    const res = await createImport(req("POST", { key: "providers/999/imports/x.csv", filename: "x.csv" }), PARAMS);
-    expect(res.status).toBe(400);
-    expect((await res.json()).code).toBe("file_unreadable");
-    expect(parseImportFile).not.toHaveBeenCalled();
-  });
-
-  it("passes the parser's own reason back, so the panel can say what is wrong with the file", async () => {
-    parseImportFile.mockResolvedValue({ kind: "pdf", headers: [], rows: [], error: "kind_not_supported_yet" });
-    arrange(STAFF);
-    const res = await createImport(req("POST", { key: KEY, filename: "ficha.pdf" }), PARAMS);
-    expect(res.status).toBe(400);
-    expect((await res.json()).code).toBe("kind_not_supported_yet");
-  });
-
-  it("reports a column it could not place instead of quietly dropping it", async () => {
-    parseImportFile.mockResolvedValue({
-      kind: "csv",
-      headers: ["Mascota", "Cod. interno sistema viejo"],
-      rows: [{ Mascota: "Mango", "Cod. interno sistema viejo": "A-1200" }],
-    });
-    arrange(STAFF, [IMPORT_ROW], []);
-    const body = await (await createImport(req("POST", { key: KEY, filename: "c.csv" }), PARAMS)).json();
-    expect(body.unmapped).toContain("Cod. interno sistema viejo");
   });
 });
 

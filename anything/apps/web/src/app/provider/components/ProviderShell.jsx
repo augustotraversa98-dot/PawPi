@@ -47,6 +47,7 @@ import CreateProviderForm from "./CreateProviderForm";
 import PanelLanguageSwitch from "./PanelLanguageSwitch";
 import PanelVoice from "./PanelVoice";
 import PanelSearch from "./PanelSearch";
+import ImportProgress from "./ImportProgress";
 
 // Dashboard sections. Bookings (c1), Profile (c2a), Services + Locations (c2b),
 // Staff (c2c), Clinical (c3), Chats (2.5), Sales (2.69) are wired and navigate to
@@ -641,6 +642,9 @@ function ProviderShellInner({ active, children }) {
           <div className="border-b border-[#FFD9B3] bg-white px-4 py-2 md:hidden">
             <PanelSearch {...search} />
           </div>
+        ) : null}
+        {activeProviderId != null && capabilities.includes("vet") ? (
+          <ImportProgress key={activeProviderId} providerId={activeProviderId} quiet={active === "clients"} />
         ) : null}
         <main className="min-w-0 flex-1 overflow-x-auto">
           {NAV_PARENT[active] ? <BackToHub parent={NAV_PARENT[active]} /> : null}
