@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Contact, Mail, MessageCircle, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { fill, formatDate, formatNumber, PANEL_TIME_ZONE } from "../i18n/lib/for
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import { COLORS } from "../lib/colors";
 import { CARD, FIELD, PRIMARY, QUIET } from "../lib/panelStyles";
+import { readSessionState, writeSessionState } from "../lib/sessionState";
 
 // Before an invitation goes out, a person looks at the pets it covers: it is the one check no rule can make.
 function InviteDialog({ client, providerId, onClose, t, lang }) {
@@ -196,21 +197,33 @@ const savedSize = () => {
   }
 };
 
+const STATE_KEY = "pawpi.clients.state";
+
 export default function ProviderClients({ providerId, initialQuery = "" }) {
   const { t, lang } = useProviderCopy(clientsCopy);
-  const [typed, setTyped] = useState(initialQuery);
-  const [q, setQ] = useState(initialQuery.trim());
+  const restored = useRef(readSessionState(STATE_KEY)).current;
+  const startQuery = initialQuery || restored?.typed || "";
+  const [typed, setTyped] = useState(startQuery);
+  const [q, setQ] = useState(startQuery.trim());
   const [inviting, setInviting] = useState(null);
   const [editing, setEditing] = useState(null);
   const [writing, setWriting] = useState(null);
-  const [missing, setMissing] = useState(false);
-  const [page, setPage] = useState(0);
+  const [missing, setMissing] = useState(restored?.missing ?? false);
+  const [page, setPage] = useState(restored?.page ?? 0);
   const [size, setSize] = useState(savedSize);
+  const skipPageReset = useRef(true);
   useEffect(() => {
     const timer = setTimeout(() => setQ(typed.trim()), 300);
     return () => clearTimeout(timer);
   }, [typed]);
-  useEffect(() => setPage(0), [q, missing]);
+  useEffect(() => {
+    if (skipPageReset.current) {
+      skipPageReset.current = false;
+      return;
+    }
+    setPage(0);
+  }, [q, missing]);
+  useEffect(() => writeSessionState(STATE_KEY, { typed, missing, page }), [typed, missing, page]);
 
   const list = useClinicClientsPage(providerId, q, missing, page, size);
   const cancel = useCancelInvite(providerId);

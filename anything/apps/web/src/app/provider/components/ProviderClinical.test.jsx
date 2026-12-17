@@ -55,6 +55,7 @@ const PAST = "2020-03-01T13:00:00Z";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.sessionStorage.clear(); // each test starts with no remembered filters/page
   useSharedPets.mockReturnValue({ data: [] });
   setOwn([]); // a business with nothing of its own lands on the shared pets
   useRequestAccess.mockReturnValue({ mutate: requestMutate, isPending: false, variables: undefined });

@@ -120,6 +120,7 @@ function setBookings(data, extra = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.sessionStorage.clear(); // each test starts with no remembered filters/page
   mutateMock = vi.fn();
   useBookingAction.mockReturnValue({
     mutate: mutateMock,
