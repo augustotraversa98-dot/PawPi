@@ -50,11 +50,14 @@ jobs:
           [[ "$REQUEST_ID" =~ ^[0-9a-f]{8,32}$ ]] || { echo "::error::bad request_id"; exit 1; }
           [[ "$HOURS" =~ ^[0-9]{1,3}$ ]] || { echo "::error::bad hours"; exit 1; }
           umask 077
-          node scripts/observability/health-digest.mjs --hours "$HOURS" --out "$RUNNER_TEMP/digest.md" > /dev/null
-          rc=$?
+          # GitHub runs this with `bash -e`, so every command that may fail has to carry its own `|| var=$?`: without it a
+          # non-zero digest (exit 3 = Grafana unreachable or every query failed) aborted the step before the fallback and the
+          # seal, and the agent sessions got a failed run with no digest at all instead of one saying what was wrong.
+          rc=0
+          node scripts/observability/health-digest.mjs --hours "$HOURS" --out "$RUNNER_TEMP/digest.md" > /dev/null || rc=$?
           [ -s "$RUNNER_TEMP/digest.md" ] || echo "Live metrics unavailable (digest exit $rc)." > "$RUNNER_TEMP/digest.md"
           # seal or nothing: digest-seal.mjs refuses (exit 1) on a missing/weak key and never prints the digest in clear
-          node scripts/observability/digest-seal.mjs seal --pubkey-b64 "$PUBKEY" < "$RUNNER_TEMP/digest.md"
-          sealed=$?
+          sealed=0
+          node scripts/observability/digest-seal.mjs seal --pubkey-b64 "$PUBKEY" < "$RUNNER_TEMP/digest.md" || sealed=$?
           rm -f "$RUNNER_TEMP/digest.md"
           exit $sealed
