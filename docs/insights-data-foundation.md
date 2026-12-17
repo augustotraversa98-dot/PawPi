@@ -100,3 +100,36 @@ that writes and reads the counters ships in the PR after it and skips silently u
 
 So the console and Grafana count the same events with the same opt-out. Grafana counters restart with each deploy (Prometheus
 `increase()` handles that) and keep the metrics retention, the database keeps 25 months: for long comparisons use the console.
+
+## The General Check's eight areas (0218)
+
+Tats (2026-12-17): *"when do small dog owners start to see that the teeth of the dogs are falling out … all of these
+are just random examples but it's information. That's what we want to gather."*
+
+PawPi already recorded that. The General Check marks eight areas — eyes, ears, teeth, skin, paws, face, mood, energy —
+as **usual** or **changed**, and attaches findings from a fixed list of nine: redness, swelling, discharge, bad smell,
+limping, excessive licking, hair loss, wound, other. `app_refresh_insights` read vomit, poo, pee, mobility, walks, food
+and weight and stopped there, so none of it reached the aggregates and a question about teeth by breed and age had no
+cell to answer it. 0218 adds two passes to the same function, writing into the same `insights_aggregates` table:
+
+| metric | dims | what it is |
+|---|---|---|
+| `share_area_changed` | `{ species, breed?, age_band?, size_band?, area }` | Of the pets whose owner **looked at** that area this month, the share marked changed. |
+| `pets_with_finding` | `{ species, finding }` | How many pets had that finding at all this month. |
+
+Three decisions worth keeping:
+
+1. **The denominator is "looked at", not "exists".** A pet whose owner never opened that area is in neither half, so an
+   area nobody checks never reads as healthy. It also means a share is only as good as the checking habit behind it.
+2. **Findings stay coarse, at species level.** Crossed with breed *and* age the cells would cut so thin that the floor
+   of 10 owners would drop nearly all of them, and a cell that squeaks over the floor invites over-reading.
+3. **Only codes, from both lists, on both passes.** An area key or a finding PawPi does not define is dropped rather
+   than counted — on *both* metrics. An earlier draft filtered the areas on the share pass but not on the findings
+   pass, so a made-up area's findings were still counted; the integration test caught it. The table's flat per-area
+   text columns hold the owner's own wording in either language (`ok`, `usual`, `alta`, `juguetón` in today's rows) and
+   are never read; `verify_0218.sql` row 4 fails the build if the function ever names one.
+
+Nothing new is collected and no consent changes: same `insights_consents` ledger (no row = contributing), same
+exclusion of demo and banned accounts, same floor of 10 distinct owners, which
+`insights_aggregates_k_check` enforces in the database rather than trusting the SQL. The published policy's section 5
+now lists the areas among its examples.
