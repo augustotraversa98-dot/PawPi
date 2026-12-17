@@ -61,4 +61,4 @@ checks as (
          case when (select pg_get_constraintdef(oid) from pg_constraint where conname = 'notifications_type_check')
                    like '%clinic_link_request%' then 'PASS' else 'FAIL' end
 )
-select ord, check_name, status, detail from checks order by ord;
+select ord, check_name, detail, status from checks order by ord;
