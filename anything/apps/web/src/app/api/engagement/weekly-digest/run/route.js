@@ -1,7 +1,7 @@
 import sql from "@/app/api/utils/sql";
 import { withTransaction, setCurrentUserId, withSavepoint } from "@/app/api/utils/requestContext";
 import { sendEmail } from "@/app/api/utils/email";
-import { digestPushBody, digestEmail } from "../message";
+import { digestPushBody, digestEmailForOwner } from "../message";
 import { secretEquals } from "@/app/api/utils/secretCompare";
 import { isNotifV2Enabled } from "@/app/api/utils/notifV2";
 import { pushForOwnerNotification } from "@/app/api/utils/ownerNotifications";
@@ -14,7 +14,9 @@ import { pushForOwnerNotification } from "@/app/api/utils/ownerNotifications";
 // the run connects as pawpi_app with NO user identity, so it can only see the due set through a
 // DEFINER, exactly like app_due_subscriptions/0039). For each due pet it CLAIMS the week by inserting
 // a weekly_digest_state row (UNIQUE(pet_id, week_start) → a concurrent/re-run is a no-op), then sends a
-// push (an in-app 'weekly_digest' notification via app_notify) and, if the owner opted in, an email.
+// push (an in-app 'weekly_digest' notification via app_notify). The EMAIL is grouped BY ACCOUNT: every
+// pet digested in this run is collected per owner and ONE "tus mascotas" email goes out after the loop,
+// with a section per pet — an owner with 4 dogs gets 1 email, not 4. (The bell/phone push stays per pet.)
 //
 // NOTIFICATIONS V2 (PR 3b): scheduled hourly by .github/workflows/cron-jobs.yml and does NOTHING unless the server
 // flag NOTIF_V2_ENABLED is on (secret check first, then the flag; no query when off). The in-app bell row is
@@ -74,6 +76,8 @@ async function POST(request) {
   let sent = 0;
   const skipped = [];
   const failed = [];
+  // owner_user_id → { to, locale, pets[] }: one grouped email per account, sent after the loop.
+  const emailsByOwner = new Map();
 
   for (const row of due) {
     const petId = row.pet_id;
@@ -171,20 +175,24 @@ async function POST(request) {
         });
       }
 
-      // Email is OUTSIDE the transaction (sendEmail never throws; a slow vendor must not hold the tx).
+      // Email is COLLECTED here and sent once per owner after the loop — an owner with 4 pets gets
+      // ONE "tus mascotas" email, not 4 (the bell/phone push above stays per pet).
       if (wantEmail && row.email) {
-        // FF1: render in the recipient's stored locale ('en'|'es'); es-AR when null/absent
-        // (pre-0107 the enumerator omits preferred_locale → undefined → the es fallback).
-        const locale = row.preferred_locale === "en" ? "en" : "es";
-        const { subject, text, html } = digestEmail({
-          locale,
+        const bucket = emailsByOwner.get(ownerUserId) ?? {
+          // FF1: render in the recipient's stored locale ('en'|'es'); es-AR when null/absent
+          // (pre-0107 the enumerator omits preferred_locale → undefined → the es fallback).
+          to: row.email,
+          locale: row.preferred_locale === "en" ? "en" : "es",
+          pets: [],
+        };
+        bucket.pets.push({
           petName: row.pet_name,
           walks: outcome.walks,
           ringDays: outcome.ringDays,
           streak: outcome.streak,
           state: outcome.state,
         });
-        await sendEmail({ to: row.email, subject, text, html, noReply: true });
+        emailsByOwner.set(ownerUserId, bucket);
       }
       sent += 1;
     } catch (error) {
@@ -192,7 +200,20 @@ async function POST(request) {
     }
   }
 
-  return Response.json({ processed: due.length, sent, skipped, failed });
+  // ONE email per owner, covering every pet digested in this run (sendEmail never throws).
+  let emails = 0;
+  for (const [ownerUserId, { to, locale, pets }] of emailsByOwner) {
+    if (!pets.length) continue;
+    try {
+      const { subject, text, html } = digestEmailForOwner({ locale, pets });
+      await sendEmail({ to, subject, text, html, noReply: true });
+      emails += 1;
+    } catch (error) {
+      failed.push({ ownerUserId, reason: error?.message ?? "error" });
+    }
+  }
+
+  return Response.json({ processed: due.length, sent, emails, skipped, failed });
 }
 
 export { POST };

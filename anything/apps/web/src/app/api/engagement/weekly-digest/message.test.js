@@ -1,7 +1,7 @@
 // E11 — the delivered digest copy is warm + honest in EN and ES, and the push body is a compact
 // JSON payload the client localizes. A quiet/empty week must never read as a shame frame.
 import { describe, it, expect } from "vitest";
-import { digestPushBody, digestEmail } from "./message";
+import { digestPushBody, digestEmail, digestEmailForOwner } from "./message";
 
 describe("digestPushBody", () => {
   it("is compact parseable JSON carrying the real counts", () => {
@@ -61,5 +61,48 @@ describe("digest email counts read naturally", () => {
   });
   it("keeps the plural otherwise", () => {
     expect(digestEmail({ locale: "es", petName: "Rex", walks: 3, streak: 4 }).text).toMatch(/3 paseos,.*racha de 4 días/);
+  });
+});
+
+describe("digestEmailForOwner — ONE email per account", () => {
+  const noShame = /haven'?t|didn'?t|fail|lazy|neglect|olvidaste|abandonaste|descuidaste|fracas/i;
+  const four = [
+    { petName: "Rex", walks: 5, ringDays: 4, streak: 12, state: "rich" },
+    { petName: "Luna", walks: 1, ringDays: 0, streak: 0, state: "quiet" },
+    { petName: "Toby", state: "empty" },
+    { petName: "Mia", walks: 2, ringDays: 2, streak: 3, state: "rich" },
+  ];
+
+  it("one pet still gets the exact single-pet email", () => {
+    const one = digestEmailForOwner({ locale: "en", pets: [four[0]] });
+    expect(one).toEqual(digestEmail({ locale: "en", ...four[0] }));
+  });
+
+  it("four pets become one 'tus mascotas' email with a section per pet (es)", () => {
+    const { subject, text, html } = digestEmailForOwner({ locale: "es", pets: four });
+    expect(subject).toBe("La semana de tus mascotas 🐾");
+    expect(text).toContain("tus 4 mascotas");
+    for (const { petName } of four) {
+      expect(text).toContain(petName);
+      expect(html).toContain(petName);
+    }
+    expect(text).toContain("5 paseos");
+    expect(text).not.toMatch(noShame);
+  });
+
+  it("English parity: same shape, English subject and sections", () => {
+    const { subject, text } = digestEmailForOwner({ locale: "en", pets: four });
+    expect(subject).toBe("Your pets' week 🐾");
+    expect(text).toContain("your 4 pets");
+    expect(text).toContain("5 walks");
+    for (const { petName } of four) expect(text).toContain(petName);
+    expect(text).not.toMatch(noShame);
+  });
+
+  it("EN and ES expose the same copy keys", () => {
+    const es = digestEmailForOwner({ locale: "es", pets: four });
+    const en = digestEmailForOwner({ locale: "en", pets: four });
+    expect(Object.keys(es).sort()).toEqual(Object.keys(en).sort());
+    expect(es.text.split("\n\n").length).toBe(en.text.split("\n\n").length);
   });
 });
