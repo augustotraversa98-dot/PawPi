@@ -4,17 +4,31 @@ import { requireProviderRole, ALL_PROVIDER_ROLES } from "@/app/api/utils/provide
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
-import { optionsFor } from "@/app/api/utils/clinicImportMatch";
+import { optionsFor, whenOf } from "@/app/api/utils/clinicImportMatch";
 import { clinicNow, loadClinic, writeImportRows } from "@/app/api/utils/clinicImportWrite";
 
 // The rows of an import that could not be saved, and the answer that saves one.
 //
 //   GET    the first 100 of them, each with why, and for a row that fits two ("which Coco?") the ones to choose from.
 //   POST { row_id, patient_id | client_id | is_new: true }   a person says who it is, and the row is written.
+//   POST { answers: [ …the same, one per row… ] }            every answer of a screenful, written in ONE transaction.
 //
 // The importer never chooses between two animals: joining two histories is worse than asking. This is where it asks.
+// It asks as little as it can: a namesake whose dates settle it (clinicImportMatch.onThatDay) never reaches here, and
+// what does reach here is answered in one go, because a vet with forty doubts should press one button, not forty.
 
 const LIMIT = 100;
+
+/** How many answers one call may carry: a screenful is LIMIT rows, so answering all of them is one call. */
+const MAX_ANSWERS = LIMIT;
+
+/** One answer, as the screen sends it: which row, and who it is about. Anything else is not an answer. */
+function answerOf(entry) {
+  const id = (value) => (Number.isInteger(value) && value > 0 ? value : null);
+  const rowId = id(entry?.row_id);
+  const choice = { patient_id: id(entry?.patient_id), client_id: id(entry?.client_id), is_new: entry?.is_new === true };
+  return rowId && Object.values(choice).some(Boolean) ? { rowId, choice } : null;
+}
 
 async function authorize(params) {
   const session = await auth();
@@ -50,7 +64,7 @@ async function GET(_request, { params }) {
       const options = new Map();
       if (rows.some((row) => ["two_patients_match", "two_clients_match"].includes(reasonOf(row)))) {
         const { index } = await loadClinic(providerId, importId);
-        for (const row of rows) options.set(row.id, optionsFor(index, row.parsed?.client, withSpecies(row)));
+        for (const row of rows) options.set(row.id, optionsFor(index, row.parsed?.client, withSpecies(row), whenOf(row.parsed)));
       }
       const all = [...options.values()];
       const patients = all.length === 0 ? [] : await sql`
@@ -91,11 +105,14 @@ async function POST(request, { params }) {
     if (a.response) return a.response;
     const { providerId, importId, userId } = a;
     const body = await request.json().catch(() => ({}));
-    const id = (value) => (Number.isInteger(value) && value > 0 ? value : null);
-    const choice = { patient_id: id(body.patient_id), client_id: id(body.client_id), is_new: body.is_new === true };
-    if (!id(body.row_id) || !Object.values(choice).some(Boolean)) {
+    // One row, or every row of the screen. Both end up as the same list, written in one transaction so that the vet
+    // who answered forty doubts either has forty answers saved or none, and never half of them.
+    const sent = Array.isArray(body.answers) ? body.answers.slice(0, MAX_ANSWERS) : [body];
+    const answers = sent.map(answerOf).filter(Boolean);
+    if (answers.length === 0) {
       return Response.json({ error: "choice_invalid", code: "choice_invalid" }, { status: 400 });
     }
+
     try {
       // The same locks as the commit: the import's row, then the clinic's.
       const found = await sql`
@@ -106,17 +123,28 @@ async function POST(request, { params }) {
       await sql`SELECT pg_advisory_xact_lock(hashtext(${`clinic_import:${providerId}`}))`;
       const rows = found[0].status === "undone" ? [] : await sql`
         SELECT id, row_number, parsed, proposed, status FROM clinic_import_rows
-        WHERE id = ${body.row_id} AND import_id = ${importId} AND provider_id = ${providerId} AND status = 'failed'`;
+        WHERE id = ANY(${answers.map((a) => a.rowId)}::int[])
+          AND import_id = ${importId} AND provider_id = ${providerId} AND status = 'failed'`;
       if (rows.length === 0) {
         return Response.json({ error: "row_not_found", code: "row_not_found" }, { status: 404 });
       }
       const { timeZone, ...now } = await clinicNow(providerId);
-      const { failed } = await writeImportRows({ providerId, importId, userId, rows: [{ ...rows[0], choice }], now, timeZone });
-      if (failed.length > 0) return Response.json({ error: failed[0].reason, code: failed[0].reason }, { status: 409 });
+      // In the order they were answered, so a row that creates the pet comes before the row that uses it.
+      const inOrder = answers
+        .map(({ rowId, choice }) => {
+          const row = rows.find((one) => String(one.id) === String(rowId));
+          return row && { ...row, choice };
+        })
+        .filter(Boolean);
+      const { failed } = await writeImportRows({ providerId, importId, userId, rows: inOrder, now, timeZone });
+      // One bad answer among many is not a reason to throw the other thirty-nine away: the row simply stays open.
+      if (failed.length === inOrder.length) {
+        return Response.json({ error: failed[0].reason, code: failed[0].reason }, { status: 409 });
+      }
       await sql`
         UPDATE clinic_imports SET status = CASE WHEN status = 'failed' THEN 'committed' ELSE status END, updated_at = now()
         WHERE id = ${importId} AND provider_id = ${providerId}`;
-      return Response.json({ ok: true });
+      return Response.json({ ok: true, saved: inOrder.length - failed.length, left: failed.length });
     } catch (e) {
       if (isMissingClinicTable(e)) return clinicUnavailableResponse();
       throw e;

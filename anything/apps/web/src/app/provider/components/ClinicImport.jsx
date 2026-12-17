@@ -72,26 +72,41 @@ function Columns({ mapping, busy, onChange, t }) {
   );
 }
 
-// The rows that could not be saved. "Which Coco?" is a question only the clinic can answer, so it is asked here.
+// The rows that could not be saved. "Which Coco?" is a question only the clinic can answer, so it is asked here —
+// once for the whole screen, not once per row: the vet marks every answer and presses save a single time, and nothing
+// is written until they do, so an answer can be changed as often as they like before that.
 function FailedRows({ providerId, importId, t, lang }) {
   const f = t.importer.failedRows;
   const list = useFailedRows(providerId, importId);
   const settle = useSettleRow(providerId, importId);
+  const [picked, setPicked] = useState({}); // row id -> the answer, until it is saved
   const rows = list.data?.rows ?? [];
   if (rows.length === 0) return null;
   const dayOf = (day) => formatDate(day, lang);
-  const choose = (choice) =>
-    settle.mutate(choice, {
-      onSuccess: () => toast.success(f.saved),
-      onError: () => toast.error(f.failed),
-    });
-  const option = (key, label, choice) => (
+  const answers = Object.entries(picked).map(([row_id, choice]) => ({ row_id: Number(row_id), ...choice }));
+  const sameAs = (row, choice) => JSON.stringify(picked[row.id] ?? null) === JSON.stringify(choice);
+  const onSave = () =>
+    settle.mutate(
+      { answers },
+      {
+        onSuccess: ({ saved, left }) => {
+          setPicked({});
+          toast.success(left > 0 ? fill(f.savedSome, { saved, left }) : plural(f.savedAll, saved, lang));
+        },
+        onError: () => toast.error(f.failed),
+      },
+    );
+  const option = (key, label, row, choice) => (
     <button
       key={key}
       type="button"
+      aria-pressed={sameAs(row, choice)}
       disabled={settle.isPending}
-      onClick={() => choose(choice)}
-      className="rounded-xl border border-[#FFD9B3] bg-white px-3 py-2 font-semibold disabled:opacity-50"
+      // The answer marked is the one that saves: it has to look chosen, not merely pressed a moment ago.
+      onClick={() => setPicked((now) => ({ ...now, [row.id]: choice }))}
+      className={`rounded-xl border px-3 py-2 font-semibold disabled:opacity-50 ${
+        sameAs(row, choice) ? "border-[#FF6F61] bg-[#FFE3DE]" : "border-[#FFD9B3] bg-white"
+      }`}
     >
       {label}
     </button>
@@ -116,7 +131,14 @@ function FailedRows({ providerId, importId, t, lang }) {
             <p>{f.reasons[row.reason] ?? f.reasons.row_failed}</p>
             {row.patients.length + row.clients.length > 0 ? (
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span>{f.which}</span>
+                <span>
+                  {/* The question names the pet and the day, because that is what tells two namesakes apart. */}
+                  {row.clients.length > 0
+                    ? f.whichClient
+                    : row.patient && row.date
+                      ? fill(f.whichPatient, { patient: row.patient, date: dayOf(row.date) })
+                      : f.which}
+                </span>
                 {row.patients.map((p) =>
                   option(
                     p.id,
@@ -128,19 +150,30 @@ function FailedRows({ providerId, importId, t, lang }) {
                     ]
                       .filter(Boolean)
                       .join(", "),
-                    { row_id: row.id, patient_id: p.id },
+                    row,
+                    { patient_id: p.id },
                   ),
                 )}
                 {row.clients.map((c) =>
-                  option(c.id, [c.name, c.doc_number, c.email ?? c.phone].filter(Boolean).join(", "), { row_id: row.id, client_id: c.id }),
+                  option(c.id, [c.name, c.doc_number, c.email ?? c.phone].filter(Boolean).join(", "), row, { client_id: c.id }),
                 )}
-                {option("new", f.another, { row_id: row.id, is_new: true })}
+                {option("new", row.clients.length > 0 ? f.newClient : f.newPatient, row, { is_new: true })}
               </div>
             ) : null}
           </li>
         ))}
       </ul>
-      {list.data.total > rows.length ? <p>{fill(f.more, { count: list.data.total - rows.length })}</p> : null}
+      {answers.length > 0 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" className={PRIMARY} disabled={settle.isPending} onClick={onSave}>
+            {plural(f.saveAnswers, answers.length, lang)}
+          </button>
+          <button type="button" className={QUIET} disabled={settle.isPending} onClick={() => setPicked({})}>
+            {f.clearAnswers}
+          </button>
+        </div>
+      ) : null}
+      {list.data.total > rows.length ? <p className="mt-2">{fill(f.more, { count: list.data.total - rows.length })}</p> : null}
     </div>
   );
 }
