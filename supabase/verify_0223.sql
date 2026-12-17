@@ -20,5 +20,9 @@ checks as (
   select 3, 'it actually folds accents',
          (select app_unaccent('Ágatha')),
          case when (select app_unaccent('Ágatha')) = 'Agatha' then 'PASS' else 'FAIL' end
+  union all
+  select 4, 'pawpi_app can see the extensions schema (app_unaccent runs as the caller, not as its definer)',
+         'has_schema_privilege: ' || has_schema_privilege('pawpi_app', 'extensions', 'USAGE'),
+         case when has_schema_privilege('pawpi_app', 'extensions', 'USAGE') then 'PASS' else 'FAIL' end
 )
 select ord, check_name, detail, status from checks order by ord;
