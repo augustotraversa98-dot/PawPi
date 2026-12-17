@@ -237,11 +237,8 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
     });
   };
 
-  const jump = (year, month) => {
-    const now = new Date();
-    // This month opens on today, any other one on its first day.
-    setAnchor(year === now.getFullYear() && month === now.getMonth() ? now : new Date(year, month, 1));
-  };
+  // The picker ends on a day: the calendar opens on the week (or day) that holds it.
+  const jump = (year, month, day) => setAnchor(new Date(year, month, day));
 
   const shift = (dir) =>
     setAnchor((a) => addDays(a, dir * (view === "day" ? 1 : 7)));
