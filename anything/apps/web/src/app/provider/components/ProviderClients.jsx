@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { Contact, Mail, MessageCircle, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useCancelInvite, useClinicClients, useInviteClient, useSaveClient } from "../hooks/useClinicClients";
@@ -130,11 +131,36 @@ function ClientRow({ client, onInvite, onWhatsapp, onCancel, onEdit, busy, t, la
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3.5">
       <div className="min-w-[200px] flex-1">
-        <div className="font-semibold text-[#3B241B]">{client.name}</div>
+        {/* The name opens what the person wants to check: the only pet's record, or this client's pets in Historias
+            clínicas when there is more than one. Each pet opens its own record too. */}
+        <div className="font-semibold text-[#3B241B]">
+          {client.pets.length > 0 ? (
+            <Link
+              to={
+                client.pets.length === 1
+                  ? `/provider/patients/${client.pets[0].id}`
+                  : `/provider/clinical?${new URLSearchParams({ q: client.name })}`
+              }
+              className="underline decoration-[#FFD9B3] underline-offset-2 hover:decoration-[#B75D32]"
+            >
+              {client.name}
+            </Link>
+          ) : (
+            client.name
+          )}
+        </div>
         <div className="text-sm text-[#3B241B]">
           {client.pets.length === 0
             ? t.noPets
-            : client.pets.map((p) => (p.linked ? `${p.name} (${t.inApp})` : p.name)).join(", ")}
+            : client.pets.map((p, i) => (
+                <span key={p.id}>
+                  {i > 0 ? ", " : ""}
+                  <Link to={`/provider/patients/${p.id}`} className="underline decoration-[#FFD9B3] underline-offset-2 hover:decoration-[#B75D32]">
+                    {p.name}
+                  </Link>
+                  {p.linked ? ` (${t.inApp})` : ""}
+                </span>
+              ))}
         </div>
         <div className="text-xs text-[#7A6254]">{[client.email, client.phone, client.doc_number].filter(Boolean).join(" · ")}</div>
         {missing.length > 0 ? (
