@@ -6,11 +6,17 @@ import { resolveJwtLifetimes, sessionGuard, REFRESHED_TOKEN_HEADER } from '../sr
 import pg from 'pg';
 import { hash, verify } from 'argon2';
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { contextStorage, getContext } from 'hono/context-storage';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
 import { createHonoServer } from 'react-router-hono-server/node';
+import {
+  JSON_BODY_LIMIT_BYTES,
+  UPLOAD_BODY_LIMIT_BYTES,
+  isJsonBodyRequest,
+} from '../src/app/api/utils/bodyLimits.js';
 import { hostAwareSecurityHeaders } from '../src/app/api/utils/securityHeaders.js';
 import { adminHostGate, isAdminHostRequest } from '../src/app/api/utils/adminHost.js';
 import { adminConsoleAuth } from '../src/app/api/utils/adminConsoleAuth.js';
@@ -275,23 +281,26 @@ if (process.env.CORS_ORIGINS) {
 // Requests that change data on /api are accepted from this site, CORS_ORIGINS and callers that are not web pages
 // (src/app/api/utils/originGuard.js). After cors(), which answers preflights; before the session guard and the routes.
 app.use('/api/*', originGuard());
+// How big a write may be, by what it is sending (src/app/api/utils/bodyLimits.js).
+//
+// Uploads: was 4.5mb to match a Vercel constraint that no longer applies on
+// Railway. Too small for real camera photos and outright blocks the
+// daily-video-moments feature; 50mb matches Supabase Storage's default
+// per-file limit. A rejected request over the limit also resets the
+// connection mid-upload (Hono aborts before draining the body) rather
+// than failing cleanly, which surfaces to native fetch as a generic
+// "Network request failed" instead of the intended 413 — raising the
+// cap keeps real uploads well clear of that edge case.
+//
+// JSON: 1mb. A handler parses its body before it checks the session, so an
+// unauthenticated 50mb JSON document would block the single event loop inside
+// JSON.parse. No JSON write in the product comes near 1mb.
+const overBodyLimit = (c: Context) => c.json({ error: 'Body size limit exceeded' }, 413);
+const uploadBodyLimit = bodyLimit({ maxSize: UPLOAD_BODY_LIMIT_BYTES, onError: overBodyLimit });
+const jsonBodyLimit = bodyLimit({ maxSize: JSON_BODY_LIMIT_BYTES, onError: overBodyLimit });
 for (const method of ['post', 'put', 'patch'] as const) {
-  app[method](
-    '*',
-    bodyLimit({
-      // Was 4.5mb to match a Vercel constraint that no longer applies on
-      // Railway. Too small for real camera photos and outright blocks the
-      // daily-video-moments feature; 50mb matches Supabase Storage's default
-      // per-file limit. A rejected request over the limit also resets the
-      // connection mid-upload (Hono aborts before draining the body) rather
-      // than failing cleanly, which surfaces to native fetch as a generic
-      // "Network request failed" instead of the intended 413 — raising the
-      // cap keeps real uploads well clear of that edge case.
-      maxSize: 50 * 1024 * 1024,
-      onError: (c) => {
-        return c.json({ error: 'Body size limit exceeded' }, 413);
-      },
-    })
+  app[method]('*', (c, next) =>
+    isJsonBodyRequest(c.req.header('content-type')) ? jsonBodyLimit(c, next) : uploadBodyLimit(c, next)
   );
 }
 
