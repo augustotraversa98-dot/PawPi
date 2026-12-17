@@ -45,6 +45,10 @@ jobs:
           PUBKEY: ${{ inputs.pubkey }}
           HOURS: ${{ inputs.hours }}
           REQUEST_ID: ${{ inputs.request_id }}
+        # No -e: a Grafana hiccup must fall through to the "Live metrics unavailable" digest below, so the caller
+        # still gets a sealed answer instead of a failed run. GitHub's default shell is `bash -e`, which would abort
+        # the step at the digest script and leave the fallback and the seal unreachable.
+        shell: bash --noprofile --norc {0}
         run: |
           set -uo pipefail
           [[ "$REQUEST_ID" =~ ^[0-9a-f]{8,32}$ ]] || { echo "::error::bad request_id"; exit 1; }
