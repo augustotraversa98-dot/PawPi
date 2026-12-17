@@ -12,6 +12,8 @@ const mockUpload = jest.fn();
 const mockLaunch = jest.fn();
 const mockCamera = jest.fn();
 const mockPickFile = jest.fn();
+const mockInvalidate = jest.fn();
+jest.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: mockInvalidate }) }));
 
 let mockUserId;
 jest.mock("@/utils/auth/store", () => ({

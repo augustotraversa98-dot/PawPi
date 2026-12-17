@@ -765,6 +765,7 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         </Text>
       </View>
       <Switch
+        accessibilityLabel={t("health.vetRecord.addDoc.aiReadToggle")}
         testID="doc-ai-read-toggle"
         value={aiRead}
         onValueChange={setAiRead}
