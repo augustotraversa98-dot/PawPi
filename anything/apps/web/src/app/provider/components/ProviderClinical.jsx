@@ -25,8 +25,9 @@ import { bookingStatusName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 import ClinicalShareOffers from "./ClinicalShareOffers";
 import ClinicPatients from "./ClinicPatients";
+import Pager, { PAGE_SIZES } from "./Pager";
 import { MissingFilter } from "./ClinicDialog";
-import { useClinicPatients } from "../hooks/useClinicRecords";
+import { useClinicRecordsPage } from "../hooks/useClinicRecords";
 
 // A hover / keyboard-focus explanation. The text is the element's accessible description, so it is read out too.
 function Hint({ text, children, className = "", align = "left" }) {
@@ -59,6 +60,17 @@ const sortTime = (b) => {
   return Number.isNaN(time) ? -Infinity : time;
 };
 
+// How many of its own patients to see at a time is remembered on this computer, like Reservas and Clientes.
+const OWN_SIZE_KEY = "pawpi.clinicalOwn.pageSize";
+const savedOwnSize = () => {
+  try {
+    const size = Number(window.localStorage.getItem(OWN_SIZE_KEY));
+    return PAGE_SIZES.includes(size) ? size : PAGE_SIZES[0];
+  } catch {
+    return PAGE_SIZES[0];
+  }
+};
+
 // Historias clínicas. Two kinds of record, one tab each, and "all" with both, so a search always finds the pet:
 //   "own"     the clinic's own patients (clinic_patients): what it imported or wrote. Its data, always open to it.
 //   "shared"  the pets families have in PawPi (c3). Their data, pet-specific and consent-gated.
@@ -82,9 +94,21 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
     return () => clearTimeout(timer);
   }, [query]);
   const [missing, setMissing] = useState(false); // only the clinic's patients with something to complete
-  const own = useClinicPatients(providerId, typed, sort, missing);
-  const incomplete = own.data?.pages[0]?.incomplete ?? 0;
-  const ownTotal = own.data?.pages[0]?.total ?? 0;
+  const [ownPage, setOwnPage] = useState(0);
+  const [ownSize, setOwnSize] = useState(savedOwnSize);
+  useEffect(() => setOwnPage(0), [typed, sort, missing]);
+  const own = useClinicRecordsPage(providerId, typed, sort, missing, ownPage, ownSize);
+  const incomplete = own.data?.incomplete ?? 0;
+  const ownTotal = own.data?.total ?? 0;
+  const onOwnSize = (next) => {
+    setOwnSize(next);
+    setOwnPage(0);
+    try {
+      window.localStorage.setItem(OWN_SIZE_KEY, String(next));
+    } catch {
+      // Private browsing: it is only not remembered.
+    }
+  };
   const [tab, setTab] = useState("all");
   const searchId = useId();
   const sortId = useId();
@@ -331,6 +355,9 @@ export default function ProviderClinical({ providerId, initialQuery = "" }) {
               </div>
             ) : null}
             <ClinicPatients list={own} searching={query.trim() !== "" || missing} isShared={isShared} t={t} lang={lang} />
+            {ownTotal > PAGE_SIZES[0] ? (
+              <Pager page={ownPage} size={ownSize} total={ownTotal} onPage={setOwnPage} onSize={onOwnSize} />
+            ) : null}
           </div>
         ) : null}
         {showShared ? (

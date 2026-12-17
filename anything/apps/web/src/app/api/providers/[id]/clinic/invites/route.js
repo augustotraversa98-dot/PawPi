@@ -6,10 +6,13 @@ import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContex
 import { isMissingClinicTable, searchPattern } from "@/app/api/utils/clinicFile";
 import { clinicInvitesUnavailable } from "@/app/api/utils/clinicInvites";
 
-// GET /api/providers/[id]/clinic/invites?q=&missing=1&offset= — the clinic's clients with their pets and where each invitation
-// stands, for the panel's Clients screen. Any active staff. Never carries a link or a code (only hashes exist).
+// GET /api/providers/[id]/clinic/invites?q=&missing=1&offset=&limit= — the clinic's clients with their pets and where each
+// invitation stands, for the panel's Clients screen. Any active staff. Never carries a link or a code (only hashes exist).
 //   state  joined | sent | declined ("not my pet") | expired | none
-const PAGE = 50;
+function limitOf(searchParams) {
+  const n = Number(searchParams.get("limit"));
+  return Number.isInteger(n) && n > 0 && n <= 200 ? n : 50;
+}
 
 async function GET(request, { params }) {
   try {
@@ -23,10 +26,11 @@ async function GET(request, { params }) {
     const q = String(searchParams.get("q") ?? "").trim();
     const pattern = q ? searchPattern(q) : null;
     const offset = Math.max(0, Math.min(1_000_000, Number.parseInt(searchParams.get("offset"), 10) || 0));
+    const limit = limitOf(searchParams);
 
     const clients = await withSavepoint(
       () => sql`
-        SELECT c.id, c.name, c.email, c.phone, c.doc_number,
+        SELECT c.id, c.name, c.email, c.phone, c.doc_number, count(*) OVER ()::int AS total,
           (c.email IS NULL OR c.phone IS NULL OR c.doc_number IS NULL) AS incomplete,
           (SELECT coalesce(jsonb_agg(jsonb_build_object(
                     'id', p.id, 'name', p.name, 'linked', p.pet_id IS NOT NULL, 'deceased', p.deceased_on IS NOT NULL
@@ -73,13 +77,20 @@ async function GET(request, { params }) {
                           WHERE p.client_id = c.id AND p.deleted_at IS NULL AND p.name ILIKE ${pattern}))
           AND (NOT ${searchParams.get("missing") === "1"}::boolean OR c.email IS NULL OR c.phone IS NULL OR c.doc_number IS NULL)
         ORDER BY lower(c.name), c.id
-        LIMIT ${PAGE + 1} OFFSET ${offset}`,
+        LIMIT ${limit} OFFSET ${offset}`,
     );
     const [{ incomplete, clinic_name }] = await sql`
       SELECT count(*)::int AS incomplete, (SELECT name FROM providers WHERE id = ${params.id}) AS clinic_name
       FROM clinic_clients
       WHERE provider_id = ${params.id} AND deleted_at IS NULL AND (email IS NULL OR phone IS NULL OR doc_number IS NULL)`;
-    return Response.json({ clients: clients.slice(0, PAGE), more: clients.length > PAGE, incomplete, clinic_name });
+    const total = clients[0]?.total ?? 0;
+    return Response.json({
+      clients: clients.map(({ total: _total, ...c }) => c),
+      total,
+      more: offset + clients.length < total,
+      incomplete,
+      clinic_name,
+    });
   } catch (error) {
     if (error.status === 403) return Response.json({ error: error.message }, { status: 403 });
     if (isMissingClinicTable(error)) return clinicInvitesUnavailable();

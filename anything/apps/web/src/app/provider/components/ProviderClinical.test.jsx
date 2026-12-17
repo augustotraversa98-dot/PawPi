@@ -20,7 +20,7 @@ vi.mock("../hooks/useProviders", () => ({
   useRequestAccess: vi.fn(),
   useOpenFamilyThread: vi.fn(),
 }));
-vi.mock("../hooks/useClinicRecords", () => ({ useClinicPatients: vi.fn() }));
+vi.mock("../hooks/useClinicRecords", () => ({ useClinicRecordsPage: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // The invitations block has its own tests (ClinicalShareOffers.test.jsx); here only that it is on the screen.
@@ -29,7 +29,7 @@ vi.mock("./ClinicalShareOffers", () => ({
 }));
 
 import { useProviderBookings, useSharedPets, useRequestAccess, useOpenFamilyThread } from "../hooks/useProviders";
-import { useClinicPatients } from "../hooks/useClinicRecords";
+import { useClinicRecordsPage } from "../hooks/useClinicRecords";
 import { CLINICAL_SCOPES } from "../lib/clinicalScopes";
 import ProviderClinical from "./ProviderClinical";
 
@@ -44,7 +44,7 @@ function setBookings(data, extra = {}) {
 }
 
 const setOwn = (patients, total = patients.length) =>
-  useClinicPatients.mockReturnValue({ data: { pages: [{ patients, total }] }, isSuccess: true });
+  useClinicRecordsPage.mockReturnValue({ data: { patients, total }, isSuccess: true });
 
 const sharedTab = () => screen.getByRole("tab", { name: /shared by families|compartidas por las familias/i });
 
@@ -315,7 +315,7 @@ describe("the clinic's own patients", () => {
     setBookings([{ id: 1, pet_id: 55, pet_name: "Rex" }]);
     setOwn([]);
     render(<ProviderClinical providerId={3} initialQuery="rex" />);
-    expect(useClinicPatients).toHaveBeenCalledWith(3, "rex", "name", false);
+    expect(useClinicRecordsPage).toHaveBeenCalledWith(3, "rex", "name", false, 0, 10);
     expect(screen.getByText("Rex")).toBeInTheDocument();
     expect(screen.queryByText("No pets match")).toBeNull();
   });

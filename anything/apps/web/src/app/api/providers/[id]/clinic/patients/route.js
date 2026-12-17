@@ -43,9 +43,7 @@ function idOf(value) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-const PAGE = 50;
-
-async function records(providerId, q, recent, offset, missing) {
+async function records(providerId, q, recent, offset, missing, limit) {
   const pattern = q ? searchPattern(q) : null;
   const rows = await sql`
     WITH found AS (
@@ -65,7 +63,7 @@ async function records(providerId, q, recent, offset, missing) {
       SELECT *, count(*) OVER ()::int AS total FROM found
       WHERE NOT ${missing}::boolean OR cardinality(missing) > 0
       ORDER BY CASE WHEN ${recent} THEN last_visit END DESC NULLS LAST, lower(name), id
-      LIMIT ${PAGE} OFFSET ${offset}
+      LIMIT ${limit} OFFSET ${offset}
     )
     SELECT page.id, page.name, page.species, page.species_key, page.breed, page.pet_id, page.source, page.birth_date, page.deceased_on,
       page.client_name, page.missing, page.total, (SELECT count(*)::int FROM found WHERE cardinality(missing) > 0) AS incomplete, page.last_visit::text AS last_visit,
@@ -99,7 +97,9 @@ async function GET(request, { params }) {
     try {
       if (searchParams.get("view") === "records") {
         const offset = Math.max(0, Math.min(1_000_000, Number.parseInt(searchParams.get("offset"), 10) || 0));
-        return Response.json(await records(providerId, q, searchParams.get("sort") === "recent", offset, searchParams.get("missing") === "1"));
+        return Response.json(
+          await records(providerId, q, searchParams.get("sort") === "recent", offset, searchParams.get("missing") === "1", limit),
+        );
       }
       if (clientId) {
         patients = await sql`

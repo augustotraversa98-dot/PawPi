@@ -32,6 +32,7 @@ import AppointmentDialog from "./AppointmentDialog";
 import { EntryForm, EntryDetail, MoveConfirm } from "./CalendarEditors";
 import AdvancedSection from "./AdvancedSection";
 import ProviderCalendarFeeds from "./ProviderCalendarFeeds";
+import MonthYearPicker from "./MonthYearPicker";
 import { COLORS } from "../lib/colors";
 import { bookingActions } from "../lib/bookingActions";
 import { formatBookingWhen } from "../lib/bookingTime";
@@ -55,7 +56,7 @@ import {
 import calendarCopy from "../i18n/calendar";
 import bookingsCopy from "../i18n/bookings";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill, formatDate, formatMoney, monthNames } from "../i18n/lib/format";
+import { fill, formatDate, formatMoney } from "../i18n/lib/format";
 import { bookingStatusName, providerTypeName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 
@@ -77,7 +78,6 @@ function speciesName(value, t, lang) {
 }
 
 const VIEWS = ["week", "day"];
-const JUMP = "rounded-lg border-2 border-[#FFD9B3] bg-white px-2 py-1.5 text-sm font-semibold text-[#7A6254] first-letter:uppercase";
 
 function isPhoneWidth() {
   return typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -237,8 +237,6 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
     });
   };
 
-  const thisYear = new Date().getFullYear();
-  const years = [...new Set([anchor.getFullYear(), ...Array.from({ length: 14 }, (_, i) => thisYear + 3 - i)])].sort((a, b) => b - a);
   const jump = (year, month) => {
     const now = new Date();
     // This month opens on today, any other one on its first day.
@@ -312,32 +310,7 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
             ))}
           </div>
           {/* Straight to a month, without going week by week. */}
-          <div className="flex items-center gap-1">
-            <select
-              aria-label={t.month}
-              value={anchor.getMonth()}
-              onChange={(e) => jump(anchor.getFullYear(), Number(e.target.value))}
-              className={JUMP}
-            >
-              {monthNames(lang).map((name, month) => (
-                <option key={name} value={month}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label={t.year}
-              value={anchor.getFullYear()}
-              onChange={(e) => jump(Number(e.target.value), anchor.getMonth())}
-              className={JUMP}
-            >
-              {years.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-          </div>
+          <MonthYearPicker anchor={anchor} lang={lang} t={t} onJump={jump} />
           {/* Previous / Today / Next stay together when the toolbar wraps on a phone. */}
           <div className="flex items-center gap-2">
             <button
