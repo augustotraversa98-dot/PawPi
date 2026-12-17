@@ -30,12 +30,15 @@ beforeEach(() => {
   vi.stubEnv("CARTESIA_AGENT_ID", "agent-12345678");
   vi.stubEnv("CARTESIA_VOICE_ID_ES", "voice-es-123456");
   vi.stubEnv("CARTESIA_AGENT_MODEL", "cartesia-model-1");
-  auth.mockResolvedValue({ user: { id: 11 } });
+  auth.mockResolvedValue({ user: { id: 11, name: "Pedro" } });
   resolveUserId.mockResolvedValue(7);
   resolvePetLogOwner.mockResolvedValue({ ownerUserId: 9, isOwner: false, role: "family" });
   enforceRateLimit.mockResolvedValue(null);
-  sql.mockImplementation(async () => []);
-  upstream = vi.fn(async () => ({ ok: true, json: async () => ({ token: "tok_secret_value" }) }));
+  sql.mockImplementation(async () => [{ name: "Mango" }]);
+  upstream = vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ token: "tok_secret_value", url: "wss://example/ws", call_id: "call_abc123" }),
+  }));
   vi.stubGlobal("fetch", upstream);
   logs = ["log", "info", "warn", "error"].map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
 });
@@ -45,13 +48,13 @@ afterEach(() => {
 });
 
 describe("POST /api/smart-entry/voice-agent/session", () => {
-  it("hands back the websocket and a short-lived token, and logs neither", async () => {
+  it("hands back the websocket, the token and the call id, and logs none of them", async () => {
     const res = await POST(post());
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      url: "wss://api.cartesia.ai/v1/agents/websocket/agent-12345678?cartesia_version=2026-08-14",
+      url: "wss://example/ws",
       token: "tok_secret_value",
-      expiresIn: 300,
+      callId: "call_abc123",
     });
     expect(enforceRateLimit.mock.calls.map(([b]) => b)).toEqual([
       "voice_agent_session",
@@ -61,10 +64,19 @@ describe("POST /api/smart-entry/voice-agent/session", () => {
     for (const spy of logs) for (const call of spy.mock.calls) expect(call.join(" ")).not.toContain("tok_secret_value");
   });
 
-  it("the API key never reaches the phone", async () => {
+  it("the API key never reaches the phone, and the session carries the owner's and pet's first names", async () => {
     const body = await (await POST(post())).text();
     expect(body).not.toContain("key");
-    expect(JSON.parse(upstream.mock.calls[0][1].body)).toEqual({ grants: { agent: true }, expires_in: 300 });
+    const [url, init] = upstream.mock.calls[0];
+    expect(url).toBe("https://api.cartesia.ai/v1/agents/websocket/agent-12345678/sessions");
+    expect(init.headers.authorization).toBe("Bearer key");
+    expect(JSON.parse(init.body)).toEqual({ dynamic_variables: { ownerName: "Pedro", petName: "Mango" } });
+  });
+
+  it("reads only the pet's name, never the rest of the record", async () => {
+    await POST(post());
+    const [query] = sql.mock.calls[0];
+    expect(query.join("?")).toContain("SELECT name FROM pets");
   });
 
   it.each([
