@@ -95,3 +95,14 @@ test("tapping the image also opens the detail", () => {
   fireEvent.press(getByTestId("business-post-photo"));
   expect(onPress).toHaveBeenCalledTimes(1);
 });
+
+// R6-2: the photo is the button's only child, so it needs a name of its own — otherwise a screen
+// reader announces a bare "button". (The copy itself, EN + ES, is covered by the locale guards.)
+test("the photo button is named for screen readers", () => {
+  const { getByTestId } = render(
+    <BusinessPostCard post={imagePost} onPress={jest.fn()} />,
+  );
+  const photo = getByTestId("business-post-photo");
+  expect(photo.props.accessibilityRole).toBe("imagebutton");
+  expect(photo.props.accessibilityLabel).toBe("feed.businessPhotoA11y");
+});

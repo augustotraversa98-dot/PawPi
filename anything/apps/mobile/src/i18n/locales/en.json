@@ -624,7 +624,9 @@
         "notReadTitle": "Saved to Documents",
         "notRead": "PawPi didn't read this file, and it wasn't sent to Anthropic. You can add records by hand. To change this, turn on “Let PawPi read my documents” in Settings.",
         "done": "Done",
-        "loadSampleDev": "Load sample (dev)"
+        "loadSampleDev": "Load sample (dev)",
+        "previewPhotoA11y": "Paperwork photo you chose",
+        "previewChangeHint": "Tap to choose a different photo or file"
       },
       "addForm": {
         "allergyTitle": "Add allergy",
@@ -2290,7 +2292,9 @@
       "postDetailTitle": "Post",
       "closeImage": "Close image",
       "emptyTitle": "No posts yet",
-      "emptyBody": "This business's posts will appear here."
+      "emptyBody": "This business's posts will appear here.",
+      "photoViewerA11y": "Photo, full screen",
+      "photoViewerHint": "Tap to close"
     }
   },
   "telehealth": {
@@ -3380,7 +3384,8 @@
       "placeholder": "Leave a bark for {{name}}…",
       "placeholder_pet": "Leave a comment for {{name}}…",
       "placeholder_cat": "Leave a meow for {{name}}…"
-    }
+    },
+    "businessPhotoA11y": "Photo from {{name}}"
   },
   "forum": {
     "title": "Discussion",
@@ -8342,5 +8347,9 @@
       "provider_post_comment": "comment",
       "other": "content"
     }
+  },
+  "momentsGrid": {
+    "photoA11y": "Photo moment {{index}} of {{total}}",
+    "videoA11y": "Video moment {{index}} of {{total}}"
   }
 }

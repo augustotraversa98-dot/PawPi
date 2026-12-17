@@ -621,6 +621,9 @@ export default function ProviderPostScreen() {
             </PressableScale>
             <TouchableOpacity
               accessibilityRole="button"
+              // Full-screen photo with nothing but the image inside: name it and say what a tap does.
+              accessibilityLabel={t("storefront.social.photoViewerA11y")}
+              accessibilityHint={t("storefront.social.photoViewerHint")}
               activeOpacity={1}
               onPress={() => setViewerUri(null)}
               style={{ width: "100%", height: "100%", justifyContent: "center" }}

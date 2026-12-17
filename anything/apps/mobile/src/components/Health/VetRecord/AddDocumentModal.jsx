@@ -542,6 +542,10 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       <TouchableOpacity
         accessibilityRole="button"
         testID="pick-document-photo"
+        // With a photo chosen the preview has no text, so name it and say that a tap re-opens
+        // the chooser. The PDF and empty states read their own visible label.
+        accessibilityLabel={fileUri && !isPdf ? t("health.vetRecord.addDoc.previewPhotoA11y") : undefined}
+        accessibilityHint={t("health.vetRecord.addDoc.previewChangeHint")}
         onPress={openPicker}
         activeOpacity={0.9}
         style={{

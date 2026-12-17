@@ -17,6 +17,12 @@ jest.mock("expo-image", () => {
   return { Image: (props) => <View {...props} /> };
 });
 
+let mockLang = "en";
+jest.mock("react-i18next", () => ({
+  useTranslation: () =>
+    require("@/i18n/testMock").makeReactI18nextMock(mockLang).useTranslation(),
+}));
+
 const MOMENTS = [
   { id: 1, imageUri: "https://x/a.jpg", post: { id: 1 }, badge: { icon: null, count: 2 } },
   { id: 2, imageUri: null, body: "text only", post: { id: 2 } },
@@ -88,4 +94,35 @@ test("a video moment with no poster still shows a play tile", () => {
   expect(queryByTestId("moments-grid-image")).toBeNull();
   expect(getByTestId("moments-grid-video-placeholder")).toBeTruthy();
   expect(getByTestId("moments-grid-video-mark")).toBeTruthy();
+});
+
+// R6-2 screen-reader names: a photo or video tile has no text of its own, so without a label
+// VoiceOver/TalkBack only says "button". Text tiles keep no label — they read their own body.
+describe("screen-reader names for the tiles", () => {
+  const GRID = [
+    { id: 1, imageUri: "https://x/a.jpg", post: { id: 1 } },
+    { id: 2, imageUri: "https://x/poster.jpg", isVideo: true, post: { id: 2 } },
+    { id: 3, imageUri: null, body: "text only", post: { id: 3 } },
+  ];
+
+  afterEach(() => {
+    mockLang = "en";
+  });
+
+  test("English: photo and video tiles are named with their position", () => {
+    const { getByRole, getByText } = render(
+      <MomentsGrid moments={GRID} tileTestID="tile" />,
+    );
+    expect(getByRole("imagebutton", { name: "Photo moment 1 of 3" })).toBeTruthy();
+    expect(getByRole("imagebutton", { name: "Video moment 2 of 3" })).toBeTruthy();
+    // The text tile reads its own preview instead of a label.
+    expect(getByText("text only")).toBeTruthy();
+  });
+
+  test("Spanish: the same tiles are named in Spanish", () => {
+    mockLang = "es";
+    const { getByRole } = render(<MomentsGrid moments={GRID} tileTestID="tile" />);
+    expect(getByRole("imagebutton", { name: "Momento con foto 1 de 3" })).toBeTruthy();
+    expect(getByRole("imagebutton", { name: "Momento en video 2 de 3" })).toBeTruthy();
+  });
 });
