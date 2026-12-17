@@ -468,6 +468,7 @@ function NotificationToggles({ onTurnOn }) {
     { key: "owner_walk_requests", label: t("notifPrefs.ownerWalkRequests"), hint: t("notifPrefs.ownerWalkRequestsHint") },
     { key: "owner_lost_alerts", label: t("notifPrefs.ownerLostAlerts"), hint: t("notifPrefs.ownerLostAlertsHint") },
     { key: "owner_reports", label: t("notifPrefs.ownerReports"), hint: t("notifPrefs.ownerReportsHint") },
+    { key: "owner_records", label: t("notifPrefs.ownerRecords"), hint: t("notifPrefs.ownerRecordsHint") },
     // promotional (opt-in, default OFF)
     {
       key: "weekly_digest_push",

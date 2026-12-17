@@ -30,6 +30,8 @@ const MACHINE_AUTH = new Set([
   "internal/grafana-alert/route.js",
   "payments/webhooks/mercadopago/route.js",
   "payments/webhooks/binance/route.js",
+  // The mail vendor's delivery, signed with EMAIL_INBOUND_SECRET: a 401 here means the signature, never a session.
+  "email/inbound/route.js",
 ]);
 // The sign-in bridge: 401 is part of its protocol and the client never treats it as expiry.
 const AUTH_BRIDGE = new Set(["auth/token/route.js", "auth/expo-web-success/route.js"]);

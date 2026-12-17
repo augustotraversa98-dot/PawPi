@@ -711,6 +711,35 @@
         "fNotes": "Notas",
         "fDiagnosedDate": "Diagnosticado",
         "sampleBannerDev": "EJEMPLO — vista previa dev. Son registros de muestra, no leídos de un archivo real."
+      },
+      "inbox": {
+        "title_one": "{{count}} documento listo para revisar",
+        "title_other": "{{count}} documentos listos para revisar",
+        "body": "Los leímos y anotamos lo que dicen. No entra nada en la historia hasta que lo aceptes.",
+        "open": "Revisar {{name}}",
+        "records_one": "{{count}} registro encontrado",
+        "records_other": "{{count}} registros encontrados",
+        "openError": "No pudimos abrirlo. Probá de nuevo en un momento.",
+        "notReadYet": "Llegó por mail — abrilo para que lo leamos",
+        "readingOffTitle": "La lectura está desactivada",
+        "readingOff": "El archivo está guardado en Documentos. Volvé a activar la lectura de documentos en Ajustes para que PawPi lo lea."
+      },
+      "several": {
+        "button": "Agregar varios documentos",
+        "progress": "Agregando {{done}} de {{total}}…",
+        "someFailed_one": "No pudimos agregar {{count}} archivo. El resto quedó guardado.",
+        "someFailed_other": "No pudimos agregar {{count}} archivos. El resto quedó guardado."
+      },
+      "forwarding": {
+        "title": "Mandá los registros de {{name}} acá",
+        "body": "Dale esta dirección a la veterinaria, o reenviale su mail. Lo que llegue te espera acá para que lo revises.",
+        "copy": "Copiar dirección",
+        "copied": "Copiada",
+        "change": "Dirección nueva",
+        "changeTitle": "¿Usar una dirección nueva?",
+        "changeBody": "La dirección actual deja de funcionar al instante, así que lo que manden después no va a llegar. Vas a tener que darle la nueva a la veterinaria.",
+        "changeConfirm": "Cambiarla",
+        "changeError": "No pudimos cambiar la dirección. Probá de nuevo en un momento."
       }
     },
     "trackerSoon": "Pronto",
@@ -1682,7 +1711,9 @@
     "systemTitle": "PawPi",
     "foodRecallTitle": "Alerta de retiro de alimento",
     "lostAlertTitle": "Alerta de mascota perdida",
-    "lostSightingTitle": "Alguien vio a tu mascota"
+    "lostSightingTitle": "Alguien vio a tu mascota",
+    "record_import_readyTitle": "Un documento listo para revisar 📄",
+    "record_import_readyFallback": "Leímos un documento que nos mandaste. Revisalo y agregá lo que esté bien."
   },
   "map": {
     "setOnMap": "Marcar ubicación en el mapa",
@@ -2854,7 +2885,9 @@
     "quietFrom": "Desde",
     "quietUntil": "Hasta",
     "ownerReports": "Tus reportes",
-    "ownerReportsHint": "Novedades sobre algo que reportaste, y cuando eliminamos algo que publicaste."
+    "ownerReportsHint": "Novedades sobre algo que reportaste, y cuando eliminamos algo que publicaste.",
+    "ownerRecords": "Documentos que nos mandás",
+    "ownerRecordsHint": "Cuando terminamos de leer un documento que subiste o reenviaste, para que lo revises."
   },
   "onboarding": {
     "streakStarted": "🔥 Día 1 — el anillo de cuidado de {{name}} comenzó",

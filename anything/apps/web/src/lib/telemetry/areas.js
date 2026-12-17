@@ -100,6 +100,7 @@ const TOP_LEVEL_AREA = Object.freeze({
   'notification-prefs': 'notifications',
   'push-tokens': 'notifications',
   engagement: 'notifications', // reengagement / weekly digest
+  email: 'notifications', // email/inbound — a message arriving at a pet's forwarding address (0221)
   admin: 'admin',
   insights: 'admin', // insights/refresh cron (anonymous aggregates)
   internal: 'admin', // internal/grafana-alert relay

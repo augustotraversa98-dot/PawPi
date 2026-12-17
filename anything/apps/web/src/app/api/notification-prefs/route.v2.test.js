@@ -35,6 +35,7 @@ const DEFAULTS = {
   owner_lost_alerts: true,
   owner_sharing: true, // family sharing (PR 4)
   owner_reports: true, // answers to your reports + removals of your content (0207)
+  owner_records: true, // a document was read and is waiting for you to check it (0220)
   // promotional: OFF until the owner opts in
   weekly_digest_push: false,
   winback_push: false,

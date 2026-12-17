@@ -89,7 +89,7 @@ Suggested order for a full rotation (least disruptive first, most disruptive las
 | `AUTH_APPLE_ID`, `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, `AUTH_APPLE_PRIVATE_KEY`, `AUTH_APPLE_SECRET` | 4.4 |
 | `PAYMENTS_TOKEN_KEY`, `MP_CLIENT_ID`, `MP_CLIENT_SECRET`, `MP_WEBHOOK_SECRET`, `MP_REDIRECT_URI`, `BINANCE_PAY_API_KEY`, `BINANCE_PAY_API_SECRET`, `PLATFORM_COMMISSION_BPS` | 5 |
 | `CRON_SECRET`, `CRON_BASE_URL`, `CRON_TIMEOUT_MS`, `CRON_RETRIES` | 6 |
-| `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `EMAIL_PROVIDER`, `EMAIL_API_BASE_URL`, `APP_BASE_URL`, `PUBLIC_BASE_URL` | 7 |
+| `EMAIL_API_KEY`, `EMAIL_INBOUND_SECRET`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `EMAIL_PROVIDER`, `EMAIL_API_BASE_URL`, `EMAIL_INBOUND_DOMAIN`, `APP_BASE_URL`, `PUBLIC_BASE_URL` | 7 |
 | `EXPO_ACCESS_TOKEN` | 8.1 |
 | `VIDEO_API_KEY`, `VIDEO_API_SECRET`, `VIDEO_BASE_URL`, `VIDEO_PROVIDER`, `VIDEO_ROLLOUT_PCT` | 8.2 |
 | `GOOGLE_PLACES_API_KEY`, `ENRICHMENT_LLM_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ENRICHMENT_FETCH_ALLOWED_HOSTS`, `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` | 8.3 – 8.5 |
@@ -324,7 +324,19 @@ Non-secret (basis points, 500 = 5%). Listed for completeness; see section 12.
     `[email] EMAIL_API_KEY not set` and silently skips the send (nothing 500s), so a wrong rotation looks like
     "no email arrives".
   - **Verify:** request a password reset for a test account; the email arrives; Resend's Logs show `delivered`.
-- `EMAIL_FROM`, `EMAIL_REPLY_TO`, `EMAIL_PROVIDER`, `EMAIL_API_BASE_URL` are non-secret (section 12).
+- **`EMAIL_INBOUND_SECRET`** (receiving, 0221)
+  - **Issued at:** Resend dashboard → Webhooks → the endpoint for `POST /api/email/inbound`, as its signing secret
+    (`whsec_…`). Receiving also needs an **MX record** on the receiving domain — a subdomain of its own, e.g.
+    `inbox.pawpi.info`, never the sending domain — and `EMAIL_INBOUND_DOMAIN` set to that same domain.
+  - **Rotate:** roll the signing secret in Resend, set it on Railway, **Deploy**. Resend signs with both the old and
+    the new secret during a rollover and the verifier accepts any signature in the header, so nothing is dropped.
+  - **Breaks:** forwarded records stop arriving. With it unset `POST /api/email/inbound` answers 503 and the app
+    hides the address instead of showing one that leads nowhere — nothing 500s and no message is ever acted on
+    unverified.
+  - **Verify:** forward a PDF to a pet's address; the file appears in that pet's Documents and a notification says a
+    document is waiting. Resend's webhook log shows a 200.
+- `EMAIL_FROM`, `EMAIL_REPLY_TO`, `EMAIL_PROVIDER`, `EMAIL_API_BASE_URL`, `EMAIL_INBOUND_DOMAIN` are non-secret
+  (section 12).
 - **`APP_BASE_URL`** (builds reset links; **set it in production**, otherwise the link is derived from the request
   Host header, which can be forged) and **`PUBLIC_BASE_URL`** / **`AUTH_URL`** (unsubscribe link origin) are
   non-secret, but must be the real public origin `https://www.pawpi.info`. Check them after any domain change.
@@ -512,6 +524,7 @@ These are read by the code but are not credentials. They are listed so the inven
 | `MP_REDIRECT_URI`, `PLATFORM_COMMISSION_BPS` | MercadoPago return page; commission in basis points |
 | `CRON_BASE_URL`, `CRON_TIMEOUT_MS`, `CRON_RETRIES` | Cron trigger tuning (cron services) |
 | `EMAIL_FROM`, `EMAIL_REPLY_TO`, `EMAIL_PROVIDER`, `EMAIL_API_BASE_URL` | Mail identity and provider (`resend`) |
+| `EMAIL_INBOUND_DOMAIN` | The receiving domain for forwarded records (0221), e.g. `inbox.pawpi.info`. Its own MX record; never the sending domain |
 | `VIDEO_PROVIDER`, `VIDEO_BASE_URL`, `VIDEO_ROLLOUT_PCT` | Telehealth vendor config; rollout 0 – 100 (default 10) |
 | `ANTHROPIC_MODEL`, `ENRICHMENT_FETCH_ALLOWED_HOSTS` | AI model name; SSRF allow-list |
 | `CALENDAR_SYNC_PROVIDER` | Reserved for a future calendar-sync adapter selector; **not read by any code today** |

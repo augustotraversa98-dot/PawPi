@@ -1,13 +1,7 @@
-import { auth } from "@/auth";
-import sql from "@/app/api/utils/sql";
 import { withRequestContext } from "@/app/api/utils/requestContext";
-import { enforceRateLimit } from "@/app/api/utils/rateLimit";
-import { enforceAiOwnerLimit } from "@/app/api/utils/aiPayer";
-import { resolveUserId } from "@/app/api/utils/currentUser";
-import { resolvePetLogOwner } from "@/app/api/utils/petLogAccess";
 import { extractPetRecordsFromDocument } from "@/app/api/utils/enrichment/petRecords";
-import { EnrichmentNotConfiguredError, isPetExtractionConfigured } from "@/app/api/utils/enrichment/config";
-import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
+import { EnrichmentNotConfiguredError } from "@/app/api/utils/enrichment/config";
+import { prepareDocumentRead } from "@/app/api/utils/petDocumentRead";
 
 // AI-1 (night-run 2026-08-18d): POST /api/vet-record/documents/extract — read a STORED pet document
 // (photo or PDF) with Claude vision and return a PROPOSED record set. This route WRITES NOTHING —
@@ -28,62 +22,9 @@ import { refuseUnverifiedEmail } from "@/app/api/utils/emailVerification";
 // that ends BEFORE the file fetch and the vision call. Held across them, the transaction pinned a pooled connection for
 // as long as the model took (a PDF read can take tens of seconds), and past the role's 30 s idle-in-transaction timeout
 // the session was killed and the owner got a 500 instead of the proposal.
-const prepare = withRequestContext(async (request, { body }) => {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  let { petId, url, filename, mimeType, documentId } = body || {};
-  if (!petId) {
-    return Response.json({ error: "petId is required" }, { status: 400 });
-  }
-
-  const callerId = await resolveUserId(session.user.id);
-  const gate = await resolvePetLogOwner(callerId, petId);
-  if (gate.error) {
-    return Response.json({ error: gate.error }, { status: gate.status });
-  }
-  const unverified = await refuseUnverifiedEmail(session.user.id);
-  if (unverified) return unverified;
-
-  if (isPetExtractionConfigured() && body?.aiConsent !== true) {
-    return Response.json({ error: "consent_required" }, { status: 412 });
-  }
-
-  // Optional: resolve the stored file from a documentId (owner-scoped) when no url was passed.
-  if (documentId && !url) {
-    const [doc] = await sql`
-      SELECT file_url, name, document_type
-      FROM vet_documents
-      WHERE id = ${documentId}
-        AND pet_id = ${petId}
-        AND owner_user_id = ${gate.ownerUserId}
-    `;
-    if (!doc) {
-      return Response.json({ error: "Document not found" }, { status: 404 });
-    }
-    url = doc.file_url;
-    filename = filename || doc.name;
-  }
-
-  if (!url) {
-    return Response.json(
-      { error: "url or documentId is required" },
-      { status: 400 },
-    );
-  }
-
-  // Each read is a paid vision call on a file of up to 32 MB: capped per account and for everyone.
-  const limited =
-    (await enforceRateLimit("document_extract", request, { userId: callerId })) ||
-    (await enforceRateLimit("document_extract_daily", request, { userId: callerId })) ||
-    (await enforceAiOwnerLimit("document_extract", request, callerId, [petId])) ||
-    (await enforceRateLimit("document_extract_all_daily", request, { subject: "document-extract:all" }));
-  if (limited) return limited;
-
-  return { file: { url, filename, mimeType } };
-});
+//
+// The gate itself lives in utils/petDocumentRead, because vet-record/imports needs exactly the same one.
+const prepare = withRequestContext(async (request, { body }) => prepareDocumentRead(request, body));
 
 async function POST(request) {
   try {

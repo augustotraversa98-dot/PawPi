@@ -711,6 +711,35 @@
         "fNotes": "Notes",
         "fDiagnosedDate": "Diagnosed",
         "sampleBannerDev": "SAMPLE — dev preview. These are canned records, not read from a real file."
+      },
+      "inbox": {
+        "title_one": "{{count}} document ready to check",
+        "title_other": "{{count}} documents ready to check",
+        "body": "We read these and wrote down what they say. Nothing is in the history until you accept it.",
+        "open": "Check {{name}}",
+        "records_one": "{{count}} record found",
+        "records_other": "{{count}} records found",
+        "openError": "We couldn't open that one. Try again in a moment.",
+        "notReadYet": "Arrived by email — open to have it read",
+        "readingOffTitle": "Reading is switched off",
+        "readingOff": "The file is saved in Documents. Turn document reading back on in Settings to have PawPi read it."
+      },
+      "several": {
+        "button": "Add several documents",
+        "progress": "Adding {{done}} of {{total}}…",
+        "someFailed_one": "{{count}} file couldn't be added. The rest are saved.",
+        "someFailed_other": "{{count}} files couldn't be added. The rest are saved."
+      },
+      "forwarding": {
+        "title": "Email {{name}}'s records in",
+        "body": "Give this address to the clinic, or forward their email to it. What arrives waits here for you to check.",
+        "copy": "Copy address",
+        "copied": "Copied",
+        "change": "New address",
+        "changeTitle": "Use a new address?",
+        "changeBody": "The current address stops working at once, so anything sent to it after that will not arrive. You will need to give the clinic the new one.",
+        "changeConfirm": "Change it",
+        "changeError": "We couldn't change the address. Try again in a moment."
       }
     },
     "trackerSoon": "Soon",
@@ -1682,7 +1711,9 @@
     "systemTitle": "PawPi",
     "foodRecallTitle": "Food recall alert",
     "lostAlertTitle": "Lost pet alert",
-    "lostSightingTitle": "Someone saw your pet"
+    "lostSightingTitle": "Someone saw your pet",
+    "record_import_readyTitle": "A document is ready to check 📄",
+    "record_import_readyFallback": "We read a document you sent us. Check it and add what's right."
   },
   "map": {
     "setOnMap": "Set location on map",
@@ -2854,7 +2885,9 @@
     "quietFrom": "From",
     "quietUntil": "Until",
     "ownerReports": "Your reports",
-    "ownerReportsHint": "Updates on something you reported, and when we remove something you posted."
+    "ownerReportsHint": "Updates on something you reported, and when we remove something you posted.",
+    "ownerRecords": "Documents you send us",
+    "ownerRecordsHint": "When we finish reading a document you uploaded or forwarded, so you can check it."
   },
   "onboarding": {
     "streakStarted": "🔥 Day 1 — {{name}}'s care ring has begun",
