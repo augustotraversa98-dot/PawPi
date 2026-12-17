@@ -798,7 +798,7 @@ function VetNotesCard({ t, lang, notes, addNote, editNote, onWriteError, readOnl
                 )}
                 {n.appointment_id != null && (
                   <span className="rounded-full bg-[#FFF1E2] px-2 py-0.5 font-semibold text-[#B75D32]">
-                    {fill(t.notes.booking, { id: n.appointment_id })}
+                    {t.notes.booking}
                   </span>
                 )}
               </div>

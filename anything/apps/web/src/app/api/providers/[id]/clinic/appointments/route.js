@@ -27,7 +27,7 @@ async function GET(request, { params }) {
 
     const rows = await withSavepoint(
       () => sql`
-        SELECT a.id, a.patient_id, t.starts_at, coalesce(e.ends_at, a.ends_at) AS ends_at,
+        SELECT a.id, a.booking_code, a.external_number, a.patient_id, t.starts_at, coalesce(e.ends_at, a.ends_at) AS ends_at,
           coalesce((t.starts_at AT TIME ZONE pr.time_zone)::date, a.appointment_date)::text AS appointment_date,
           to_char(t.starts_at AT TIME ZONE pr.time_zone, 'HH24:MI') AS appointment_time,
           CASE WHEN a.status = 'scheduled' AND e.deleted_at IS NOT NULL THEN 'cancelled' ELSE a.status END AS status,

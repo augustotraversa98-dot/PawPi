@@ -17,7 +17,7 @@ export async function clinicInviteRequest(step, body) {
   throw error;
 }
 
-const ERRORS = ["invalid", "expired", "revoked", "used", "already_yours", "confirm_wrong", "confirm_expired", "too_many",
+const ERRORS = ["invalid", "expired", "revoked", "used", "already_yours", "confirm_wrong", "confirm_expired", "phone_wrong", "too_many",
   "species_differs", "bad_choice", "nothing_chosen", "not_sent"];
 export const clinicInviteErrorKey = (error) =>
   `clinicInvite.errors.${ERRORS.includes(error?.code) ? error.code : "generic"}`;

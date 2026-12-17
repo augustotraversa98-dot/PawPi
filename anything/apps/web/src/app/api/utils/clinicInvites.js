@@ -34,10 +34,13 @@ export function inviteKeyHash(body) {
 export const clinicInviteLink = (token) => `${publicBaseUrl()}/invitacion?lang=es#${token}`;
 
 export const newConfirmCode = () => String(randomInt(1_000_000)).padStart(6, "0");
-/** Bound to the invitation, so equal digits of two people do not share a hash. Null when it is not 6 digits. */
+/**
+ * Bound to the invitation, so equal digits of two people do not share a hash. The 6 we emailed, or the last 4 of the
+ * phone the clinic wrote to (app_clinic_invite_accept hashes them the same way). Null for anything else.
+ */
 export function hashConfirmCode(keyHash, input) {
   const digits = typeof input === "string" ? input.replace(/\s/g, "") : "";
-  return /^\d{6}$/.test(digits) ? createHash("sha256").update(`${keyHash}:${digits}`).digest("hex") : null;
+  return /^(\d{4}|\d{6})$/.test(digits) ? createHash("sha256").update(`${keyHash}:${digits}`).digest("hex") : null;
 }
 
 const ANSWERS = {
@@ -49,6 +52,8 @@ const ANSWERS = {
   confirm_email: [409, "Type the code we sent to the email the clinic has."],
   confirm_wrong: [400, "Those 6 digits aren't right."],
   confirm_expired: [410, "Those 6 digits are no longer valid. Ask for new ones."],
+  confirm_phone: [409, "Type the last 4 digits of the phone the clinic wrote to."],
+  phone_wrong: [400, "Those aren't the last 4 digits of that phone."],
   too_many: [429, "Too many codes were sent. Ask the clinic for a new invitation."],
   choose_pet: [409, "Tell us whether this is a pet you already have."],
   species_differs: [409, "That pet is a different kind of animal."],

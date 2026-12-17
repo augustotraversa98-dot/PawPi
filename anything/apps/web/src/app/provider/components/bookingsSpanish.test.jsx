@@ -165,7 +165,7 @@ describe("bookings inbox in Spanish", () => {
     inRouter(<BookingsInbox providerId={1} />);
 
     say("Reservas");
-    for (const name of ["Reserva n.º", "Fecha y hora", "Mascota", "Dueño", "A cargo", "Acciones"]) {
+    for (const name of ["Reserva", "Fecha y hora", "Mascota", "Dueño", "A cargo", "Acciones"]) {
       expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
     }
     expect(screen.getByRole("option", { name: "Solicitadas" })).toHaveValue("requested");
@@ -331,7 +331,7 @@ describe("calendar import in Spanish", () => {
 describe("chats in Spanish", () => {
   it("fills the fallbacks, dates messages and translates a refused message", () => {
     hooks.useProviderThreads = query([
-      { id: 2, owner_user_id: 5, booking_id: 7, last_message_at: new Date(2026, 0, 3, 9, 5).toISOString() },
+      { id: 2, owner_user_id: 5, booking_id: 7, booking_code: "K7QM-4RXT", last_message_at: new Date(2026, 0, 3, 9, 5).toISOString() },
     ]);
     hooks.useThreadMessages = query([]);
     hooks.useMarkThreadRead = () => mutation();
@@ -344,7 +344,7 @@ describe("chats in Spanish", () => {
     say("03/01/2026");
     say("Elegí una conversación para empezar a chatear");
     fireEvent.click(screen.getByRole("button", { name: /Dueño de mascota/ }));
-    say("Sobre la reserva #7");
+    say("Sobre la reserva K7QM-4RXT");
     fireEvent.change(screen.getByLabelText("Mensaje"), { target: { value: "Hola" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
     expect(toast.error).toHaveBeenCalledWith(

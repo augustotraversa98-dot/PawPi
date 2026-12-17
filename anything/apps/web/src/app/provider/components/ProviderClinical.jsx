@@ -550,7 +550,7 @@ function BookingList({ id, bookings, t, lang }) {
           className="flex flex-col gap-0.5 rounded-xl px-3 py-2 hover:bg-[#FFF7EF] md:flex-row md:items-center md:gap-3"
         >
           <span className="text-sm font-semibold text-[#3B241B] md:w-44">
-            {when ? formatDateTime(when, lang, { timeZone: PANEL_TIME_ZONE }) : fill(t.bookingList.number, { id: b.id })}
+            {when ? formatDateTime(when, lang, { timeZone: PANEL_TIME_ZONE }) : fill(t.bookingList.number, { id: b.booking_code })}
           </span>
           <span className="min-w-0 flex-1 text-sm text-[#7A6254]">
             {[b.service_name, status && bookingStatusName(status, lang)].filter(Boolean).join(" · ")}

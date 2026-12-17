@@ -2,7 +2,7 @@
 // messages from here too.
 
 // The product's name.
-export const SAME_IN_BOTH = ["fromPawpi"];
+export const SAME_IN_BOTH = ["fromPawpi", "origins.pawpi_web", "origins.pawpi_app", "origins.pawpi_claude", "origins.pawpi_chatgpt"];
 
 export default {
   en: {
@@ -10,7 +10,7 @@ export default {
     subtitle: "Incoming appointments from pet owners",
     calendarView: "Calendar view",
     searchAria: "Search bookings",
-    searchPlaceholder: "Search pet, owner, ID number, email, #id",
+    searchPlaceholder: "Search pet, owner, ID number, email, code",
     sortLabel: "Sort",
     sortAria: "Sort bookings",
     sort: {
@@ -41,11 +41,11 @@ export default {
     loadError: "Couldn't load bookings",
     tryAgain: "Please try again.",
     noMatchTitle: "No matching bookings",
-    noMatchBody: "Try a different pet, owner, ID number, email, service, or booking number.",
+    noMatchBody: "Try a different pet, owner, ID number, email, service, or booking code.",
     emptyTitle: "No bookings yet",
     emptyBody: "When a pet owner books with you, it will appear here.",
     columns: {
-      ref: "Booking #",
+      ref: "Booking",
       when: "Date & time",
       pet: "Pet",
       owner: "Owner",
@@ -57,6 +57,8 @@ export default {
     },
     imported: "Imported",
     fromPawpi: "PawPi",
+    origins: { pawpi_web: "PawPi web", pawpi_app: "PawPi app", pawpi_claude: "Claude", pawpi_chatgpt: "ChatGPT" },
+    oldNumber: "was {number}",
     noTime: "No time",
     noData: "Not given",
     unknown: "Unknown",
@@ -151,7 +153,7 @@ export default {
     subtitle: "Turnos que piden los dueños de mascotas",
     calendarView: "Ver calendario",
     searchAria: "Buscar reservas",
-    searchPlaceholder: "Buscá por mascota, dueño, DNI, email o #id",
+    searchPlaceholder: "Buscá por mascota, dueño, DNI, email o código",
     sortLabel: "Orden",
     sortAria: "Ordenar reservas",
     sort: {
@@ -180,11 +182,11 @@ export default {
     loadError: "No pudimos cargar las reservas",
     tryAgain: "Probá de nuevo.",
     noMatchTitle: "No hay reservas que coincidan",
-    noMatchBody: "Probá con otra mascota, otro dueño, otro DNI, email, servicio o número de reserva.",
+    noMatchBody: "Probá con otra mascota, otro dueño, otro DNI, email, servicio o código de reserva.",
     emptyTitle: "Todavía no hay reservas",
     emptyBody: "Cuando alguien reserve en tu negocio, va a aparecer acá.",
     columns: {
-      ref: "Reserva n.º",
+      ref: "Reserva",
       when: "Fecha y hora",
       pet: "Mascota",
       owner: "Dueño",
@@ -196,6 +198,8 @@ export default {
     },
     imported: "Importada",
     fromPawpi: "PawPi",
+    origins: { pawpi_web: "PawPi web", pawpi_app: "PawPi app", pawpi_claude: "Claude", pawpi_chatgpt: "ChatGPT" },
+    oldNumber: "antes {number}",
     noTime: "Sin hora",
     noData: "Sin dato",
     unknown: "Desconocido",

@@ -89,6 +89,21 @@ it("checks the mailbox when the account uses another email", async () => {
   expect(sent(2)[1]).toEqual({ code: CODE, choices: {}, confirm: "123456" });
 });
 
+it("invited by WhatsApp, asks for the end of the phone", async () => {
+  global.fetch
+    .mockResolvedValueOnce(answer(200, { invite: invite({ needs_phone_digits: true, email_hint: null }) }))
+    .mockResolvedValueOnce(answer(400, { code: "clinic_invite_phone_wrong" }))
+    .mockResolvedValueOnce(answer(200, done));
+  open(<ClinicInviteScreen />);
+  fireEvent.changeText(await screen.findByTestId("clinic-invite-phone-digits"), "12-345");
+  fireEvent.press(screen.getByTestId("clinic-invite-accept"));
+  await screen.findByText("clinicInvite.errors.phone_wrong");
+  fireEvent.press(screen.getByTestId("clinic-invite-accept"));
+  await screen.findByTestId("clinic-invite-done");
+  expect(sent(1)).toEqual(["/api/clinic-invites/accept", { code: CODE, choices: {}, confirm: "1234" }]);
+  expect(screen.queryByTestId("clinic-invite-send-digits")).toBeNull();
+});
+
 it("says why an invitation cannot be used", async () => {
   global.fetch.mockResolvedValueOnce(answer(410, { code: "clinic_invite_expired" }));
   open(<ClinicInviteScreen />);

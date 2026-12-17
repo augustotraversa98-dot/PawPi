@@ -354,21 +354,18 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
 
   const columns = useMemo(
     () => [
-      // The booking number — reuses vet_appointments.id, matching the existing
-      // "Booking #<id>" convention (chats, pet record). Visible + searchable.
-      columnHelper.accessor((row) => row.id, {
+      // The booking's code (0219), random so that one can't be guessed from another, and where it came from. An
+      // imported one also shows the number it had in the previous system. Both are searchable.
+      columnHelper.accessor((row) => row.booking_code, {
         id: "ref",
         header: t.columns.ref,
         cell: (info) => (
           <span className="whitespace-nowrap font-semibold text-[#7A6254]">
-            {info.row.original.imported ? (
-              t.imported
-            ) : (
-              <>
-                {`#${info.getValue()}`}
-                <span className="block text-xs font-normal">{t.fromPawpi}</span>
-              </>
-            )}
+            {info.getValue()}
+            <span className="block text-xs font-normal">
+              {info.row.original.imported ? t.imported : (t.origins[info.row.original.origin] ?? t.fromPawpi)}
+              {info.row.original.external_number ? ` · ${fill(t.oldNumber, { number: info.row.original.external_number })}` : ""}
+            </span>
           </span>
         ),
       }),

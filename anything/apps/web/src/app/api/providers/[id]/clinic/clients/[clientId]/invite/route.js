@@ -6,6 +6,7 @@ import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContex
 import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { sendEmail } from "@/app/api/utils/email";
 import { vetOwnerInviteEmail } from "@/app/api/utils/email/templates/vetOwnerInvite";
+import { whatsappLink, whatsappNumber, whatsappText } from "@/lib/whatsapp";
 import {
   CLINIC_INVITE_DAYS,
   clinicInviteLink,
@@ -15,16 +16,19 @@ import {
   optOutUrl,
 } from "@/app/api/utils/clinicInvites";
 
-// Inviting one client of the clinic to PawPi by email (migration 0215).
-//   POST    send the invitation, or send it again: the earlier link and code stop working
+// Inviting one client of the clinic to PawPi (migrations 0215, 0219).
+//   POST    by email: send the invitation, or send it again: the earlier link and code stop working. The answer never
+//           carries the link or the code: only the mailbox on file receives them.
+//           { channel: "whatsapp" }: answer with the chat to open, its message written. The clinic sends it from its own
+//           WhatsApp, so whoever does it sees the link; the owner still has to type the end of the phone to accept.
 //   DELETE  cancel it
-// Any active staff, like the rest of the client file. The answer never carries the link or the code: only the mailbox
-// on file receives them.
+// Any active staff, like the rest of the client file.
 
 const REFUSALS = {
   forbidden: [403, "You can't invite clients of this business."],
   client_not_found: [404, "Client not found"],
   no_email: [400, "This client has no valid email. Add one first."],
+  no_phone: [400, "We can't write to this phone. Add the area code."],
   opted_out: [409, "This person asked not to receive invitations."],
   too_many: [429, "This client already got three invitations this week."],
   check_pets: [409, "Check that all these pets belong to this client first."],
@@ -69,6 +73,33 @@ const joinedByNameOnly = async ({ providerId, clientId }) =>
 const firstWord = (name) => String(name ?? "").trim().split(/\s+/)[0] || undefined;
 const count = (n, one, many) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
 
+async function inviteByWhatsapp({ providerId, clientId }) {
+  const [client] = await sql`
+    SELECT phone FROM clinic_clients WHERE id = ${clientId} AND provider_id = ${providerId} AND deleted_at IS NULL`;
+  if (!client) return refuse("client_not_found");
+  const number = whatsappNumber(client.phone);
+  if (!number) return refuse("no_phone");
+  const secret = newClinicInvite();
+  const [{ invite }] = await withSavepoint(
+    () => sql`
+      SELECT app_clinic_invite_create(${providerId}, ${clientId}, ${secret.codeHash}, ${secret.tokenHash},
+                                      ${CLINIC_INVITE_DAYS}, ${number.slice(-4)}) AS invite`,
+  );
+  if (invite.result !== "ok") return refuse(invite.result);
+  const text = whatsappText.invite({
+    client: invite.client_name,
+    clinic: invite.clinic_name,
+    pets: invite.pets.map((p) => p.name),
+    link: clinicInviteLink(secret.token),
+    code: secret.code,
+    expiresOn: invite.expires_at,
+  });
+  return Response.json(
+    { invite: { pets: invite.pets, expires_at: invite.expires_at }, whatsapp: whatsappLink(number, text) },
+    { status: 201, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
 async function POST(request, { params }) {
   try {
     const a = await authorize(params);
@@ -78,6 +109,7 @@ async function POST(request, { params }) {
     // email, so such a client needs somebody at the clinic to have looked at the list of pets first.
     const body = (await request.json().catch(() => null)) ?? {};
     if (body.petsChecked !== true && (await joinedByNameOnly(a))) return refuse("check_pets");
+    if (body.channel === "whatsapp") return await inviteByWhatsapp(a);
 
     const secret = newClinicInvite();
     const [{ invite }] = await withSavepoint(

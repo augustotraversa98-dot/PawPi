@@ -78,6 +78,7 @@ export const IMPORT_FIELDS = Object.freeze([
   "treatment.lot",
   "treatment.notes",
   "treatment.internal_notes",
+  "appointment.number",
   "appointment.date",
   "appointment.time",
   "appointment.duration",
@@ -139,6 +140,8 @@ const HEADERS = {
   "treatment.lot": ["lote", "partida", "serie", "lot", "batch"],
   "treatment.notes": ["observaciones vacuna", "notas vacuna", "treatment notes"],
   "treatment.internal_notes": ["notas internas vacuna", "observaciones internas vacuna"],
+  "appointment.number": ["nro turno", "n turno", "no turno", "numero turno", "numero de turno", "id turno", "codigo turno", "nro reserva", "n reserva",
+    "numero de reserva", "codigo de reserva", "id reserva", "appointment number", "appointment id", "booking number", "booking id"],
   "appointment.date": ["fecha turno", "fecha del turno", "fecha cita", "turno", "fecha y hora", "fecha hora", "appointment date", "appointment"],
   "appointment.time": ["hora", "hora turno", "hora del turno", "horario", "hora cita", "hora inicio", "time", "appointment time"],
   "appointment.duration": ["duracion", "duracion turno", "duracion min", "minutos", "duration"],
@@ -791,6 +794,7 @@ export function buildDraft(row = {}, mapping = {}, now = null) {
     const written = time ?? timeInDate(rawDate);
     const words = written || issue ? { time: written, detail: record?.detail } : timeInWords(record?.detail);
     appointment = {
+      number: take("appointment.number")?.slice(0, 60) ?? null,
       date: appointmentDate,
       time: words.time,
       minutes: minutes >= 5 && minutes <= 720 ? minutes : null,
