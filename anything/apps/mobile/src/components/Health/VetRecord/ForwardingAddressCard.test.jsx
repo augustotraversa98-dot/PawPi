@@ -68,6 +68,14 @@ test("copying it is one tap and says it worked", async () => {
   await waitFor(() => expect(getByText("Copied")).toBeTruthy());
 });
 
+test("tapping the address itself copies it, not just the button", async () => {
+  const { getByTestId, getByText } = render(<ForwardingAddressCard petId={3} petName="Buddy" />);
+  fireEvent.press(getByTestId("forwarding-address-value"));
+
+  await waitFor(() => expect(mockCopy).toHaveBeenCalledWith(ADDRESS));
+  await waitFor(() => expect(getByText("Copied")).toBeTruthy());
+});
+
 test("a new address is asked about first, because the old one stops working at once", async () => {
   const { getByTestId } = render(<ForwardingAddressCard petId={3} petName="Buddy" />);
   fireEvent.press(getByTestId("forwarding-address-change"));
