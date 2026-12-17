@@ -6,12 +6,18 @@ import { withRequestContext } from "@/app/api/utils/requestContext";
 import { clinicUnavailableResponse, isMissingClinicTable } from "@/app/api/utils/clinicFile";
 import { optionsFor, whenOf } from "@/app/api/utils/clinicImportMatch";
 import { clinicNow, loadClinic, writeImportRows } from "@/app/api/utils/clinicImportWrite";
+import { rebuildRows } from "@/app/api/utils/clinicImportRun";
 
 // The rows of an import that could not be saved, and the answer that saves one.
 //
-//   GET    the first 100 of them, each with why, and for a row that fits two ("which Coco?") the ones to choose from.
+//   GET    ?doubts=1  the rows of a file not yet saved that have something to check, each with its own cells.
+//   GET              the first 100 rows that could NOT be saved, each with why, and for a row that fits two
+//                    ("which Coco?") the ones to choose from.
 //   POST { row_id, patient_id | client_id | is_new: true }   a person says who it is, and the row is written.
 //   POST { answers: [ …the same, one per row… ] }            every answer of a screenful, written in ONE transaction.
+//   PATCH { row_id, raw: { "Fecha": "20/03/2024" } }         a cell corrected where the vet is reading it, before
+//                                                           anything is saved. The row is read again from its own
+//                                                           `raw`, so a typo is fixed here instead of in the file.
 //
 // The importer never chooses between two animals: joining two histories is worse than asking. This is where it asks.
 // It asks as little as it can: a namesake whose dates settle it (clinicImportMatch.onThatDay) never reaches here, and
@@ -49,12 +55,37 @@ async function authorize(params) {
 
 const withSpecies = (row) => row.parsed?.patient && { ...row.parsed.patient, species_key: row.proposed?.species_key ?? null };
 
-async function GET(_request, { params }) {
+async function GET(request, { params }) {
   try {
     const a = await authorize(params);
     if (a.response) return a.response;
     const { providerId, importId } = a;
+    const wantsDoubts = new URL(request.url).searchParams.get("doubts") === "1";
     try {
+      // What the vet is reading before they say yes: the rows behind "6 cosas para revisar en 4 filas", with the cells
+      // the file wrote, so the thing to check is in front of them and can be corrected without touching the file.
+      if (wantsDoubts) {
+        const doubted = await sql`
+          SELECT id, row_number, raw, issues, status, count(*) OVER ()::int AS total
+          FROM clinic_import_rows
+          WHERE import_id = ${importId} AND provider_id = ${providerId} AND status IN ('flagged', 'empty')
+          ORDER BY row_number LIMIT ${LIMIT}`;
+        return Response.json({
+          total: doubted[0]?.total ?? 0,
+          rows: doubted.map(({ id, row_number, raw, issues, status }) => ({
+            id,
+            row: row_number,
+            sheet: raw?.Hoja ?? null,
+            empty: status === "empty",
+            issues: (issues ?? []).map(({ code, field }) => ({ code, field: field ?? null })),
+            cells: Object.fromEntries(
+              Object.entries(raw ?? {})
+                .filter(([header]) => header !== "Hoja")
+                .map(([header, value]) => [header, value === null || value === undefined ? "" : String(value)]),
+            ),
+          })),
+        });
+      }
       const rows = await sql`
         SELECT id, row_number, raw->>'Hoja' AS sheet, parsed, proposed, issues, count(*) OVER ()::int AS total
         FROM clinic_import_rows
@@ -156,7 +187,83 @@ async function POST(request, { params }) {
   }
 }
 
+
+/** The cells of one row as the vet corrected them: headers of that file, short values, nothing else. */
+function cleanCells(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const out = {};
+  for (const [header, cell] of Object.entries(value).slice(0, 60)) {
+    if (typeof header !== "string" || header.length > 200 || header === "Hoja") return null;
+    if (cell !== null && typeof cell !== "string" && typeof cell !== "number") return null;
+    out[header] = cell === null ? "" : String(cell).slice(0, 2000);
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
+ * A cell corrected on the screen where the vet is reading it: "fallecido 1/13/2023" that no month has, a name typed
+ * into the wrong column. Fixing it in their own file and uploading it again is what we are trying to spare them.
+ *
+ * Only before anything of the file is saved. Afterwards the row is already in the clinic's records, and the records
+ * are where it is corrected.
+ */
+async function PATCH(request, { params }) {
+  try {
+    const a = await authorize(params);
+    if (a.response) return a.response;
+    const { providerId, importId } = a;
+    const body = await request.json().catch(() => ({}));
+    const rowId = Number.isInteger(body.row_id) && body.row_id > 0 ? body.row_id : null;
+    const cells = cleanCells(body.raw);
+    if (!rowId || !cells) {
+      return Response.json({ error: "cells_invalid", code: "cells_invalid" }, { status: 400 });
+    }
+    try {
+      const found = await sql`
+        SELECT status, mapping, counts FROM clinic_imports
+        WHERE id = ${importId} AND provider_id = ${providerId} LIMIT 1`;
+      if (found.length === 0) {
+        return Response.json({ error: "import_not_found", code: "import_not_found" }, { status: 404 });
+      }
+      if (found[0].status !== "review") {
+        return Response.json(
+          { error: "This import has already been applied. Undo it first.", code: "import_committed" },
+          { status: 409 },
+        );
+      }
+      const changed = await sql`
+        UPDATE clinic_import_rows SET raw = raw || (${JSON.stringify(cells)}::text)::jsonb, updated_at = now()
+        WHERE id = ${rowId} AND import_id = ${importId} AND provider_id = ${providerId}
+          AND status NOT IN ('imported', 'skipped')
+        RETURNING id`;
+      if (changed.length === 0) {
+        return Response.json({ error: "row_not_found", code: "row_not_found" }, { status: 404 });
+      }
+      // The whole file is read again from what its lines said, exactly as a corrected column is: one cell can change
+      // how many people the file brings, and the vet is about to approve that number.
+      const now = await clinicNow(providerId);
+      const summary = {
+        ...(await rebuildRows(providerId, importId, found[0].mapping ?? {}, now)),
+        skipped_sheets: found[0].counts?.skipped_sheets ?? [],
+      };
+      const updated = await sql`
+        UPDATE clinic_imports SET counts = (${JSON.stringify(summary)}::text)::jsonb, updated_at = now()
+        WHERE id = ${importId} AND provider_id = ${providerId}
+        RETURNING *`;
+      return Response.json({ import: updated[0], summary });
+    } catch (e) {
+      if (isMissingClinicTable(e)) return clinicUnavailableResponse();
+      throw e;
+    }
+  } catch (error) {
+    if (error.status === 403) return Response.json({ error: error.message }, { status: 403 });
+    console.error("[PATCH /api/providers/[id]/clinic/imports/[importId]/rows] Error:", error.message);
+    return Response.json({ error: "Failed to save the cell" }, { status: 500 });
+  }
+}
+
 // RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md).
 const wrappedGET = withRequestContext(GET);
 const wrappedPOST = withRequestContext(POST);
-export { wrappedGET as GET, wrappedPOST as POST };
+const wrappedPATCH = withRequestContext(PATCH);
+export { wrappedGET as GET, wrappedPOST as POST, wrappedPATCH as PATCH };

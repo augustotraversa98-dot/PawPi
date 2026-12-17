@@ -733,6 +733,44 @@ describe('editing a client or a patient the import created', () => {
   });
 });
 
+describe('the rows with something to check', () => {
+  it('shows them with their own cells, and a corrected cell re-reads the file', async () => {
+    // A date no month has: the row is kept and flagged, never guessed at.
+    const { id } = await read(
+      'Propietario,DNI,Mascota,Fecha consulta,Motivo\n' +
+        'Ana Ruiz,30111222,Mango,31/02/2024,Control\n' +
+        'Beto Sosa,30111333,Luna,10/04/2024,Vacuna\n',
+    );
+    const doubts = async () =>
+      (await api.request(`/providers/${PROVIDER_ID}/clinic/imports/${id}/rows?doubts=1`)).json();
+    const first = await doubts();
+    expect(first.total).toBe(1);
+    expect(first.rows[0]).toMatchObject({ row: 2, empty: false });
+    expect(first.rows[0].cells).toMatchObject({ Mascota: 'Mango', 'Fecha consulta': '31/02/2024' });
+    expect(first.rows[0].issues.map((one: any) => one.code)).toContain('date_unreadable');
+
+    const fixed = await patch(`/imports/${id}/rows`, { row_id: first.rows[0].id, raw: { 'Fecha consulta': '28/02/2024' } });
+    expect(fixed.status).toBe(200);
+    // The whole file is read again, so the visit the corrected row now holds is in the numbers the vet approves.
+    expect((await fixed.json()).summary).toMatchObject({ visits: 2, flagged: 0 });
+    expect((await doubts()).total).toBe(0);
+
+    await save(id);
+    expect((await raw`select visit_date::text from clinic_visits order by visit_date`).map((v: any) => v.visit_date)).toEqual([
+      '2024-02-28',
+      '2024-04-10',
+    ]);
+  });
+
+  it('refuses a cell once the file has been saved, and an unknown row', async () => {
+    const { id } = await read('Propietario,DNI,Mascota\nAna Ruiz,30111222,Mango\n');
+    expect((await patch(`/imports/${id}/rows`, { row_id: 1, raw: {} })).status).toBe(400);
+    expect((await patch(`/imports/${id}/rows`, { row_id: 999999, raw: { Mascota: 'Mango' } })).status).toBe(404);
+    await save(id);
+    expect((await patch(`/imports/${id}/rows`, { row_id: 1, raw: { Mascota: 'Coco' } })).status).toBe(409);
+  });
+});
+
 describe('correcting the column mapping', () => {
   it('re-reads every row from what the file said, without the file', async () => {
     const { id, body } = await read('Columna rara,Mascota\nFlorencia Gómez,Mango\n');

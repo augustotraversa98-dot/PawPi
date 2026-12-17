@@ -141,6 +141,42 @@ describe("the clinic's clients", () => {
     await waitFor(() => expect(screen.queryByText("9 vacunas o tratamientos")).toBeNull());
   });
 
+  it("shows the rows behind the doubts and corrects a cell where the vet is reading it", async () => {
+    let one = review;
+    routes[`GET ${base}`] = () => [200, { imports: [one] }];
+    routes[`GET ${base}/4/rows`] = () => [
+      200,
+      {
+        total: 1,
+        rows: [
+          {
+            id: 31,
+            row: 7,
+            sheet: null,
+            empty: false,
+            issues: [{ code: "time_unreadable", field: "appointment.time" }],
+            cells: { Mascota: "Mango", Hora: "25:90" },
+          },
+        ],
+      },
+    ];
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Ver esas filas" }));
+    expect(await screen.findByText("Fila 7")).toBeInTheDocument();
+    expect(screen.getByText("Hora que no pudimos leer")).toBeInTheDocument();
+
+    // The cell is corrected here, and the file is read again, so the numbers the vet approves are the new ones.
+    routes[`PATCH ${base}/4/rows`] = () => {
+      one = { ...review, counts: { ...review.counts, upcoming: 3, flagged: 3, issues: { email_invalid: 2, time_unreadable: 3 } } };
+      return [200, { summary: one.counts }];
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Corregir Hora" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "15:30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(made(`PATCH ${base}/4/rows`)[0][1]).toEqual({ row_id: 31, raw: { Hora: "15:30" } }));
+    expect(await screen.findByText("3 turnos por venir")).toBeInTheDocument();
+  });
+
   it("shows where a file is, what happened with one that repeats, and asks about the rows left out", async () => {
     const saved = { ...review, status: "committed", counts: { written: { clients: 1, visits: 3 } }, left_out: 1 };
     routes[`GET ${base}`] = () => [200, { imports: [

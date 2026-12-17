@@ -135,6 +135,29 @@ export const useFailedRows = (providerId, importId) =>
     retry: false,
   });
 
+/** The rows of a file not yet saved that have something to check, with the cells the file wrote. */
+export const useDoubtedRows = (providerId, importId, enabled) =>
+  useQuery({
+    queryKey: [...rowsKey(providerId, importId), "doubts"],
+    queryFn: () => call(`${base(providerId)}/imports/${importId}/rows?doubts=1`),
+    enabled: Boolean(enabled),
+    retry: false,
+  });
+
+/** A cell corrected where the vet is reading it. The whole file is read again from what its lines said. */
+export function useFixCell(providerId, importId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ rowId, raw }) => call(`${base(providerId)}/imports/${importId}/rows`, "PATCH", { row_id: rowId, raw }),
+    onSettled: () =>
+      Promise.all(
+        [[...rowsKey(providerId, importId), "doubts"], importsKey(providerId)].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
 export function useSettleRow(providerId, importId) {
   const queryClient = useQueryClient();
   return useMutation({

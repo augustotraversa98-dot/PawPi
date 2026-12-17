@@ -28,6 +28,32 @@ const asStaff = (userId, work) =>
   });
 
 /** The order files have to be saved in: people, then their pets, then what happened to them. */
+/**
+ * Read every row of an import again from its own stored `raw`, and give back the file's new summary.
+ *
+ * The file itself is never fetched or parsed twice: `raw` is what each line said, kept for exactly this. Both the vet
+ * correcting which column is which and the vet correcting a cell of one row come through here, so the two can never
+ * disagree about what the file now holds.
+ */
+export async function rebuildRows(providerId, importId, mapping, now) {
+  const rows = await sql`
+    SELECT id, raw FROM clinic_import_rows
+    WHERE import_id = ${importId} AND provider_id = ${providerId}
+    ORDER BY row_number ASC`;
+  const drafts = await buildDraftsInTurns(rows.map((row) => row.raw ?? {}), mapping, now);
+  for (let from = 0; from < rows.length; from += ROW_CHUNK) {
+    const [read, proposed, issues, status] = draftColumns(drafts.slice(from, from + ROW_CHUNK));
+    await sql`
+      UPDATE clinic_import_rows r SET
+        parsed = v.parsed::jsonb, proposed = v.proposed::jsonb, issues = v.issues::jsonb, status = v.status,
+        updated_at = now()
+      FROM unnest(${rows.slice(from, from + ROW_CHUNK).map((row) => row.id)}::int[], ${read}::text[], ${proposed}::text[],
+                  ${issues}::text[], ${status}::text[]) AS v(id, parsed, proposed, issues, status)
+      WHERE r.id = v.id AND r.provider_id = ${providerId}`;
+  }
+  return summarize(drafts, now);
+}
+
 export function importRank(mapping) {
   const shape = mappedShape(mapping ?? {});
   return shape.visit || shape.treatment || shape.appointment ? 2 : shape.patient ? 1 : 0;

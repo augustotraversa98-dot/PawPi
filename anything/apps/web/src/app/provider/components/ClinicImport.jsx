@@ -5,7 +5,9 @@ import {
   isBusy,
   useCommitImports,
   useDiscardImport,
+  useDoubtedRows,
   useFailedRows,
+  useFixCell,
   useImports,
   useMapImport,
   useSettleRow,
@@ -244,6 +246,91 @@ function PastImports({ providerId, imports, onSave, t, lang }) {
   );
 }
 
+// The rows behind "6 cosas para revisar en 4 filas". A number alone leaves a vet looking for the rows in their own
+// file, so the rows are here, with the cells the file wrote, and a cell can be corrected where it is being read.
+function DoubtedRows({ providerId, importId, busy, t, lang }) {
+  const d = t.importer.doubts;
+  const i = t.importer;
+  const [open, setOpen] = useState(false);
+  const list = useDoubtedRows(providerId, importId, open);
+  const fix = useFixCell(providerId, importId);
+  const [editing, setEditing] = useState(null); // { rowId, header, value }
+  const rows = list.data?.rows ?? [];
+  const onSave = () =>
+    fix.mutate(
+      { rowId: editing.rowId, raw: { [editing.header]: editing.value } },
+      {
+        onSuccess: () => {
+          setEditing(null);
+          toast.success(d.fixed);
+        },
+        onError: (e) => toast.error(serverErrorMessage(e, lang, d.fixFailed, clientsCopy)),
+      },
+    );
+  return (
+    <div className="mt-2">
+      <button type="button" className={`${QUIET} -ml-3`} onClick={() => setOpen((now) => !now)}>
+        {open ? d.hide : d.show}
+      </button>
+      {open && list.isPending ? <Working>{d.loading}</Working> : null}
+      {open && rows.length > 0 ? (
+        <ul className="divide-y divide-[#FFD9B3] rounded-xl bg-white/60 px-3">
+          {rows.map((row) => (
+            <li key={row.id} className="py-3">
+              <p className="font-semibold">
+                {fill(row.sheet ? t.importer.failedRows.sheetRow : t.importer.failedRows.row, { sheet: row.sheet, row: row.row })}
+              </p>
+              <ul className="list-disc pl-5">
+                {row.issues.map((issue, n) => (
+                  <li key={`${issue.code}-${n}`}>{i.issues[issue.code] ?? d.somethingElse}</li>
+                ))}
+                {row.empty ? <li>{d.empty}</li> : null}
+              </ul>
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                {Object.entries(row.cells).map(([header, value]) =>
+                  editing && editing.rowId === row.id && editing.header === header ? (
+                    <span key={header} className="flex items-center gap-2">
+                      <label className="font-semibold">{`${header}: `}</label>
+                      <input
+                        autoFocus
+                        value={editing.value}
+                        disabled={fix.isPending}
+                        onChange={(event) => setEditing({ ...editing, value: event.target.value })}
+                        onKeyDown={(event) => event.key === "Enter" && onSave()}
+                        className="rounded-xl border border-[#FFD9B3] px-2 py-1 text-base"
+                      />
+                      <button type="button" className={QUIET} disabled={fix.isPending} onClick={onSave}>
+                        {d.saveCell}
+                      </button>
+                      <button type="button" className={QUIET} disabled={fix.isPending} onClick={() => setEditing(null)}>
+                        {d.cancel}
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      key={header}
+                      type="button"
+                      disabled={busy || fix.isPending}
+                      aria-label={fill(d.editCell, { header })}
+                      onClick={() => setEditing({ rowId: row.id, header, value })}
+                      className="text-left underline decoration-dotted underline-offset-4"
+                    >
+                      <span className="font-semibold">{`${header}: `}</span>
+                      <span>{value || d.blank}</span>
+                    </button>
+                  ),
+                )}
+              </div>
+            </li>
+          ))}
+          {list.data.total > rows.length ? <li className="py-2">{fill(d.more, { count: list.data.total - rows.length })}</li> : null}
+        </ul>
+      ) : null}
+      {open && !list.isPending && rows.length === 0 ? <p>{d.none}</p> : null}
+    </div>
+  );
+}
+
 const nothingHappened = ({ visits, treatments, upcoming, past }) => !visits && !treatments && !upcoming && !past;
 
 // One file that was read and waits for a yes: what is in it, and what we doubted. Nothing of it is saved.
@@ -290,6 +377,7 @@ function Preview({ providerId, one, open, onDiscard, busy, t, lang }) {
                 <li key={code}>{`${i.issues[code]} (${count})`}</li>
               ))}
             </ul>
+            <DoubtedRows providerId={providerId} importId={one.id} busy={busy} t={t} lang={lang} />
           </div>
         ) : null}
         {found.skipped_sheets?.length > 0 ? (
