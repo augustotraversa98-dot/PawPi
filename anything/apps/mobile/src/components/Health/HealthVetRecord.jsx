@@ -48,6 +48,9 @@ import {
   History,
 } from "lucide-react-native";
 import { AddDocumentModal } from "./VetRecord/AddDocumentModal";
+import { RecordInboxCard } from "./VetRecord/RecordInboxCard";
+import { AddSeveralDocuments } from "./VetRecord/AddSeveralDocuments";
+import { ForwardingAddressCard } from "./VetRecord/ForwardingAddressCard";
 import { AddVetNoteModal } from "./VetRecord/AddVetNoteModal";
 import { AddVetRecordModal } from "./VetRecord/AddVetRecordModal";
 import { RecordChangesModal } from "./VetRecord/RecordChangesModal";
@@ -2091,6 +2094,15 @@ export default function HealthVetRecord() {
             {t("health.vetRecord.scanUpload")}
           </Text>
         </PressableScale>
+
+        {/* A whole stack at once (0220): the picker opens straight away and asks nothing per file. */}
+        <AddSeveralDocuments petId={currentPet?.id} onSaved={refetchDocuments} />
+
+        {/* What PawPi has already read and nobody has checked yet (0220). Renders nothing when the list is empty. */}
+        <RecordInboxCard petId={currentPet?.id} onApplied={refetchDocuments} />
+
+        {/* The address this dog's clinic can send paperwork to (0221). Absent while receiving is not set up. */}
+        <ForwardingAddressCard petId={currentPet?.id} petName={currentPet?.name} />
 
         {/* Emergency Card entry (ticket 2.51) */}
         <PressableScale

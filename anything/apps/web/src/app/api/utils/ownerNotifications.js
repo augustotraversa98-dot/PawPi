@@ -47,6 +47,8 @@ export const OWNER_PUSH_TYPES = {
   report_resolved: { category: "owner_reports", promotional: false },
   // A moderator removed the owner's own content (0207). Never says who reported it.
   content_removed: { category: "owner_reports", promotional: false },
+  // A document they uploaded (or forwarded) was read and is waiting to be checked (0220): transactional.
+  record_import_ready: { category: "owner_records", promotional: false },
 };
 
 export function ownerPushTypeInfo(type) {
@@ -156,6 +158,11 @@ const COPY = {
   care_plan_sent: {
     en: () => ({ title: "A treatment to review 💊", body: "Your vet sent reminders to review. Nothing starts until you accept." }),
     es: () => ({ title: "Un tratamiento para revisar 💊", body: "Tu veterinaria te mandó recordatorios para revisar. No empieza nada hasta que los aceptes." }),
+  },
+  // Generic on purpose: nothing medical on a lock screen, and no count (the bell row carries both).
+  record_import_ready: {
+    en: () => ({ title: "A document is ready to check 📄", body: "We read it and wrote down what it says. Nothing is saved until you accept it." }),
+    es: () => ({ title: "Un documento listo para revisar 📄", body: "Lo leímos y anotamos lo que dice. No se guarda nada hasta que lo aceptes." }),
   },
 };
 

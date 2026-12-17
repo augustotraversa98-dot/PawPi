@@ -404,6 +404,24 @@ function mapDbNotification(n, t) {
       relatedPostId: null,
     };
   }
+  // A document the owner sent us was read and is waiting to be checked (0220).
+  if (n.type === "record_import_ready") {
+    return {
+      id: `db-${n.id}`,
+      _source: "db",
+      _dbId: n.id,
+      type: n.type,
+      title: t("notifications.record_import_readyTitle"),
+      message: n.body || t("notifications.record_import_readyFallback"),
+      opensRoute: serverNotificationRoute(n.type, n.subject_ref),
+      timestamp: n.created_at,
+      read: !!n.read_at,
+      avatar: n.actor_avatar || null,
+      relatedBookingId: null,
+      relatedPetId: null,
+      relatedPostId: null,
+    };
+  }
   if (n.type === "care_plan_sent") {
     return {
       id: `db-${n.id}`,
