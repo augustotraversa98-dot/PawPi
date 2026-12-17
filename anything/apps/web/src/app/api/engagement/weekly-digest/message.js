@@ -35,6 +35,9 @@ const EMAIL = {
     empty: (n) =>
       `Esta semana estuvo tranquila. Cuando quieras, una foto o un paseo de ${n} arrancan de nuevo el aro. ` +
       `Te esperamos. 🐾`,
+    subjectAll: "La semana de tus mascotas 🐾",
+    headingAll: "La semana de tus mascotas",
+    introAll: (c) => `Así estuvo la semana de tus ${c} mascotas. 🐾`,
   },
   en: {
     subjectRich: (n) => `${n}'s week 🐾`,
@@ -50,18 +53,28 @@ const EMAIL = {
     empty: (n) =>
       `A quiet week. Whenever you're ready, a photo or a walk with ${n} starts the ring again. ` +
       `We're here. 🐾`,
+    subjectAll: "Your pets' week 🐾",
+    headingAll: "Your pets' week",
+    introAll: (c) => `Here's how the week went for your ${c} pets. 🐾`,
   },
 };
+
+const petFallback = (locale) => (locale === "en" ? "your pup" : "tu compañero");
+
+// The one warm+honest line for a pet's week, in the recipient's locale.
+function petLine(L, n, { walks = 0, ringDays = 0, streak = 0, state = "rich" }) {
+  if (state === "empty") return L.empty(n);
+  if (state === "quiet") return L.quiet(n);
+  return L.rich(n, walks, ringDays, streak);
+}
 
 /** Render the email { subject, text } for a locale (default es-AR fallback). */
 export function digestEmail({ locale = "es", petName, walks = 0, ringDays = 0, streak = 0, state = "rich" }) {
   const L = EMAIL[locale] || EMAIL.es;
-  const n = petName || (locale === "en" ? "your pup" : "tu compañero");
-  let subject;
-  let text;
-  if (state === "empty") [subject, text] = [L.subjectEmpty(n), L.empty(n)];
-  else if (state === "quiet") [subject, text] = [L.subjectQuiet(n), L.quiet(n)];
-  else [subject, text] = [L.subjectRich(n), L.rich(n, walks, ringDays, streak)];
+  const n = petName || petFallback(locale);
+  const subject =
+    state === "empty" ? L.subjectEmpty(n) : state === "quiet" ? L.subjectQuiet(n) : L.subjectRich(n);
+  const text = petLine(L, n, { walks, ringDays, streak, state });
   const { html } = renderBrandedEmail({
     lang: locale,
     preheader: withoutPaws(text),
@@ -75,4 +88,40 @@ export function digestEmail({ locale = "es", petName, walks = 0, ringDays = 0, s
     },
   });
   return { subject, text, html };
+}
+
+/**
+ * ONE weekly email per OWNER, covering every pet on the account ("tus mascotas"), with a
+ * recognisable section per pet. A single-pet account still gets the exact single-pet email.
+ *
+ * @param {{ locale?: 'es'|'en', pets: Array<{ petName?: string, walks?: number, ringDays?: number,
+ *   streak?: number, state?: 'rich'|'quiet'|'empty' }> }} input
+ */
+export function digestEmailForOwner({ locale = "es", pets = [] }) {
+  if (pets.length === 1) return digestEmail({ locale, ...pets[0] });
+  const L = EMAIL[locale] || EMAIL.es;
+  const lines = pets.map((pet) => ({
+    name: pet.petName || petFallback(locale),
+    line: petLine(L, pet.petName || petFallback(locale), pet),
+  }));
+  const intro = L.introAll(pets.length);
+  // Every per-pet line already names the pet, so the text twin needs no "Name:" prefix; the HTML
+  // gets the name as the section heading.
+  const text = [intro, ...lines.map(({ line }) => line)].join("\n\n");
+  const { html } = renderBrandedEmail({
+    lang: locale,
+    preheader: withoutPaws(intro),
+    heading: L.headingAll,
+    blocks: [
+      { p: withoutPaws(intro) },
+      ...lines.map(({ name, line }) => ({ section: { title: name, body: withoutPaws(line) } })),
+    ],
+    footer: {
+      reason:
+        locale === "en"
+          ? "You get this weekly recap because you turned it on in PawPi."
+          : "Recibís este resumen semanal porque lo activaste en PawPi.",
+    },
+  });
+  return { subject: L.subjectAll, text, html };
 }
