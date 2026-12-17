@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, inject } from 'v
 import postgres from 'postgres';
 import type { Sql } from 'postgres';
 import { makeTestSql, resetDb, seedProvider, seedStaff, seedUser } from './db';
+import { restoreLatestNotificationTypes } from './migrate';
 
 const VET = 10; // owner of clinic A
 const VET2 = 11; // owner of clinic B
@@ -50,6 +51,10 @@ const bell = async (userId: number) =>
 
 beforeAll(async () => {
   raw = makeTestSql();
+  // Other files in the shard re-apply an older migration on the shared cluster, which rewrites
+  // notifications_type_check with the list that migration knew — without clinic_link_request. Put the newest
+  // list back before the bell is rung (migrate.ts).
+  await restoreLatestNotificationTypes(raw);
   const url = new URL(inject('TEST_DATABASE_URL'));
   app = postgres({
     host: url.hostname,
