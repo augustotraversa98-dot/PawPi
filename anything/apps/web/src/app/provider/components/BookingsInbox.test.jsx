@@ -4,6 +4,8 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 // The screen's data + mutation hooks are mocked so this test isolates rendering,
 // the per-status action gating, and the filter wiring (no DB / react-query).
 const navigateMock = vi.fn();
+const familyMock = vi.fn();
+const saveMock = vi.fn();
 vi.mock("react-router", () => ({
   useNavigate: () => navigateMock,
   Link: ({ to, children, ...props }) => (
@@ -18,8 +20,12 @@ vi.mock("../hooks/useProviders", () => ({
   useProviderStaff: vi.fn(),
   useEndTelehealthConsult: vi.fn(),
   useProvider: vi.fn(),
+  useOpenFamilyThread: vi.fn(() => ({ mutate: familyMock })),
 }));
-vi.mock("../hooks/useClinicRecords", () => ({ useImportedBookings: vi.fn(() => ({ data: [] })) }));
+vi.mock("../hooks/useClinicRecords", () => ({
+  useImportedBookings: vi.fn(() => ({ data: [] })),
+  useSaveAppointment: () => ({ mutate: saveMock, isPending: false }),
+}));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -126,6 +132,7 @@ beforeEach(() => {
     isPending: false,
     variables: undefined,
   });
+  useImportedBookings.mockReturnValue({ data: [] });
   useProviderStaff.mockReturnValue({
     data: STAFF,
     isLoading: false,
@@ -146,8 +153,8 @@ describe("BookingsInbox", () => {
     expect(screen.getByText("Checkup")).toBeInTheDocument();
     // Wall-clock render — a clean "d MMM yyyy · HH:MM", no ISO zeros / trailing Z.
     expect(screen.getByText("1 Jul 2026 · 09:00")).toBeInTheDocument();
-    // null service_name renders the em-dash fallback.
-    expect(screen.getByText("—")).toBeInTheDocument();
+    // A booking without a service says so.
+    expect(screen.getByText("Not given")).toBeInTheDocument();
   });
 
   it("shows the empty state when there are no bookings", () => {
@@ -378,7 +385,7 @@ describe("BookingsInbox", () => {
     render(<BookingsInbox providerId={3} />);
 
     const ids = () =>
-      screen.getAllByText(/^#\d+$/).map((el) => el.textContent);
+      screen.getAllByText(/^#\d+$/).map((el) => el.firstChild.textContent);
 
     // Default (appointment date, desc): later appointment (A, #10) first.
     expect(ids()).toEqual(["#10", "#11"]);
@@ -417,9 +424,60 @@ describe("BookingsInbox", () => {
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     fireEvent.click(within(upcoming).getByRole("button", { name: "Calendar" }));
     expect(navigateMock).toHaveBeenCalledWith("/provider/calendar?at=2099-01-05T12%3A30%3A00Z");
-    fireEvent.click(within(past).getByRole("button", { name: "Record" }));
+    fireEvent.click(within(past).getByRole("button", { name: "Mango" }));
     expect(navigateMock).toHaveBeenCalledWith("/provider/patients/4");
     fireEvent.change(screen.getByLabelText("Filter by booking status"), { target: { value: "completed" } });
     expect(screen.getAllByRole("row")).toHaveLength(2);
+  });
+
+  it("comes in pages of the size chosen, which is remembered", () => {
+    window.localStorage.clear();
+    setBookings(Array.from({ length: 45 }, (_, i) => ({ ...REQUESTED, id: i + 1, pet_name: `Pet ${i + 1}` })));
+    const first = render(<BookingsInbox providerId={3} />);
+    expect(screen.getAllByRole("row")).toHaveLength(21);
+    expect(screen.getByRole("status")).toHaveTextContent("1–20 of 45");
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByRole("status")).toHaveTextContent("41–45 of 45");
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+    // A search looks at all of them, not only at the page.
+    fireEvent.change(screen.getByLabelText("Search bookings"), { target: { value: "pet 1" } });
+    expect(screen.getAllByRole("row")).toHaveLength(12);
+    fireEvent.change(screen.getByLabelText("Per page"), { target: { value: "10" } });
+    expect(screen.getAllByRole("row")).toHaveLength(11);
+    first.unmount();
+    render(<BookingsInbox providerId={3} />);
+    expect(screen.getByLabelText("Per page")).toHaveValue("10");
+    window.localStorage.clear();
+  });
+
+  it("opens the pet and the owner, says why a status is unknown, and lets it be corrected", () => {
+    setBookings([{ ...CONFIRMED, owner_user_id: 12 }]);
+    useImportedBookings.mockReturnValue({
+      data: [
+        { id: "imp-9", appointment_id: 9, imported: true, clinic_patient_id: 4, pet_name: "Toby", owner_name: "Valeria Moreno", owner_doc: "30.111.222", owner_email: "vale@example.com", owner_phone: "+54 9 11 5555-0001", booking_status: null, appointment_date: "2027-02-26", appointment_time: null },
+      ],
+    });
+    render(<BookingsInbox providerId={3} />);
+    fireEvent.click(screen.getByRole("button", { name: "Toby" }));
+    expect(navigateMock).toHaveBeenLastCalledWith("/provider/patients/4");
+    fireEvent.click(screen.getByRole("button", { name: "Valeria Moreno" }));
+    expect(navigateMock).toHaveBeenLastCalledWith("/provider/clients?q=30.111.222");
+    fireEvent.click(screen.getByRole("button", { name: "Jo Owner" }));
+    expect(familyMock).toHaveBeenCalledWith({ ownerUserId: 12 }, expect.any(Object));
+
+    expect(screen.getByText("No time")).toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "Why is the status unknown?" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/previous system/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("Status"), { target: { value: "done" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(saveMock).toHaveBeenCalledWith({ id: 9, status: "done" }, expect.any(Object));
+
+    for (const typed of ["30111222", "vale@", "5555 0001", "moreno"]) {
+      fireEvent.change(screen.getByLabelText("Search bookings"), { target: { value: typed } });
+      expect(screen.getAllByRole("row"), typed).toHaveLength(2);
+    }
   });
 });

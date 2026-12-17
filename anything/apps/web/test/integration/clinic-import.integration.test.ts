@@ -567,6 +567,53 @@ describe('appointments, conditions and private notes', () => {
     expect((await patient()).appointments).toHaveLength(1);
   });
 
+  it('corrects one, and the calendar follows', async () => {
+    const { id } = await read(turnos());
+    await save(id);
+    const url = `/providers/${PROVIDER_ID}/clinic/appointments`;
+    const list = async () => (await (await api.request(url)).json()).appointments;
+    const correct = (one: number, body: any) => patch(`/appointments/${one}`, body);
+    const live = () => raw`select * from provider_calendar_entries where deleted_at is null order by id`;
+    const [untimed, , booked, past] = await list();
+
+    // Only what has no entry in the calendar, and not the cancelled one.
+    const days = `${url}?from=2000-01-01&to=2999-01-01`;
+    expect((await (await api.request(days)).json()).appointments.map((a: any) => a.id)).toEqual([untimed.id, past.id]);
+    expect((await (await api.request(`${url}?from=${untimed.appointment_date}&to=${untimed.appointment_date}`)).json()).appointments).toEqual([]);
+
+    // A time for the one to come puts it in the calendar; without it, it leaves.
+    expect(await (await correct(untimed.id, { time: '11:15' })).json()).toEqual({ in_calendar: true });
+    expect(await live()).toHaveLength(2);
+    expect((await list())[0]).toMatchObject({ appointment_time: '11:15', in_calendar: true, status: 'scheduled' });
+    expect(await (await correct(untimed.id, { time: '' })).json()).toEqual({ in_calendar: false });
+    expect(await live()).toHaveLength(1);
+    expect((await list())[0]).toMatchObject({ appointment_time: null, starts_at: null, status: 'scheduled' });
+
+    // A new hour and new words reach the entry; words written in the calendar stay.
+    await correct(booked.id, { time: '10:00', service: 'Ecografía' });
+    let [entry] = await live();
+    expect(entry.notes).toContain('Ecografía');
+    expect((await list()).find((a: any) => a.id === booked.id)).toMatchObject({ appointment_time: '10:00', service: 'Ecografía' });
+    await raw`update provider_calendar_entries set notes = 'Viene en ayunas' where id = ${entry.id}`;
+    await correct(booked.id, { notes: 'x' });
+    [entry] = await live();
+    expect(entry.notes).toBe('Viene en ayunas');
+
+    // Cancelled it leaves the calendar; confirmed again it comes back. The past one never enters it.
+    await correct(booked.id, { status: 'cancelled' });
+    expect(await live()).toHaveLength(0);
+    await correct(booked.id, { status: 'scheduled' });
+    expect(await live()).toHaveLength(1);
+    expect(await (await correct(past.id, { status: '' })).json()).toEqual({ in_calendar: false });
+    expect((await list())[3].status).toBeNull();
+
+    for (const [body, code] of [[{ date: '2026-02-31' }, 'date_invalid'], [{ time: '25:00' }, 'time_invalid'], [{ status: 'x' }, 'status_invalid']] as any) {
+      const refused = await correct(past.id, body);
+      expect([refused.status, (await refused.json()).code]).toEqual([400, code]);
+    }
+    expect((await correct(999999, { status: 'done' })).status).toBe(404);
+  });
+
   it('adds nothing the second time, and undoing takes the calendar entry out too', async () => {
     const first = await read(turnos());
     await save(first.id);

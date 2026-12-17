@@ -76,17 +76,23 @@ const BOOKING_STATUS = { scheduled: "confirmed", done: "completed", cancelled: "
 
 export const asBooking = (a) => ({
   id: `imp-${a.id}`,
+  appointment_id: a.id,
   imported: true,
   clinic_patient_id: a.patient_id,
   pet_name: a.pet_name,
   owner_name: a.owner_name,
+  owner_phone: a.owner_phone,
+  owner_email: a.owner_email,
+  owner_doc: a.owner_doc,
   service_name: a.service,
   booking_status: BOOKING_STATUS[a.status] ?? null,
   appointment_date: a.appointment_date,
   appointment_time: a.appointment_time,
   start_at: a.starts_at,
+  end_at: a.ends_at,
   in_calendar: a.in_calendar,
   vet_name: a.vet_name,
+  notes: a.notes,
   created_at: a.created_at,
 });
 
@@ -97,3 +103,17 @@ export const useImportedBookings = (providerId) =>
     enabled: providerId != null && providerId !== "",
     retry: false,
   });
+
+/** The ones of these days ("YYYY-MM-DD", `to` excluded) that are not an entry of the calendar: past, or without a time. */
+export const useAppointmentsOffCalendar = (providerId, from, to) =>
+  useQuery({
+    queryKey: ["clinic-appointments", String(providerId), from, to],
+    queryFn: async () =>
+      (await call(`${base(providerId)}/appointments?${new URLSearchParams({ from, to })}`)).appointments.map(asBooking),
+    enabled: providerId != null && providerId !== "",
+    retry: false,
+  });
+
+/** Correct an imported appointment: only the fields given change, and the calendar follows. */
+export const useSaveAppointment = (providerId) =>
+  useClinicMutation(providerId, ({ id, ...fields }) => call(`${base(providerId)}/appointments/${id}`, "PATCH", fields));

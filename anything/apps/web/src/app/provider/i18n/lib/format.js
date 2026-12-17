@@ -120,3 +120,12 @@ export function formatMonth(value, lang) {
   const match = String(value ?? "").match(/^(\d{4})-(\d{2})$/);
   return match && lang === "es" ? `${match[2]}/${match[1]}` : String(value ?? "");
 }
+
+/** The twelve months, by name and in order: "June" (es: "Junio"). */
+export function monthNames(lang) {
+  const format = new Intl.DateTimeFormat(lang === "es" ? "es-AR" : "en-US", { month: "long" });
+  return Array.from({ length: 12 }, (_, month) => {
+    const name = format.format(new Date(2026, month, 1));
+    return name[0].toUpperCase() + name.slice(1);
+  });
+}

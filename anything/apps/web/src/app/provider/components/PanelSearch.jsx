@@ -7,7 +7,8 @@ import {
   useProviderThreads,
   useProviderServices,
 } from "../hooks/useProviders";
-import { useClinicPatients } from "../hooks/useClinicRecords";
+import { useClinicPatients, useImportedBookings } from "../hooks/useClinicRecords";
+import { matchesBooking, normalize } from "../lib/findText";
 import searchCopy from "../i18n/panelSearch";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill, formatDateTime, PANEL_TIME_ZONE } from "../i18n/lib/format";
@@ -22,13 +23,6 @@ import { fill, formatDateTime, PANEL_TIME_ZONE } from "../i18n/lib/format";
 
 const MIN_CHARS = 2;
 const PER_GROUP = 5;
-
-// Lower case and without accents, so "clinica" finds "Clínica" and "nino" finds "Niño".
-export const normalize = (s) =>
-  String(s ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLocaleLowerCase();
 
 const matches = (needle, ...fields) => fields.some((f) => normalize(f).includes(needle));
 
@@ -157,6 +151,7 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
     return () => clearTimeout(timer);
   }, [query]);
   const own = useClinicPatients(hasClinical ? providerId : null, typed, "name");
+  const imported = useImportedBookings(hasClinical ? providerId : null);
 
   const groups = useMemo(() => {
     const out = [];
@@ -212,8 +207,8 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
 
     // Bookings: coming ones first (soonest first), then past ones (latest first).
     const now = Date.now();
-    const bookingHits = (bookings.data ?? [])
-      .filter((b) => matches(needle, b.pet_name, b.owner_name, b.service_name, b.notes, `#${b.id}`))
+    const bookingHits = [...(bookings.data ?? []), ...(imported.data ?? [])]
+      .filter((b) => matchesBooking(b, needle))
       .sort((a, b) => {
         const ta = bookingTime(a) ?? -Infinity;
         const tb = bookingTime(b) ?? -Infinity;
@@ -229,7 +224,7 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
         const when = b.start_at ?? b.appointment_date;
         return {
           id: b.id,
-          title: [b.pet_name || fill(t.bookingNumber, { id: b.id }), b.service_name].filter(Boolean).join(" · "),
+          title: [b.pet_name || (b.imported ? b.owner_name : fill(t.bookingNumber, { id: b.id })), b.service_name].filter(Boolean).join(" · "),
           detail: [when && formatDateTime(when, lang, { timeZone: PANEL_TIME_ZONE }), b.owner_name && fill(t.family, { owner: b.owner_name })]
             .filter(Boolean)
             .join(" · "),
@@ -261,7 +256,7 @@ function Results({ providerId, needle, query, pages, hasClinical, listId, cursor
     return out
       .map((g) => ({ ...g, items: g.items.slice(0, PER_GROUP) }))
       .filter((g) => g.items.length > 0);
-  }, [needle, pages, hasClinical, own.data, bookings.data, shared.data, threads.data, services.data, t, lang]);
+  }, [needle, pages, hasClinical, own.data, imported.data, bookings.data, shared.data, threads.data, services.data, t, lang]);
 
   const loading = own.isLoading || bookings.isLoading || shared.isLoading || threads.isLoading || services.isLoading;
   let index = -1;

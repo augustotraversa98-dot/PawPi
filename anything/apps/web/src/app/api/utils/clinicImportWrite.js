@@ -12,8 +12,8 @@ import { withSavepoint } from "@/app/api/utils/requestContext";
 import { AMBIGUOUS, ImportIndex, normalize, pastDay, whoIs } from "@/app/api/utils/clinicImportMatch";
 import { wallClockIn } from "@/app/api/utils/calendarEntries";
 import { isUpcoming } from "@/app/api/utils/clinicImportMapping";
+import { APPOINTMENT_MINUTES, entryNotes } from "@/app/api/utils/clinicAppointments";
 
-const DEFAULT_MINUTES = 30;
 const TABLES = {
   clients: "clinic_clients",
   patients: "clinic_patients",
@@ -146,7 +146,7 @@ function planRow(row, plan, clinic, now) {
       client_id: clientId,
       patient_id: patientId,
       ...parsed.appointment,
-      minutes: parsed.appointment.minutes ?? DEFAULT_MINUTES,
+      minutes: parsed.appointment.minutes ?? APPOINTMENT_MINUTES,
       on_calendar: upcoming && Boolean(parsed.appointment.time),
       who: { client: parsed.client ?? {}, pet: patient?.name ?? null, species: proposed.species_key ?? null },
     };
@@ -405,7 +405,7 @@ async function writeBatch(rows, ctx) {
           pet_name: a.who.pet?.slice(0, 80) ?? null,
           pet_species: a.who.species,
           service_id: serviceId,
-          notes: [serviceId ? null : a.service, a.vet_name, a.notes].filter(Boolean).join("\n").slice(0, 2000) || null,
+          notes: entryNotes(a, serviceId),
         };
       });
       await sql`

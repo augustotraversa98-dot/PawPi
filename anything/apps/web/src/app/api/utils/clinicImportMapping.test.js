@@ -403,6 +403,10 @@ describe("appointments, conditions and lists of everything", () => {
     expect(of("Vacuna", "Antirrábica").treatment).toMatchObject({ kind: "vaccine", name: "Antirrábica", given_on: "2025-03-10" });
     expect(of("Desparasitación", "Drontal").treatment).toMatchObject({ kind: "deworming", name: "Drontal" });
     expect(of("Turno", "Control", "20/12/2026")).toMatchObject({ visit: null, treatment: null, appointment: { date: "2026-12-20", service: "Control" } });
+    // No column for the time: it is in the words.
+    expect(of("Turno", "Turno 9:30 vacuna", "20/12/2026").appointment).toMatchObject({ time: "09:30", service: "vacuna" });
+    expect(of("Turno", "Turno 18:45 hs - Control diabetes", "20/12/2026").appointment).toMatchObject({ time: "18:45", service: "Control diabetes" });
+    expect(of("Turno", "Turno 25:00 vacuna", "20/12/2026").appointment).toMatchObject({ time: null, service: "Turno 25:00 vacuna" });
     // A vaccine planned for next week has not been given.
     expect(of("Vacuna", "Séxtuple", "21/12/2026")).toMatchObject({ treatment: null, appointment: { service: "Vacuna: Séxtuple" } });
     expect(of("Otra cosa", "x").issues.map((i) => i.code)).toContain("record_type_unknown");

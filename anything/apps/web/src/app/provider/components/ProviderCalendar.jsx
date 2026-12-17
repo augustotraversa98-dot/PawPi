@@ -27,6 +27,8 @@ import {
   isOutsideHours,
 } from "../lib/businessHours";
 import { useCalendarDrag } from "../hooks/useCalendarDrag";
+import { useAppointmentsOffCalendar } from "../hooks/useClinicRecords";
+import AppointmentDialog from "./AppointmentDialog";
 import { EntryForm, EntryDetail, MoveConfirm } from "./CalendarEditors";
 import AdvancedSection from "./AdvancedSection";
 import ProviderCalendarFeeds from "./ProviderCalendarFeeds";
@@ -53,7 +55,7 @@ import {
 import calendarCopy from "../i18n/calendar";
 import bookingsCopy from "../i18n/bookings";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill, formatDate, formatMoney } from "../i18n/lib/format";
+import { fill, formatDate, formatMoney, monthNames } from "../i18n/lib/format";
 import { bookingStatusName, providerTypeName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 
@@ -75,6 +77,7 @@ function speciesName(value, t, lang) {
 }
 
 const VIEWS = ["week", "day"];
+const JUMP = "rounded-lg border-2 border-[#FFD9B3] bg-white px-2 py-1.5 text-sm font-semibold text-[#7A6254] first-letter:uppercase";
 
 function isPhoneWidth() {
   return typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -99,6 +102,7 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
   const [form, setForm] = useState(null); // { initial } | { entry }
   const [openEntry, setOpenEntry] = useState(null);
   const [pendingMove, setPendingMove] = useState(null);
+  const [editing, setEditing] = useState(null); // an imported appointment with no entry of its own here
   const columnsRef = useRef([]);
 
   const { from, to } = useMemo(() => rangeForView(view, anchor), [view, anchor]);
@@ -150,15 +154,24 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
   );
 
   const days = useMemo(() => viewDays(view, anchor), [view, anchor]);
+  // What came from the clinic's previous system and is not an entry: the past ones, in their place on the grid, and the
+  // ones whose file had no time, listed over their day.
+  const offCalendar = useAppointmentsOffCalendar(providerId, ymd(days[0]), ymd(addDays(days[days.length - 1], 1)));
+  const brought = useMemo(
+    () => (offCalendar.data ?? []).map((b) => ({ ...b, kind: "appointment", client_name: b.owner_name })), // i18n-ok: stored value
+    [offCalendar.data],
+  );
+  const placed = useMemo(() => brought.filter((b) => b.start_at), [brought]);
+  const untimed = useMemo(() => brought.filter((b) => !b.start_at), [brought]);
   // Visible hour band (provider zone), the axis rows, and the grid's pixel height. Blocks don't widen it
   // (an all-day block would stretch the grid to midnight); they are clipped to the band instead.
   const { startHour, endHour } = useMemo(
     () =>
       gridHours(
-        [...visibleBookings, ...pieces.filter((p) => p.kind !== "block")],
+        [...visibleBookings, ...placed, ...pieces.filter((p) => p.kind !== "block")],
         timeZone,
       ),
-    [visibleBookings, pieces, timeZone],
+    [visibleBookings, placed, pieces, timeZone],
   );
   const hours = useMemo(
     () => Array.from({ length: endHour - startHour }, (_, i) => startHour + i),
@@ -171,14 +184,14 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
   // late/early booking lands in the right column); each column is laid out proportionally below.
   const byDay = useMemo(() => {
     const m = new Map();
-    for (const b of [...visibleBookings, ...pieces]) {
+    for (const b of [...visibleBookings, ...placed, ...pieces]) {
       const z = zonedMinutes(b.start_at, timeZone);
       if (!z) continue;
       if (!m.has(z.date)) m.set(z.date, []);
       m.get(z.date).push(b);
     }
     return m;
-  }, [visibleBookings, pieces, timeZone]);
+  }, [visibleBookings, placed, pieces, timeZone]);
 
   const onDrop = useCallback(
     (d) =>
@@ -222,6 +235,14 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
         endMin: startMin + DEFAULT_ENTRY_MIN,
       },
     });
+  };
+
+  const thisYear = new Date().getFullYear();
+  const years = [...new Set([anchor.getFullYear(), ...Array.from({ length: 14 }, (_, i) => thisYear + 3 - i)])].sort((a, b) => b - a);
+  const jump = (year, month) => {
+    const now = new Date();
+    // This month opens on today, any other one on its first day.
+    setAnchor(year === now.getFullYear() && month === now.getMonth() ? now : new Date(year, month, 1));
   };
 
   const shift = (dir) =>
@@ -290,6 +311,33 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
               </button>
             ))}
           </div>
+          {/* Straight to a month, without going week by week. */}
+          <div className="flex items-center gap-1">
+            <select
+              aria-label={t.month}
+              value={anchor.getMonth()}
+              onChange={(e) => jump(anchor.getFullYear(), Number(e.target.value))}
+              className={JUMP}
+            >
+              {monthNames(lang).map((name, month) => (
+                <option key={name} value={month}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={t.year}
+              value={anchor.getFullYear()}
+              onChange={(e) => jump(Number(e.target.value), anchor.getMonth())}
+              className={JUMP}
+            >
+              {years.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </div>
           {/* Previous / Today / Next stay together when the toolbar wraps on a phone. */}
           <div className="flex items-center gap-2">
             <button
@@ -355,6 +403,35 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
                   </div>
                 ))}
               </div>
+
+              {untimed.length > 0 && (
+                <div className="flex border-b border-[#FFF1E2]" data-testid="calendar-untimed">
+                  <div className="w-14 flex-shrink-0 px-1 py-1.5 text-right text-[10px] font-semibold leading-tight text-[#7A6254]">
+                    {t.noTime}
+                  </div>
+                  {days.map((d) => (
+                    <ul
+                      key={ymd(d)}
+                      className="max-h-28 min-w-0 flex-1 space-y-1 overflow-y-auto border-l border-[#FFF7EF] p-1"
+                    >
+                      {untimed
+                        .filter((b) => b.appointment_date === ymd(d))
+                        .map((b) => (
+                          <li key={b.id}>
+                            <button
+                              type="button"
+                              title={[b.pet_name, b.owner_name, b.service_name].filter(Boolean).join(" · ")}
+                              onClick={() => setEditing(b)}
+                              className="block w-full truncate rounded-md border-l-4 border-[#FF6F61] bg-[#FFE9E6] px-1.5 py-1 text-left text-xs font-semibold text-[#3B241B]"
+                            >
+                              {b.pet_name || b.owner_name || t.entryFallback}
+                            </button>
+                          </li>
+                        ))}
+                    </ul>
+                  ))}
+                </div>
+              )}
 
               {/* Proportional grid: a time axis + one relative-positioned column per day. */}
               <div className="flex">
@@ -425,7 +502,8 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
                       {/* Duration-sized blocks. */}
                       {items.map((it) => {
                         const key = keyOf(it.booking);
-                        const movable = canMove(it.booking);
+                        const imported = it.booking.imported;
+                        const movable = !imported && canMove(it.booking);
                         const dragging = ghost?.key === key;
                         const grab = (mode) => (e) =>
                           movable &&
@@ -439,13 +517,15 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
                           });
                         const open = () => {
                           if (consumeClick()) return;
-                          if (it.booking._entry) {
+                          if (imported) {
+                            setEditing(it.booking);
+                          } else if (it.booking._entry) {
                             setOpenEntry(entries.find((e) => e.id === it.booking.id) ?? it.booking);
                           } else {
                             setSelected(it.booking);
                           }
                         };
-                        const Block = it.booking._entry ? EntryBlock : BookingBlock;
+                        const Block = it.booking._entry || imported ? EntryBlock : BookingBlock;
                         const outside =
                           it.booking.kind !== "block" &&
                           isOutsideHours(openRanges, d, it.startMin, it.endMin);
@@ -483,7 +563,7 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
               </div>
             </div>
 
-            {visibleBookings.length === 0 && pieces.length === 0 && (
+            {visibleBookings.length === 0 && pieces.length === 0 && brought.length === 0 && (
               <div className="px-6 py-12 text-center">
                 <p className="text-sm font-semibold text-[#3B241B]">
                   {t.empty[view]}
@@ -515,6 +595,7 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
           }}
         />
       )}
+      {editing && <AppointmentDialog providerId={providerId} booking={editing} onClose={() => setEditing(null)} />}
       {form && (
         <EntryForm
           providerId={providerId}

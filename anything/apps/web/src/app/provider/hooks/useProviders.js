@@ -417,6 +417,7 @@ export function useCalendarClients(providerId, q) {
 }
 
 function invalidateCalendar(queryClient, providerId) {
+  queryClient.invalidateQueries({ queryKey: ["clinic-appointments", String(providerId)] }); // imported ones follow it
   queryClient.invalidateQueries({ queryKey: calendarEntriesPrefixKey(providerId) });
   queryClient.invalidateQueries({ queryKey: ["provider-bookings-calendar", String(providerId ?? "")] });
   queryClient.invalidateQueries({ queryKey: bookingsPrefixKey(providerId) });

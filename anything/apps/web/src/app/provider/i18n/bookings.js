@@ -1,13 +1,16 @@
 // The bookings inbox (/provider/bookings). The calendar's booking popover uses the actions, toasts and server
 // messages from here too.
 
+// The product's name.
+export const SAME_IN_BOTH = ["fromPawpi"];
+
 export default {
   en: {
     title: "Bookings",
     subtitle: "Incoming appointments from pet owners",
     calendarView: "Calendar view",
     searchAria: "Search bookings",
-    searchPlaceholder: "Search pet, owner, service, #id",
+    searchPlaceholder: "Search pet, owner, ID number, email, #id",
     sortLabel: "Sort",
     sortAria: "Sort bookings",
     sort: {
@@ -38,7 +41,7 @@ export default {
     loadError: "Couldn't load bookings",
     tryAgain: "Please try again.",
     noMatchTitle: "No matching bookings",
-    noMatchBody: "Try a different pet, owner, service, or booking number.",
+    noMatchBody: "Try a different pet, owner, ID number, email, service, or booking number.",
     emptyTitle: "No bookings yet",
     emptyBody: "When a pet owner books with you, it will appear here.",
     columns: {
@@ -53,7 +56,16 @@ export default {
       actions: "Actions",
     },
     imported: "Imported",
-    more: "Show more ({shown} of {total})",
+    fromPawpi: "PawPi",
+    noTime: "No time",
+    noData: "Not given",
+    unknown: "Unknown",
+    unknownWhy: "Why is the status unknown?",
+    unknownHelp: "This booking came from your previous system and its file didn't say its status: confirmed, done or cancelled. Press Edit to set it.",
+    openPet: "Open the record",
+    openClient: "Open the client",
+    openFamily: "Write to this family in Messages",
+    openOwnerFailed: "Couldn't open the conversation.",
     unassigned: "Unassigned",
     staffFallback: "Staff #{id}",
     thisPet: "this pet",
@@ -61,7 +73,7 @@ export default {
       join: "Join consult",
       end: "End consult",
       openRecord: "Open record",
-      openPatient: "Record",
+      edit: "Edit",
       openCalendar: "Calendar",
       confirm: "Confirm",
       decline: "Decline",
@@ -139,7 +151,7 @@ export default {
     subtitle: "Turnos que piden los dueños de mascotas",
     calendarView: "Ver calendario",
     searchAria: "Buscar reservas",
-    searchPlaceholder: "Buscá por mascota, dueño, servicio o #id",
+    searchPlaceholder: "Buscá por mascota, dueño, DNI, email o #id",
     sortLabel: "Orden",
     sortAria: "Ordenar reservas",
     sort: {
@@ -168,7 +180,7 @@ export default {
     loadError: "No pudimos cargar las reservas",
     tryAgain: "Probá de nuevo.",
     noMatchTitle: "No hay reservas que coincidan",
-    noMatchBody: "Probá con otra mascota, otro dueño, otro servicio u otro número de reserva.",
+    noMatchBody: "Probá con otra mascota, otro dueño, otro DNI, email, servicio o número de reserva.",
     emptyTitle: "Todavía no hay reservas",
     emptyBody: "Cuando alguien reserve en tu negocio, va a aparecer acá.",
     columns: {
@@ -183,7 +195,16 @@ export default {
       actions: "Acciones",
     },
     imported: "Importada",
-    more: "Ver más ({shown} de {total})",
+    fromPawpi: "PawPi",
+    noTime: "Sin hora",
+    noData: "Sin dato",
+    unknown: "Desconocido",
+    unknownWhy: "¿Por qué no se sabe el estado?",
+    unknownHelp: "Esta reserva vino de tu sistema anterior y el archivo no decía su estado: si se confirmó, se hizo o se canceló. Tocá Editar para completarlo.",
+    openPet: "Abrir la historia",
+    openClient: "Abrir el cliente",
+    openFamily: "Escribile a esta familia en Mensajes",
+    openOwnerFailed: "No pudimos abrir la conversación.",
     unassigned: "Sin asignar",
     staffFallback: "Integrante #{id}",
     thisPet: "esta mascota",
@@ -191,7 +212,7 @@ export default {
       join: "Entrar a la consulta",
       end: "Finalizar consulta",
       openRecord: "Abrir historia clínica",
-      openPatient: "Historia",
+      edit: "Editar",
       openCalendar: "Calendario",
       confirm: "Confirmar",
       decline: "Rechazar",
