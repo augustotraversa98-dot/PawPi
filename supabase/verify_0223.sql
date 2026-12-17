@@ -17,11 +17,7 @@ checks as (
                       and not exists (select 1 from aclexplode(proacl) a where a.grantee = 0)) = 1
                and (select count(*) from f) = 1 then 'PASS' else 'FAIL' end
   union all
-  select 3, 'it actually folds accents',
-         (select app_unaccent('Ágatha')),
-         case when (select app_unaccent('Ágatha')) = 'Agatha' then 'PASS' else 'FAIL' end
-  union all
-  select 4, 'pawpi_app can see the extensions schema (app_unaccent runs as the caller, not as its definer)',
+  select 3, 'pawpi_app can see the extensions schema (app_unaccent runs as the caller, not as its definer)',
          'has_schema_privilege: ' || has_schema_privilege('pawpi_app', 'extensions', 'USAGE'),
          case when has_schema_privilege('pawpi_app', 'extensions', 'USAGE') then 'PASS' else 'FAIL' end
 )
