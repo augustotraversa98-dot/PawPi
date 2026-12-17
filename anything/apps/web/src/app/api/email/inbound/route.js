@@ -10,7 +10,10 @@ import {
   downloadAttachment,
   recipientsOf,
   tokenFromAddress,
+  shouldTellSender,
+  expiredNotice,
 } from "@/app/api/utils/email/inbound";
+import { sendEmail } from "@/app/api/utils/email";
 import { storeInboundAttachment } from "@/app/api/utils/email/inboundStore";
 
 // POST /api/email/inbound — a message arrived at a pet's forwarding address (0221).
@@ -32,9 +35,17 @@ import { storeInboundAttachment } from "@/app/api/utils/email/inboundStore";
 // while nobody is looking waits as `pending` until its owner opens their history and the app asks for it
 // (POST /api/vet-record/imports/:id/read). It also means we never pay for a read of something nobody wanted.
 //
-// AN UNKNOWN OR REVOKED ADDRESS IS ACKNOWLEDGED (200) and nothing else: a guessed address must be indistinguishable
-// from a real one that has nothing to say. Everything else that goes wrong after a good signature is also a 200 —
-// the vendor would otherwise redeliver the same message forever, and a stored file is not lost by us saying "fine".
+// AN ADDRESS THAT WAS NEVER ISSUED IS ACKNOWLEDGED (200) and nothing else: a guessed address must be
+// indistinguishable from a real one that has nothing to say.
+//
+// AN EXPIRED OR REPLACED ONE IS DIFFERENT (0224). The vendor takes delivery before we are asked anything, so such a
+// message cannot be refused at the door — and a clinic that forwards a certificate to last month's address would
+// otherwise hear nothing while the record quietly goes nowhere. So the sender is told, once per address per day, and
+// never if the message came from a machine (that is how mail loops start). It still reveals nothing: no pet, no
+// owner, no date — only that this address, which the sender already had, no longer works.
+//
+// Everything else that goes wrong after a good signature is also a 200 — the vendor would otherwise redeliver the
+// same message forever, and a stored file is not lost by us saying "fine".
 
 const DOCUMENT_CATEGORY = "other";
 
@@ -77,6 +88,40 @@ async function ingestOne({ attachment, petId, ownerUserId, from, subject }) {
   });
 }
 
+/**
+ * Tell the sender their address has expired — once per address per day, never to a machine.
+ *
+ * Returns true only if a message actually went out. Everything here is best-effort: sendEmail never throws, and a
+ * notice we could not send must not stop the 200 that keeps the vendor from redelivering forever.
+ */
+async function tellSenderItExpired({ token, data, cfg, request }) {
+  const to = shouldTellSender({
+    from: data?.from,
+    headers: data?.headers,
+    domain: cfg.domain,
+    sendingDomain: String(process.env.EMAIL_FROM || "").split("@").pop()?.replace(/>$/, "") || "",
+  });
+  if (!to) return false;
+
+  // Keyed on the ADDRESS, not the sender: a clinic re-sending the same stack hears once, and the notice can never be
+  // pointed at a third party in volume.
+  const limited = await enforceRateLimit("inbound_expired_notice", request, {
+    subject: `inbound-expired:${token}`,
+  });
+  if (limited) return false;
+
+  const { subject, text } = expiredNotice();
+  const { sent } = await sendEmail({
+    to,
+    subject,
+    text,
+    noReply: true,
+    // So the next server in the chain knows this is already an automatic reply and does not answer it.
+    headers: { "Auto-Submitted": "auto-replied" },
+  });
+  return Boolean(sent);
+}
+
 async function POST(request) {
   const cfg = inboundConfig();
   if (!cfg) {
@@ -101,11 +146,13 @@ async function POST(request) {
     }
     const data = event.data ?? {};
 
-    // One pet's address cannot be used to make us fetch and store without limit.
-    const limited = await enforceRateLimit("inbound_email", request, { subject: "inbound-email:all" });
-    if (limited) return limited;
+    // The ceiling on the whole feature, before anything is looked up: this is what stops a flood of guessed addresses
+    // from costing us, and it is deliberately cheap to check.
+    const flooded = await enforceRateLimit("inbound_email_all_daily", request, { subject: "inbound-email:all" });
+    if (flooded) return flooded;
 
     let pet = null;
+    const known = [];
     for (const address of recipientsOf(data)) {
       const token = tokenFromAddress(address, cfg.domain);
       if (!token) continue;
@@ -114,8 +161,27 @@ async function POST(request) {
         pet = { petId: row.pet_id, ownerUserId: row.owner_user_id, token };
         break;
       }
+      known.push(token);
     }
-    if (!pet) return Response.json({ ok: true, ignored: "unknown_address" });
+
+    // Nothing live. If one of these tokens was a REAL address once (expired, or the owner replaced it), the sender is
+    // a clinic whose mail just went nowhere — tell them, or the record is lost in silence. A token that was never
+    // issued is still met with nothing at all.
+    if (!pet) {
+      for (const token of known) {
+        const [row] = await sql`SELECT app_inbound_address_known(${token}) AS known`;
+        if (!row?.known) continue;
+        if (await tellSenderItExpired({ token, data, cfg, request })) {
+          return Response.json({ ok: true, ignored: "expired_address", told: true });
+        }
+        return Response.json({ ok: true, ignored: "expired_address" });
+      }
+      return Response.json({ ok: true, ignored: "unknown_address" });
+    }
+
+    // And per dog, now that we know which one: a stack from one clinic cannot spend everyone else's allowance.
+    const limited = await enforceRateLimit("inbound_email", request, { subject: `inbound-email:pet:${pet.petId}` });
+    if (limited) return limited;
 
     const attachments = await listInboundAttachments(data.email_id, cfg);
     if (attachments.length === 0) {

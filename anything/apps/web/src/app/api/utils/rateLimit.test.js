@@ -358,6 +358,8 @@ describe('the limit catalog', () => {
       'geocode',
       'handle_check',
       'inbound_email',
+      'inbound_email_all_daily',
+      'inbound_expired_notice',
       'inbox_address_rotate',
       'invite_create',
       'invite_redeem',

@@ -741,7 +741,14 @@
         "changeTitle": "Use a new address?",
         "changeBody": "The current address stops working at once, so anything sent to it after that will not arrive. You will need to give the clinic the new one.",
         "changeConfirm": "Change it",
-        "changeError": "We couldn't change the address. Try again in a moment."
+        "changeError": "We couldn't change the address. Try again in a moment.",
+        "expires": "Stops working on {{date}}",
+        "expiresNever": "Doesn't expire",
+        "lasts": "How long it lasts",
+        "days": "{{days}} days",
+        "expiryError": "We couldn't change when it expires. Try again in a moment.",
+        "bodyNone": "Get an address to give the clinic, or to forward their email to. What arrives waits here for you to check.",
+        "create": "Get an address"
       }
     },
     "trackerSoon": "Soon",

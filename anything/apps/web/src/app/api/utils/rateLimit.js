@@ -196,9 +196,19 @@ export const RATE_LIMITS = {
   document_extract_daily: { limit: 40, windowSeconds: 86400 },
   document_extract_all_daily: { limit: 1500, windowSeconds: 86400 },
   document_extract_owner_daily: { limit: 60, windowSeconds: 86400 },
-  // Mail arriving at a forwarding address (0221): each message makes us fetch and store files from a stranger, so
-  // the whole feature is capped, not one address — an attacker would simply use another.
-  inbound_email: { limit: 120, windowSeconds: 3600 },
+  // Mail arriving at a forwarding address (0221), capped TWICE on purpose.
+  //
+  // Per PET, hourly: a clinic forwarding a new owner's whole history sends a stack at once, and that is the point of
+  // the feature — but one dog's address must not be able to spend everybody else's allowance. 60 messages an hour is
+  // far more than any real import and still bounds what a single leaked address can cost us.
+  inbound_email: { limit: 60, windowSeconds: 3600 },
+  // And globally, daily: the per-pet cap alone is no cost ceiling, because an attacker with one address simply waits,
+  // and an attacker with several uses several. This one is the ceiling on the whole feature (fetching and storing
+  // files from strangers), sharded over rows like every other `_all_daily` bucket so it is not a hot lock.
+  inbound_email_all_daily: { limit: 2000, windowSeconds: 86400 },
+  // Telling a sender their address expired (0224) sends mail to a stranger, so it is capped per address: a clinic
+  // that re-sends the same stack gets told once, not once per message, and nobody can use it as a relay.
+  inbound_expired_notice: { limit: 3, windowSeconds: 86400 },
   // Asking for a NEW forwarding address revokes the old one, so a tight cap keeps a stuck client from churning
   // through addresses a clinic has already been given.
   inbox_address_rotate: { limit: 5, windowSeconds: 3600 },
