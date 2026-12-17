@@ -86,7 +86,16 @@ export function ForwardingAddressCard({ petId, petName }) {
       </View>
       <Text style={[TYPE.footnote, { color: COLORS.warmBrown }]}>{t("health.vetRecord.forwarding.body")}</Text>
 
-      <Text selectable testID="forwarding-address-value" style={[TYPE.footnote, { fontWeight: "700", color: COLORS.coral }]}>
+      {/* The address copies on a tap as well as from the button: the button names the action, but the address itself
+          is what the hand goes to. Still `selectable`, so a long press can pick out part of it. */}
+      <Text
+        selectable
+        onPress={copy}
+        accessibilityRole="button"
+        accessibilityLabel={t("health.vetRecord.forwarding.copy")}
+        testID="forwarding-address-value"
+        style={[TYPE.footnote, { fontWeight: "700", color: COLORS.coral }]}
+      >
         {address}
       </Text>
 
