@@ -145,18 +145,20 @@ describe("ProviderCalendar, appointments from another system", () => {
     expect(screen.getByLabelText("Status")).toHaveValue("");
   });
 
-  it("goes straight to a month", () => {
+  it("goes straight to a date: year, month, day", () => {
     useProviderBookingsCalendar.mockReturnValue({ data: [] });
     render(<ProviderCalendar providerId={3} initialAnchor={ANCHOR} />);
-    fireEvent.click(screen.getByLabelText("Jump to a month"));
+    fireEvent.click(screen.getByLabelText("Jump to a date"));
     fireEvent.click(screen.getByRole("button", { name: "2026" }));
     fireEvent.click(screen.getByRole("button", { name: "Feb" }));
-    expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2026-01-26", "2026-02-02");
-    expect(screen.getByLabelText("Jump to a month")).toHaveTextContent("Feb 2026");
-    fireEvent.click(screen.getByLabelText("Jump to a month"));
-    fireEvent.click(screen.getByRole("button", { name: "2025" }));
-    fireEvent.click(screen.getByRole("button", { name: "Feb" }));
-    expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2025-01-27", "2025-02-03");
+    fireEvent.click(screen.getByRole("button", { name: /February 18, 2026/ }));
+    expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2026-02-16", "2026-02-23");
+    expect(screen.getByLabelText("Jump to a date")).toHaveTextContent("Feb 2026");
+    fireEvent.click(screen.getByLabelText("Jump to a date"));
+    fireEvent.click(screen.getByRole("button", { name: "2027" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mar" }));
+    fireEvent.click(screen.getByRole("button", { name: /March 3, 2027/ }));
+    expect(useAppointmentsOffCalendar).toHaveBeenLastCalledWith(3, "2027-03-01", "2027-03-08");
   });
 });
 
