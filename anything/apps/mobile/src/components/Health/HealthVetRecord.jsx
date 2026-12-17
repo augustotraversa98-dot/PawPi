@@ -40,7 +40,6 @@ import {
   FlaskConical,
   Edit,
   User,
-  ShieldCheck,
   X,
   ClipboardList,
   Trash2,
@@ -49,7 +48,6 @@ import {
 } from "lucide-react-native";
 import { AddDocumentModal } from "./VetRecord/AddDocumentModal";
 import { RecordInboxCard } from "./VetRecord/RecordInboxCard";
-import { AddSeveralDocuments } from "./VetRecord/AddSeveralDocuments";
 import { ForwardingAddressCard } from "./VetRecord/ForwardingAddressCard";
 import { AddVetNoteModal } from "./VetRecord/AddVetNoteModal";
 import { AddVetRecordModal } from "./VetRecord/AddVetRecordModal";
@@ -1741,33 +1739,6 @@ export default function HealthVetRecord() {
       case "documents":
         return (
           <View style={{ marginBottom: 16 }}>
-            {/* Owner upload (ticket 2.41) */}
-            <TouchableOpacity
-              accessibilityRole="button"
-              testID="add-document"
-              onPress={() => setAddDocVisible(true)}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                backgroundColor: COLORS.coral + "15",
-                borderRadius: 14,
-                paddingVertical: 14,
-                marginBottom: 12,
-                borderWidth: 1.5,
-                borderColor: COLORS.coral,
-                borderStyle: "dashed",
-              }}
-            >
-              <Plus size={18} color={COLORS.coral} />
-              <Text
-                style={{ color: COLORS.coral, fontWeight: "700", fontSize: 14 }}
-              >
-                {t("health.vetRecord.addDocument")}
-              </Text>
-            </TouchableOpacity>
-
             {documentsLoading && !documentsData ? (
               <ActivityIndicator
                 testID="documents-loading"
@@ -2068,12 +2039,13 @@ export default function HealthVetRecord() {
           </PressableScale>
         </View>
 
-        {/* AI-2 (night-run 2026-08-18d): prominent "scan or upload" entry — the whole point is easy
-            bulk digitizing, so it lives up top. Opens AddDocumentModal, which reads the file and
-            proposes records to review. */}
+        {/* AI-2 (night-run 2026-08-18d) + combined entry point: one button for every document path
+            — take a photo, choose photo(s), or choose file(s) (AddDocumentModal's own chooser),
+            picking several at once drops into a tag-each-one list there. Opens AddDocumentModal,
+            which reads the file(s) and proposes records to review. */}
         <PressableScale
           accessibilityRole="button"
-          testID="scan-upload-document"
+          testID="add-document"
           onPress={() => setAddDocVisible(true)}
           style={{
             flexDirection: "row",
@@ -2094,9 +2066,6 @@ export default function HealthVetRecord() {
             {t("health.vetRecord.scanUpload")}
           </Text>
         </PressableScale>
-
-        {/* A whole stack at once (0220): the picker opens straight away and asks nothing per file. */}
-        <AddSeveralDocuments petId={currentPet?.id} onSaved={refetchDocuments} />
 
         {/* What PawPi has already read and nobody has checked yet (0220). Renders nothing when the list is empty. */}
         <RecordInboxCard petId={currentPet?.id} onApplied={refetchDocuments} />
@@ -2125,33 +2094,6 @@ export default function HealthVetRecord() {
             {t("health.vetRecord.emergencyCard")}
           </Text>
         </PressableScale>
-
-        {/* Access Control Message */}
-        <View
-          style={{
-            backgroundColor: COLORS.sand,
-            borderRadius: 16,
-            padding: 16,
-            marginBottom: 24,
-            borderWidth: 1.5,
-            borderColor: MATERIALS.hairline,
-            flexDirection: "row",
-            gap: 12,
-          }}
-        >
-          <ShieldCheck size={20} color={COLORS.coral} style={{ marginTop: 2 }} />
-          <Text
-            style={{
-              fontSize: 13,
-              color: COLORS.warmBrown,
-              lineHeight: 19,
-              flex: 1,
-              fontWeight: "600",
-            }}
-          >
-            {t("health.vetRecord.accessControl")}
-          </Text>
-        </View>
 
         {/* Vet Summary — surfaced top-level (above the three groups) so "Create Vet
             Summary" is always reachable, even with no upcoming appointment booked.

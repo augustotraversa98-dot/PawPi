@@ -95,7 +95,6 @@ jest.mock("./VetRecord/AddDocumentModal", () => {
 });
 // The record-inbox trio reaches the auth store (and through it utils/queryClient, which needs the
 // real QueryClient these suites mock away); this screen's tests are not about them.
-jest.mock("./VetRecord/AddSeveralDocuments", () => ({ AddSeveralDocuments: () => null }));
 jest.mock("./VetRecord/RecordInboxCard", () => ({ RecordInboxCard: () => null }));
 jest.mock("./VetRecord/ForwardingAddressCard", () => ({ ForwardingAddressCard: () => null }));
 
