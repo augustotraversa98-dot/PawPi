@@ -16,7 +16,7 @@ import {
   optOutUrl,
 } from "@/app/api/utils/clinicInvites";
 
-// Inviting one client of the clinic to PawPi (migrations 0215, 0221).
+// Inviting one client of the clinic to PawPi (migrations 0215, 0219).
 //   POST    by email: send the invitation, or send it again: the earlier link and code stop working. The answer never
 //           carries the link or the code: only the mailbox on file receives them.
 //           { channel: "whatsapp" }: answer with the chat to open, its message written. The clinic sends it from its own

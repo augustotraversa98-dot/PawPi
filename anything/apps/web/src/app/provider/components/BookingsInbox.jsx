@@ -354,7 +354,7 @@ export default function BookingsInbox({ providerId, initialQuery = "" }) {
 
   const columns = useMemo(
     () => [
-      // The booking's code (0221), random so that one can't be guessed from another, and where it came from. An
+      // The booking's code (0219), random so that one can't be guessed from another, and where it came from. An
       // imported one also shows the number it had in the previous system. Both are searchable.
       columnHelper.accessor((row) => row.booking_code, {
         id: "ref",

@@ -127,7 +127,7 @@ beforeEach(async () => {
   await treat(500, 'medication', 'Amoxicilina', '2026-03-10');
 });
 
-describe('by WhatsApp (0221)', () => {
+describe('by WhatsApp (0219)', () => {
   const byWhatsapp = async (clientId = 100) => {
     as(VET);
     const res = await call('POST', `/providers/${CLINIC}/clinic/clients/${clientId}/invite`, { channel: 'whatsapp' });
