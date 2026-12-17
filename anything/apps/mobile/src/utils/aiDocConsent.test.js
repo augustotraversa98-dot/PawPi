@@ -85,7 +85,7 @@ describe("only one path can ask the server to read a document", () => {
     }
   }
 
-  it("is AddDocumentModal for one file and AddSeveralDocuments for a stack (telemetry only lists the route names)", () => {
+  it("is AddDocumentModal (one file or a batch) and RecordInboxCard (telemetry only lists the route names)", () => {
     // Both routes send a stored file to be read by the model: /extract hands the proposal straight back,
     // /imports parks it for review (0220). Either way the person must have allowed it.
     const users = [...files(SRC)]
@@ -98,7 +98,6 @@ describe("only one path can ask the server to read a document", () => {
     // Adding a caller? It must ask utils/aiDocConsent first and send aiConsent: true.
     expect(users).toEqual([
       "components/Health/VetRecord/AddDocumentModal.jsx",
-      "components/Health/VetRecord/AddSeveralDocuments.jsx",
       "components/Health/VetRecord/RecordInboxCard.jsx",
       "telemetry/apiRoutes.js",
     ]);
@@ -110,7 +109,6 @@ describe("only one path can ask the server to read a document", () => {
     // when its owner opens it is still a read (0221).
     for (const f of [
       "components/Health/VetRecord/AddDocumentModal.jsx",
-      "components/Health/VetRecord/AddSeveralDocuments.jsx",
       "components/Health/VetRecord/RecordInboxCard.jsx",
     ]) {
       expect(read(f)).toContain("getAiDocConsent");

@@ -38,7 +38,6 @@ jest.mock("./Medication/MedicationModal", () => ({ __esModule: true, default: ()
 jest.mock("./VetRecord/AddDocumentModal", () => ({ AddDocumentModal: () => null }));
 // The record-inbox trio reaches the auth store (and through it utils/queryClient, which needs the
 // real QueryClient these suites mock away); this screen's tests are not about them.
-jest.mock("./VetRecord/AddSeveralDocuments", () => ({ AddSeveralDocuments: () => null }));
 jest.mock("./VetRecord/RecordInboxCard", () => ({ RecordInboxCard: () => null }));
 jest.mock("./VetRecord/ForwardingAddressCard", () => ({ ForwardingAddressCard: () => null }));
 jest.mock("./VetShare/ShareWithVetSheet", () => {
@@ -121,7 +120,7 @@ describe("a note written by someone who has since left PawPi", () => {
 test("Share opens the share-with-your-vet sheet for the active pet, in place", () => {
   const s = render(<HealthVetRecord />);
   expect(s.queryByTestId("vet-share-sheet")).toBeNull();
-  fireEvent.press(s.getByText("Share"));
+  fireEvent.press(s.getByText("Share with vet"));
   expect(s.getByTestId("vet-share-sheet")).toBeTruthy();
 });
 

@@ -11,10 +11,12 @@ import {
   Alert,
   Platform,
   ActionSheetIOS,
+  Switch,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePageSheetTopInset } from "@/hooks/useSheetInsets";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   X,
   ImagePlus,
@@ -56,9 +58,18 @@ import { keyboardFirstBack } from "@/utils/keyboardFirstBack";
 // confirms before anything lands in the Medical history. The file is always stored + downloadable
 // first; reading is a non-blocking bonus.
 //
+// The "Let AI read it" switch (`aiRead`) is this person's explicit choice for THIS document/batch:
+// off means the file is just attached, no call to AI at all. On still goes through the stored
+// permission below before anything is actually sent.
+//
 // PERMISSION (Apple 5.1.2(i)): the document is read ONLY if this person allowed it
 // (utils/aiDocConsent). Never asked → the permission screen, after the save. "Not now" / switched
 // off → no call at all, and the status says it was not read. This file is the only caller of /extract.
+//
+// Picking a photo or file also allows MULTIPLE at once (ticket: combine the add-document entry
+// points). Two or more picked → renderBatchForm(), a tag-each-file list (name/category/date), saved
+// together through /api/vet-record/documents, then queued for reading through /api/vet-record/imports
+// the same way the retired "Add several" button did — this file is now the only caller of /imports.
 //
 // Graceful states:
 //   dormant (no key) → "Document reading isn't switched on yet."
@@ -70,16 +81,33 @@ const hasAnyRecords = (records) =>
   !!records &&
   Object.values(records).some((a) => Array.isArray(a) && a.length > 0);
 
+const EXT = /\.[^./\\]+$/;
+/** A picked file's own name, without its extension, as a starting point to tag it: "Rabies 2024.pdf" → "Rabies 2024". */
+function nameFromFile(filename) {
+  const base = String(filename || "").split(/[\\/]/).pop() || "";
+  return base.replace(EXT, "").trim().slice(0, 120) || "Document";
+}
+
 export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
   const insets = useSafeAreaInsets();
   // iOS pageSheets already start below the status bar; only Android (full-screen, edge-to-edge) needs it.
   const sheetTop = usePageSheetTopInset();
   const { t } = useTranslation();
   const [upload, { loading: uploading }] = useUpload();
+  const queryClient = useQueryClient();
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState(DOC_CATEGORIES[0]);
   const [documentDate, setDocumentDate] = useState(getLocalPostDateString());
+  // This person's explicit choice for this save: read with AI (still gated by the stored
+  // permission below) or just attach the file, no AI call at all.
+  const [aiRead, setAiRead] = useState(true);
+  // Two or more files picked at once: each one tagged here before a single combined save.
+  const [batchFiles, setBatchFiles] = useState(null);
+  const [batchSaving, setBatchSaving] = useState(false);
+  const [batchProgress, setBatchProgress] = useState(null);
+  const batchPendingRef = useRef(null);
+  const [batchAskConsent, setBatchAskConsent] = useState(false);
   // The picked paperwork: its uri (for upload/preview) plus its REAL name + mimeType so a PDF
   // travels through upload + AI reading as application/pdf, not a fake .jpg.
   const [fileUri, setFileUri] = useState(null);
@@ -113,6 +141,12 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     setFileName(null);
     setFileMimeType(null);
     setFileSize({});
+    setAiRead(true);
+    setBatchFiles(null);
+    setBatchSaving(false);
+    setBatchProgress(null);
+    batchPendingRef.current = null;
+    setBatchAskConsent(false);
     uploadedRef.current = null;
     pendingReadRef.current = null;
     sheetRef.current += 1;
@@ -130,7 +164,11 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
   // with no warning. Ask first while the form still holds unsaved input; once saved (or while a
   // save is in flight) closing behaves as before.
   const requestClose = () => {
-    const dirty = phase === "form" && !saving && (!!fileUri || name.trim().length > 0);
+    const dirty =
+      phase === "form" &&
+      !saving &&
+      !batchSaving &&
+      (!!fileUri || name.trim().length > 0 || (batchFiles?.length ?? 0) > 0);
     if (!dirty) {
       close();
       return;
@@ -156,7 +194,19 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     setFileSize({ width: size.width, height: size.height, bytes: size.bytes ?? size.fileSize ?? size.size });
   };
 
-  // Choose an existing photo from the library.
+  // One or several files picked together go into the batch tagging list; exactly one keeps the
+  // single-file form as before.
+  const startBatch = (items) => {
+    setBatchFiles(
+      items.map((item) => ({
+        ...item,
+        category: DOC_CATEGORIES[0],
+        date: getLocalPostDateString(),
+      })),
+    );
+  };
+
+  // Choose one or several existing photos from the library.
   const pickFromLibrary = withFriendlyError(async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
@@ -172,11 +222,22 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       quality: 0.9,
+      allowsMultipleSelection: true,
     });
-    if (!result.canceled && result.assets?.[0]?.uri) {
+    if (result.canceled || !result.assets?.length) return;
+    if (result.assets.length === 1) {
       const a = result.assets[0];
       applyPicked(a.uri, a.fileName || null, a.mimeType || "image/jpeg", a);
+      return;
     }
+    startBatch(
+      result.assets.map((a) => ({
+        uri: a.uri,
+        name: nameFromFile(a.fileName),
+        mimeType: a.mimeType || "image/jpeg",
+        bytes: a.fileSize,
+      })),
+    );
   });
 
   // Snap a fresh photo of the paperwork with the camera.
@@ -199,13 +260,15 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
     }
   });
 
-  // Pick a real file — a PDF or an image — keeping its true name + mimeType.
+  // Pick one or several real files — PDFs or images — keeping their true names + mimeTypes.
   const pickFile = withFriendlyError(async () => {
     const result = await DocumentPicker.getDocumentAsync({
       type: ["application/pdf", "image/*"],
       copyToCacheDirectory: true,
+      multiple: true,
     });
-    if (!result.canceled && result.assets?.[0]?.uri) {
+    if (result.canceled || !result.assets?.length) return;
+    if (result.assets.length === 1) {
       const a = result.assets[0];
       const inferred = a.name?.toLowerCase().endsWith(".pdf")
         ? "application/pdf"
@@ -217,7 +280,21 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         bytes: a.size,
       };
       applyPicked(a.uri, a.name || null, pickedMime, size);
+      return;
     }
+    startBatch(
+      result.assets.map((a) => {
+        const inferred = a.name?.toLowerCase().endsWith(".pdf")
+          ? "application/pdf"
+          : "application/octet-stream";
+        return {
+          uri: a.uri,
+          name: nameFromFile(a.name),
+          mimeType: a.mimeType || inferred,
+          bytes: a.size,
+        };
+      }),
+    );
   });
 
   // One entry point: a native chooser offering camera / library / file.
@@ -406,10 +483,16 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
       onSaved?.();
       // Read it as what was actually stored (a downscaled photo is JPEG even if the pick was HEIC).
       const pending = { storedFile, filename, mimeType: uploaded.mimeType || mimeType };
-      // Read the choice now, not when the sheet opened, so switching it off applies at once.
-      const consent = await getAiDocConsent(userId);
       if (sheetRef.current !== sheet) return; // closed meanwhile: the file is saved, nothing is read
       setSaving(false);
+      if (!aiRead) {
+        // This person chose to just attach the file: no AI call at all, whatever the stored permission is.
+        setPhase("notRead");
+        return;
+      }
+      // Read the choice now, not when the sheet opened, so switching it off applies at once.
+      const consent = await getAiDocConsent(userId);
+      if (sheetRef.current !== sheet) return;
       if (consent === "granted") {
         await readStoredDocument(pending);
       } else if (consent === "denied") {
@@ -434,6 +517,122 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         ),
       );
     }
+  };
+
+  // Store one batch item, save its document row with the name/category/date tagged for it, and
+  // (when allowed) park it to be read, the same way the single-file flow and the retired "Add
+  // several" button each did. Returns true on success.
+  const saveBatchItem = async (item, read) => {
+    const mimeType = item.mimeType || "image/jpeg";
+    const size = {
+      ...(mimeType.startsWith("image/") ? await resolveImageSize(item.uri) : {}),
+      bytes: item.bytes,
+    };
+    const uploadResult = await upload({
+      reactNativeAsset: {
+        uri: item.uri,
+        name: item.name,
+        mimeType,
+        width: size.width,
+        height: size.height,
+        size: size.bytes,
+      },
+      downscale: DOCUMENT_UPLOAD_OPTIONS,
+      visibility: "private",
+      petId,
+    });
+    const key = uploadResult.key ?? uploadResult.url;
+    if (uploadResult.error || !key) return false;
+
+    const response = await fetch("/api/vet-record/documents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        petId,
+        name: item.name.trim() || t("health.vetRecord.addDoc.namePlaceholder"),
+        category: item.category,
+        documentType: t(`health.vetRecord.docCategory.${item.category}`),
+        fileUrl: key,
+        documentDate: item.date || null,
+      }),
+    });
+    if (!response.ok) return false;
+    const documentId = (await response.json().catch(() => ({})))?.document?.id ?? null;
+    if (!read) return true;
+
+    let url = null;
+    try {
+      url = await resolvePrivateMediaUrl(key);
+    } catch {
+      return true; // stored and saved; only the reading was missed
+    }
+    await fetch("/api/vet-record/imports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        petId,
+        documentId,
+        url,
+        filename: item.name,
+        mimeType: uploadResult.mimeType || mimeType,
+        aiConsent: true,
+      }),
+    }).catch(() => null);
+    return true;
+  };
+
+  const runBatch = async (items, read) => {
+    setBatchSaving(true);
+    setBatchProgress({ done: 0, total: items.length });
+    let failed = 0;
+    for (let i = 0; i < items.length; i += 1) {
+      try {
+        const ok = await saveBatchItem(items[i], read);
+        if (!ok) failed += 1;
+      } catch {
+        failed += 1;
+      }
+      setBatchProgress({ done: i + 1, total: items.length });
+    }
+    setBatchSaving(false);
+    setBatchProgress(null);
+    onSaved?.();
+    if (read) queryClient.invalidateQueries({ queryKey: ["vet-record-imports"] });
+    if (failed > 0) {
+      Alert.alert(
+        t("health.vetRecord.errorTitle"),
+        t("health.vetRecord.addDoc.batchErrorBody", { count: failed }),
+      );
+    }
+    close();
+  };
+
+  const handleBatchSave = async () => {
+    if (!petId || !batchFiles?.length || batchSaving) return;
+    const items = batchFiles;
+    if (!aiRead) {
+      // Chosen to just attach these files: no AI call, no permission prompt either.
+      await runBatch(items, false);
+      return;
+    }
+    const consent = await getAiDocConsent(userId);
+    if (consent === "granted") {
+      await runBatch(items, true);
+    } else if (consent === "denied") {
+      await runBatch(items, false);
+    } else {
+      // Never asked: ask once, for the whole batch, before anything is sent to be read.
+      batchPendingRef.current = items;
+      setBatchAskConsent(true);
+    }
+  };
+
+  const answerBatchConsent = async (allowed) => {
+    const items = batchPendingRef.current ?? [];
+    batchPendingRef.current = null;
+    setBatchAskConsent(false);
+    await setAiDocConsent(userId, allowed);
+    if (items.length > 0) await runBatch(items, allowed);
   };
 
   // Status screen for the graceful non-review outcomes (dormant / empty / read error).
@@ -478,6 +677,14 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
   );
 
   const renderBody = () => {
+    if (batchAskConsent) {
+      return (
+        <AiDocConsentScreen
+          onAllow={() => answerBatchConsent(true)}
+          onNotNow={() => answerBatchConsent(false)}
+        />
+      );
+    }
     if (phase === "consent") {
       return <AiDocConsentScreen onAllow={allowReading} onNotNow={declineReading} />;
     }
@@ -528,8 +735,184 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         "health.vetRecord.addDoc.readError",
       );
     }
+    if (batchFiles) return renderBatchForm();
     return renderForm();
   };
+
+  // One switch, shared by the single-file form and the batch form: read with AI (still gated by
+  // the stored permission) or just attach, no AI call at all.
+  const aiToggleRow = () => (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        backgroundColor: MATERIALS.surfaceSunken,
+        borderRadius: RADIUS.control,
+        padding: 14,
+        marginTop: SPACING.md,
+        marginBottom: SPACING.lg,
+        borderWidth: 1,
+        borderColor: MATERIALS.hairline,
+      }}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={[TYPE.body, { fontWeight: "700", color: COLORS.warmBrown }]}>
+          {t("health.vetRecord.addDoc.aiReadToggle")}
+        </Text>
+        <Text style={{ fontSize: 12, color: COLORS.mutedBrown, marginTop: 2, lineHeight: 16 }}>
+          {t("health.vetRecord.addDoc.aiReadToggleHint")}
+        </Text>
+      </View>
+      <Switch
+        accessibilityLabel={t("health.vetRecord.addDoc.aiReadToggle")}
+        testID="doc-ai-read-toggle"
+        value={aiRead}
+        onValueChange={setAiRead}
+        trackColor={{ true: COLORS.coral }}
+      />
+    </View>
+  );
+
+  const renderBatchForm = () => (
+    <KeyboardAwareScrollView
+      inPageSheet
+      style={{ flex: 1 }}
+      contentContainerStyle={{ padding: 20, paddingBottom: 60 + insets.bottom }}
+    >
+      {batchFiles.map((item, index) => {
+        const itemIsPdf =
+          item.mimeType === "application/pdf" || item.name?.toLowerCase().endsWith(".pdf");
+        const setItem = (patch) =>
+          setBatchFiles((prev) => prev.map((f, i) => (i === index ? { ...f, ...patch } : f)));
+        return (
+          <View
+            key={`${item.uri}-${index}`}
+            style={{
+              backgroundColor: "#FFF",
+              borderRadius: RADIUS.control,
+              borderWidth: 1.5,
+              borderColor: MATERIALS.hairline,
+              padding: 14,
+              marginBottom: SPACING.lg,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 }}>
+              {itemIsPdf ? (
+                <FileText size={22} color={COLORS.coral} />
+              ) : (
+                <Image source={{ uri: item.uri }} style={{ width: 36, height: 36, borderRadius: 8 }} />
+              )}
+              <TextInput
+                accessibilityLabel={t("health.vetRecord.addDoc.name")}
+                testID={`batch-doc-name-${index}`}
+                value={item.name}
+                onChangeText={(text) => setItem({ name: text })}
+                placeholder={t("health.vetRecord.addDoc.namePlaceholder")}
+                placeholderTextColor={COLORS.mutedBrown}
+                style={{ flex: 1, fontSize: 15, fontWeight: "700", color: COLORS.warmBrown }}
+              />
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={t("health.vetRecord.addDoc.batchRemove")}
+                testID={`batch-doc-remove-${index}`}
+                onPress={() => setBatchFiles((prev) => prev.filter((_, i) => i !== index))}
+                hitSlop={8}
+              >
+                <X size={18} color={COLORS.mutedBrown} />
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+              {DOC_CATEGORIES.map((cat) => {
+                const active = item.category === cat;
+                return (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    key={cat}
+                    testID={`batch-doc-category-${index}-${cat}`}
+                    onPress={() => setItem({ category: cat })}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 14,
+                      backgroundColor: active ? COLORS.coral : MATERIALS.surfaceSunken,
+                      borderWidth: 1,
+                      borderColor: active ? COLORS.coral : MATERIALS.hairline,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "700",
+                        color: active ? "#FFF" : COLORS.mutedBrown,
+                      }}
+                    >
+                      {t(`health.vetRecord.docCategory.${cat}`)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <DateField
+              value={item.date}
+              onChange={(d) => setItem({ date: d })}
+              maximumDate={new Date()}
+              fieldStyle={{
+                backgroundColor: MATERIALS.surfaceSunken,
+                borderRadius: 12,
+                padding: 10,
+                borderWidth: 1,
+                borderColor: MATERIALS.hairline,
+              }}
+            />
+          </View>
+        );
+      })}
+
+      {aiToggleRow()}
+
+      <TouchableOpacity
+        accessibilityRole="button"
+        testID="doc-batch-save"
+        onPress={handleBatchSave}
+        disabled={batchFiles.length === 0 || batchSaving}
+        style={{
+          backgroundColor: batchFiles.length > 0 && !batchSaving ? COLORS.coral : MATERIALS.surfaceSunken,
+          borderRadius: RADIUS.control,
+          height: 54,
+          flexDirection: "row",
+          justifyContent: "center",
+          alignItems: "center",
+          gap: SPACING.sm,
+        }}
+      >
+        {batchSaving ? (
+          <>
+            <ActivityIndicator color="#FFF" />
+            <Text style={[TYPE.headline, { color: "#FFF", fontWeight: "800" }]}>
+              {t("health.vetRecord.addDoc.batchProgress", {
+                done: batchProgress?.done ?? 0,
+                total: batchProgress?.total ?? batchFiles.length,
+              })}
+            </Text>
+          </>
+        ) : (
+          <>
+            <FileText size={18} color={batchFiles.length > 0 ? "#FFF" : COLORS.mutedBrown} />
+            <Text
+              style={[
+                TYPE.headline,
+                { color: batchFiles.length > 0 ? "#FFF" : COLORS.mutedBrown, fontWeight: "800" },
+              ]}
+            >
+              {t("health.vetRecord.addDoc.batchSave", { count: batchFiles.length })}
+            </Text>
+          </>
+        )}
+      </TouchableOpacity>
+    </KeyboardAwareScrollView>
+  );
 
   const renderForm = () => (
     <KeyboardAwareScrollView
@@ -695,6 +1078,8 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
         }}
       />
 
+      {aiToggleRow()}
+
       {/* Names the AI provider and that reading needs permission; "Privacy Policy" opens the hosted page. */}
       <TouchableOpacity
         accessibilityRole="button"
@@ -763,7 +1148,9 @@ export function AddDocumentModal({ visible, onClose, petId, onSaved }) {
               <X size={22} color={COLORS.mutedBrown} />
             </TouchableOpacity>
             <Text style={[TYPE.headline, { fontWeight: "800", color: COLORS.warmBrown }]}>
-              {t("health.vetRecord.addDoc.title")}
+              {batchFiles
+                ? t("health.vetRecord.addDoc.batchTitle", { count: batchFiles.length })
+                : t("health.vetRecord.addDoc.title")}
             </Text>
             <View style={{ width: 22 }} />
           </View>
