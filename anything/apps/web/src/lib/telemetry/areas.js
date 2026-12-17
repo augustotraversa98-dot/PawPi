@@ -43,6 +43,7 @@ const TOP_LEVEL_AREA = Object.freeze({
   'pet-invite-codes': 'pets',
   'care-access': 'pets',
   'clinic-invites': 'pets',
+  'clinic-link-requests': 'pets',
   'lost-reports': 'pets',
   // social feed
   posts: 'feed',

@@ -6,11 +6,14 @@
 //
 // One test per way two families, two pets or two clinics could get mixed up.
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, inject } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, inject } from 'vitest';
 import postgres from 'postgres';
 import type { Sql } from 'postgres';
 import { makeTestSql, resetDb, seedProvider, seedStaff, seedUser } from './db';
 import { restoreLatestNotificationTypes } from './migrate';
+
+const authState = vi.hoisted(() => ({ session: null as any }));
+vi.mock('@/auth', () => ({ auth: async () => authState.session }));
 
 const VET = 10; // owner of clinic A
 const VET2 = 11; // owner of clinic B
@@ -21,6 +24,28 @@ const CLINIC2 = 2;
 
 let raw: Sql;
 let app: Sql;
+let api: any;
+let appSql: any;
+
+/** The same answer the browser gets: through the real route handlers, as a signed-in user. */
+const as = (id: number | null) => {
+  authState.session = id === null ? null : { user: { id, name: `user ${id}` } };
+};
+const call = async (method: string, path: string, body?: unknown) => {
+  const res = await api.request(path, {
+    method,
+    headers: { 'content-type': 'application/json', 'accept-language': 'es-AR' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await res.text();
+  let data: any = text;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    /* a page */
+  }
+  return { status: res.status, data };
+};
 
 /** Run as a signed-in app user, the way a route does. */
 function asApp<T>(userId: number | null, fn: (tx: Sql) => Promise<T>): Promise<T> {
@@ -65,9 +90,18 @@ beforeAll(async () => {
     max: 1,
     onnotice: () => {},
   });
+  const appUrl = new URL(inject('TEST_DATABASE_URL'));
+  appUrl.username = 'pawpi_app';
+  appUrl.password = 'pawpi_app';
+  process.env.DATABASE_URL = appUrl.toString();
+  process.env.DATABASE_SSL = 'disable';
+  process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-secret-for-signing';
+  ({ api } = (await import('../../__create/route-builder')) as any);
+  appSql = ((await import('@/app/api/utils/sql')) as any).default;
 });
 
 afterAll(async () => {
+  await appSql?.end?.();
   await app.end();
   await resetDb(raw);
   await raw.end();
@@ -279,5 +313,65 @@ describe('what it refuses', () => {
     const asked = await ask(VET, CLINIC, 500);
     await asApp(ANA, (tx) => tx`update clinic_link_requests set status = 'accepted', pet_id = 9000 where id = ${asked.request_id}`);
     expect((await raw`select status from clinic_link_requests where id = ${asked.request_id}`)[0].status).toBe('pending');
+  });
+});
+
+describe('the same thing through the screens', () => {
+  it('the panel asks, the family answers, and the record shows the account it belongs to', async () => {
+    as(VET);
+    const asked = await call('POST', `/providers/${CLINIC}/clinic/patients/500/link-request`);
+    expect(asked.status).toBe(201);
+    expect(asked.data.request).toMatchObject({ status: 'pending' });
+
+    // The clinic's own record says it has asked, so the panel does not ask twice.
+    const patient = await call('GET', `/providers/${CLINIC}/clinic/patients/500`);
+    expect(patient.data.link).toMatchObject({ pet: null, request: { status: 'pending' } });
+
+    as(ANA);
+    const inbox = await call('GET', '/clinic-link-requests');
+    expect(inbox.data.requests).toMatchObject([
+      { clinic_name: 'Vet Patitas Felices', patient_name: 'Mango', pets: [{ pet_id: 9000, name: 'Mango' }] },
+    ]);
+    const answered = await call('POST', '/clinic-link-requests', {
+      request_id: inbox.data.requests[0].request_id,
+      pet_id: 9000,
+      accept: true,
+    });
+    expect(answered.status).toBe(200);
+    expect(answered.data).toMatchObject({ accepted: true, pet_id: 9000 });
+
+    as(VET);
+    const after = await call('GET', `/providers/${CLINIC}/clinic/patients/500`);
+    expect(after.data.link.pet).toMatchObject({ pet_id: 9000, name: 'Mango' });
+    expect(after.data.patient.pet_id).toBe(9000);
+  });
+
+  it('a clinic cannot ask for somebody else\'s patient, or answer for the family', async () => {
+    as(VET2);
+    expect((await call('POST', `/providers/${CLINIC}/clinic/patients/500/link-request`)).status).toBe(403);
+    as(VET);
+    const asked = await call('POST', `/providers/${CLINIC}/clinic/patients/500/link-request`);
+    expect((await call('POST', '/clinic-link-requests', { request_id: asked.data.request.id, pet_id: 9000, accept: true })).status)
+      .toBe(404);
+    expect((await linkOf(500)).pet_id).toBeNull();
+  });
+
+  it('a stranger sees nothing to answer, and signed out is refused', async () => {
+    as(VET);
+    await call('POST', `/providers/${CLINIC}/clinic/patients/500/link-request`);
+    as(BETO);
+    expect((await call('GET', '/clinic-link-requests')).data.requests).toEqual([]);
+    as(null);
+    expect((await call('GET', '/clinic-link-requests')).status).toBe(401);
+  });
+
+  it('the clinic takes the question back, and the record stops saying it is open', async () => {
+    as(VET);
+    await call('POST', `/providers/${CLINIC}/clinic/patients/500/link-request`);
+    expect((await call('DELETE', `/providers/${CLINIC}/clinic/patients/500/link-request`)).data).toMatchObject({ cancelled: true });
+    const patient = await call('GET', `/providers/${CLINIC}/clinic/patients/500`);
+    expect(patient.data.link.request.status).toBe('cancelled');
+    as(ANA);
+    expect((await call('GET', '/clinic-link-requests')).data.requests).toEqual([]);
   });
 });

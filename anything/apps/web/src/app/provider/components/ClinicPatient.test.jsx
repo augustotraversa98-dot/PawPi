@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -133,4 +133,46 @@ it("says what the pet's record lacks, corrects it, and joins a pet entered twice
   fireEvent.click(await screen.findByRole("button", { name: "Mangui · Ana Ruiz" }));
   await waitFor(() => expect(posted[1]).toEqual([`${PATH}/merge`, { patient_id: 30 }, "POST"]));
   await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Ahora es una sola mascota"));
+});
+
+it("asks the owner to link it, and then shows the question is open instead of inviting again", async () => {
+  answer = [200, { ...mango, patient: { ...mango.patient, client_email: "ana@example.com" }, link: { pet: null, request: null } }];
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Pedir al dueño que la vincule" }));
+  await waitFor(() => expect(posted[0]).toEqual([`${PATH}/link-request`, undefined, "POST"]));
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith("Le pedimos al dueño. Esperando su respuesta."),
+  );
+
+  // Asked already: the panel says so, offers to take the question back, and stops offering an invitation.
+  cleanup();
+  answer = [200, {
+    ...mango,
+    patient: { ...mango.patient, client_email: "ana@example.com" },
+    link: { pet: null, request: { id: 3, status: "pending" } },
+  }];
+  open();
+  expect(await screen.findByText("Le pedimos al dueño. Esperando su respuesta.")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Invitar al dueño a PawPi" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Pedir al dueño que la vincule" })).toBeNull();
+});
+
+it("shows which PawPi pet and family a linked patient belongs to", async () => {
+  answer = [200, {
+    ...mango,
+    patient: { ...mango.patient, pet_id: 55 },
+    link: { pet: { pet_id: 55, name: "Mango", owner_name: "Ana Ruiz" }, request: null },
+  }];
+  open();
+  expect(await screen.findByText("Vinculada a Mango")).toBeInTheDocument();
+  expect(screen.getByText("de Ana Ruiz")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Pedir al dueño que la vincule" })).toBeNull();
+});
+
+it("does not offer to ask when there is no email to find an account by", async () => {
+  answer = [200, { ...mango, link: { pet: null, request: null } }];
+  open();
+  expect(await screen.findByRole("heading", { name: "Mango" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Pedir al dueño que la vincule" })).toBeNull();
+  expect(screen.queryByText("Cuenta de PawPi")).toBeNull();
 });

@@ -67,6 +67,13 @@ export const useSavePatient = (providerId, patientId) =>
 export const useRemovePatient = (providerId, patientId) =>
   useClinicMutation(providerId, () => call(patientUrl(providerId, patientId), "DELETE"));
 
+/** Ask the family to link this patient to the pet they already have in PawPi (0222), or take the question back. */
+export const useAskToLink = (providerId, patientId) =>
+  useClinicMutation(providerId, () => call(`${patientUrl(providerId, patientId)}/link-request`, "POST"));
+
+export const useCancelLinkRequest = (providerId, patientId) =>
+  useClinicMutation(providerId, () => call(`${patientUrl(providerId, patientId)}/link-request`, "DELETE"));
+
 /** The two are one animal: answers the one that stays. */
 export const useMergePatients = (providerId, patientId) =>
   useClinicMutation(providerId, (otherId) => call(`${patientUrl(providerId, patientId)}/merge`, "POST", { patient_id: otherId }));
