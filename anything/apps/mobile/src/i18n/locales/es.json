@@ -137,6 +137,8 @@
       "notHeard": "No llegué a escucharte. Cuando quieras, tocá para intentar de nuevo.",
       "speaking": "PawPi está hablando… tocá para responder ya.",
       "listening": "Te escucho. Tomate tu tiempo; tocá cuando termines.",
+      "callSpeaking": "PawPi está hablando… tocá para colgar.",
+      "callListening": "En la llamada… tocá para colgar.",
       "thinking": "Un momento…",
       "you": "Vos",
       "paused": "En pausa, así no se gasta nada mientras pensás.",

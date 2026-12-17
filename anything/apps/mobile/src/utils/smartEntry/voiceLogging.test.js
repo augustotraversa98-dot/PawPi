@@ -136,6 +136,7 @@ describe("server calls", () => {
       dailyTakes: null,
       speak: false,
       live: false,
+      voiceAgent: false,
     });
     // Live voice only when the server says so AND it can record.
     global.fetch = jest.fn(async () => answer(200, { enabled: true, voice: true, live: true }));
