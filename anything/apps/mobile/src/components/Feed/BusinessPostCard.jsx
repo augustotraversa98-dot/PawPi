@@ -121,7 +121,14 @@ export const BusinessPostCard = memo(function BusinessPostCard({ post, onPress }
           style={{ width: "100%", height: 320 }}
         />
       ) : photo ? (
-        <TouchableOpacity testID="business-post-photo" accessibilityRole="imagebutton" onPress={onPress} activeOpacity={0.95}>
+        <TouchableOpacity
+          testID="business-post-photo"
+          accessibilityRole="imagebutton"
+          // The photo is the only child, so without a name this reads as a bare "button".
+          accessibilityLabel={t("feed.businessPhotoA11y", { name })}
+          onPress={onPress}
+          activeOpacity={0.95}
+        >
           <Image
             {...FEED_IMAGE_PROPS}
             source={{ uri: photo }}

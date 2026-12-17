@@ -624,7 +624,9 @@
         "notReadTitle": "Guardado en Documentos",
         "notRead": "PawPi no leyó este archivo y no se envió a Anthropic. Podés agregar registros a mano. Para cambiarlo, activá “Dejar que PawPi lea mis documentos” en Ajustes.",
         "done": "Listo",
-        "loadSampleDev": "Cargar ejemplo (dev)"
+        "loadSampleDev": "Cargar ejemplo (dev)",
+        "previewPhotoA11y": "Foto del papel que elegiste",
+        "previewChangeHint": "Tocá para elegir otra foto u otro archivo"
       },
       "addForm": {
         "allergyTitle": "Agregar alergia",
@@ -2290,7 +2292,9 @@
       "postDetailTitle": "Publicación",
       "closeImage": "Cerrar imagen",
       "emptyTitle": "Todavía no hay publicaciones",
-      "emptyBody": "Las publicaciones de este negocio aparecen acá."
+      "emptyBody": "Las publicaciones de este negocio aparecen acá.",
+      "photoViewerA11y": "Foto, pantalla completa",
+      "photoViewerHint": "Tocá para cerrar"
     }
   },
   "telehealth": {
@@ -3380,7 +3384,8 @@
       "placeholder": "Dejale un ladrido a {{name}}…",
       "placeholder_pet": "Dejale un comentario a {{name}}…",
       "placeholder_cat": "Dejale un maullido a {{name}}…"
-    }
+    },
+    "businessPhotoA11y": "Foto de {{name}}"
   },
   "forum": {
     "title": "Discusión",
@@ -8342,5 +8347,9 @@
       "provider_post_comment": "comentario",
       "other": "contenido"
     }
+  },
+  "momentsGrid": {
+    "photoA11y": "Momento con foto {{index}} de {{total}}",
+    "videoA11y": "Momento en video {{index}} de {{total}}"
   }
 }

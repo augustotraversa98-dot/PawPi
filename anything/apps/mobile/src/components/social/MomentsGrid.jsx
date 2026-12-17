@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Image } from "expo-image";
+import { useTranslation } from "react-i18next";
 import { Play } from "lucide-react-native";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { FEED_IMAGE_PROPS } from "@/utils/feedImageProps";
@@ -36,6 +37,7 @@ export function MomentsGrid({
   // inter-tile gaps (SPACING.xs = 4 each), divided by three. Matches pet-profile's original math.
   // Live window width (not read once at load: on Android it can be stale, and it changes on rotate / split screen / foldables).
   const { width: SCREEN_W } = useWindowDimensions();
+  const { t } = useTranslation();
   const TILE = (SCREEN_W - 32 - 8) / 3;
   if (isLoading && moments.length === 0) {
     return (
@@ -51,11 +53,21 @@ export function MomentsGrid({
 
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: SPACING.xs }}>
-      {moments.map((m) => (
+      {moments.map((m, i) => (
         <TouchableOpacity
           key={m.id}
           testID={tileTestID}
           accessibilityRole="imagebutton"
+          // A media tile has no text of its own, so without a name a screen reader only says
+          // "button". Text tiles already read their own body preview, so they keep no label.
+          accessibilityLabel={
+            m.imageUri || m.isVideo
+              ? t(m.isVideo ? "momentsGrid.videoA11y" : "momentsGrid.photoA11y", {
+                  index: i + 1,
+                  total: moments.length,
+                })
+              : undefined
+          }
           activeOpacity={0.88}
           onPress={() => onOpen?.(m)}
           style={{ position: "relative" }}
