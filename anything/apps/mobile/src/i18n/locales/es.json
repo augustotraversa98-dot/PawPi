@@ -988,6 +988,8 @@
       "quickCheckDesc": "Ojos, oídos, piel, ánimo, energía y comportamiento",
       "medicationsLabel": "Medicación y cuidados",
       "medicationsDesc": "Medicamentos, vacunas, antipulgas y garrapatas, suplementos",
+      "reproductiveCycleLabel": "Ciclo estral",
+      "reproductiveCycleDesc": "Registrar el inicio de un celo",
       "photoCheckLabel": "Chequeo con fotos",
       "photoCheckDesc": "Seguí los cambios visibles por zona del cuerpo",
       "chooserTitle": "¿Qué querés registrar?",
@@ -1546,6 +1548,42 @@
         "defaultSnoozeBody": "10 minutos, 30 minutos, 1 hora, Esta noche, Mañana",
         "tip": "💡 Los recordatorios urgentes muestran cuenta regresiva y aparecen arriba en las notificaciones"
       }
+    },
+    "reproductiveCycle": {
+      "cardTitle": "Ciclo estral",
+      "dayOfCycle": "Día {{day}}",
+      "dayOfPhase": "día {{day}}",
+      "phase": {
+        "proestro": "Proestro",
+        "estro": "Estro",
+        "diestro": "Diestro",
+        "anestro": "Anestro",
+        "in_heat": "En celo",
+        "between_heats": "Entre celos"
+      },
+      "advice": {
+        "proestro": "Puede empezar el sangrado. Todavía no es fértil, pero los machos lo van a notar.",
+        "estro": "Ventana fértil — usá correa/bozal en los paseos.",
+        "diestro": "La ventana fértil ya cerró.",
+        "anestro": "Fase de descanso, sin señales esperadas.",
+        "in_heat": "Mantenela alejada de machos sin castrar — las gatas ovulan por la monta.",
+        "between_heats": "Fase de descanso, sin señales esperadas."
+      },
+      "logTitle": "¿Cuándo empezó el celo de {{pet}}?",
+      "logSubtitle": "El primer día que notaste señales.",
+      "signsLabel": "Señales (opcional)",
+      "sign": {
+        "bleeding": "Sangrado",
+        "swelling": "Hinchazón",
+        "clingy": "Más apegada",
+        "attractsMales": "Atrae machos",
+        "vocal": "Vocaliza mucho",
+        "affectionate": "Muy cariñosa",
+        "arching": "Se arquea/pisa",
+        "restless": "Inquieta"
+      },
+      "noteLabel": "Nota (opcional)",
+      "notePlaceholder": "ej: empezó con gotas chicas esta mañana"
     }
   },
   "services": {

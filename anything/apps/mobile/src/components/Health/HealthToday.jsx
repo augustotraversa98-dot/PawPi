@@ -18,6 +18,7 @@ import { CareRingCard } from "@/components/Health/CareRingCard";
 import { PackStreaksCard } from "@/components/Health/PackStreaksCard";
 import { LeaderboardCard } from "@/components/Health/LeaderboardCard";
 import { ActivityInsightCard } from "@/components/Health/ActivityInsightCard";
+import { ReproductiveCycleCard } from "@/components/Health/ReproductiveCycle/ReproductiveCycleCard";
 import { VetSummaryReadinessCard } from "@/components/Health/VetSummaryReadinessCard";
 import { CarePlansSection } from "@/components/Health/CarePlans/CarePlansSection";
 import {
@@ -1498,6 +1499,10 @@ export default function HealthToday() {
                 router.push(seg === "moment" ? "/(tabs)" : "/(tabs)/health")
               }
             />
+            {/* Estrus/heat-cycle tracking — shown only for an eligible pet with a logged cycle */}
+            <View style={{ marginTop: SPACING.lg }}>
+              <ReproductiveCycleCard />
+            </View>
             {/* Activity insight — a positive, behavioral reward (E9) */}
             <View style={{ marginTop: SPACING.lg }}>
               <ActivityInsightCard petId={currentPet.id} petName={currentPet.name} />
