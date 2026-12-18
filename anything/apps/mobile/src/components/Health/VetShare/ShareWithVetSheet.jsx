@@ -606,6 +606,17 @@ export default function ShareWithVetSheet({ pet, provider, editLink, onClose, on
     return (
       <>
         <Text style={text}>{t("vetShare.introPick")}</Text>
+        <Note testID="vet-share-family-link">
+          <Text style={text}>{t("vetShare.familyLinkBody")}</Text>
+          <SecondaryButton
+            testID="vet-share-family-link-cta"
+            label={t("vetShare.familyLinkCta")}
+            onPress={() => {
+              onClose();
+              router.push("/pet-sharing");
+            }}
+          />
+        </Note>
         {unsupportedNote}
         {requestsCard}
         {loadState()}
