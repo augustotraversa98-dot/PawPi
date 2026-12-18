@@ -5,7 +5,17 @@ import { COLORS } from "../lib/colors";
 import carePlansCopy from "../i18n/carePlans";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { PANEL_TIME_ZONE, fill, formatDate, formatDateTime, plural } from "../i18n/lib/format";
-import { useCarePlans, useSendCarePlan, useUpdateCarePlan, useWithdrawCarePlan } from "../hooks/useCarePlans";
+import { Link } from "react-router";
+import {
+  useCarePlans,
+  useClinicCarePlans,
+  useSaveClinicCarePlan,
+  useSendCarePlan,
+  useUpdateCarePlan,
+  useUpdateClinicCarePlan,
+  useWithdrawCarePlan,
+  useWithdrawClinicCarePlan,
+} from "../hooks/useCarePlans";
 
 // A pet's clinical record: send the owner a treatment schedule (e.g. "Amoxicillin, every 12 h, 7 days"). The owner
 // reviews it in the app; reminders start on their phone only once they accept (0177, docs/vet-care-plans.md).
@@ -18,6 +28,7 @@ const input =
 const label = "mb-1 block text-xs font-semibold text-[#7A6254]";
 const EVERY = [24, 12, 8, 6, 4];
 const STATUS_COLORS = {
+  pending: "#9A5B00",
   waiting: "#9A5B00",
   accepted: "#1F7A4D",
   declined: "#B23B30",
@@ -97,12 +108,26 @@ function errorText(t, err) {
   return map[err?.code] ?? null;
 }
 
-export default function CarePlansCard({ providerId, petId }) {
+// The two kinds of record: a pet the family shares from the app, and a patient the clinic imported (0225), whose
+// reminders wait on the record until the owner joins. One or the other for the life of the box.
+const PET = { list: useCarePlans, send: useSendCarePlan, withdraw: useWithdrawCarePlan, update: useUpdateCarePlan };
+const PATIENT = {
+  list: useClinicCarePlans,
+  send: useSaveClinicCarePlan,
+  withdraw: useWithdrawClinicCarePlan,
+  update: useUpdateClinicCarePlan,
+};
+
+/** `petId` for a shared pet; `patientId` (+ `inviteQuery`, to find the client) for an imported one not in PawPi yet. */
+export default function CarePlansCard({ providerId, petId, patientId, inviteQuery }) {
   const { t, lang } = useProviderCopy(carePlansCopy);
-  const plans = useCarePlans(providerId, petId);
-  const send = useSendCarePlan(providerId, petId);
-  const withdraw = useWithdrawCarePlan(providerId, petId);
-  const update = useUpdateCarePlan(providerId, petId);
+  const imported = patientId != null;
+  const hooks = imported ? PATIENT : PET;
+  const subject = imported ? patientId : petId;
+  const plans = hooks.list(providerId, subject);
+  const send = hooks.send(providerId, subject);
+  const withdraw = hooks.withdraw(providerId, subject);
+  const update = hooks.update(providerId, subject);
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState(null); // the plan being changed, or null for a new one
   const [problem, setProblem] = useState(null); // a dictionary key under `errors`
@@ -156,7 +181,7 @@ export default function CarePlansCard({ providerId, petId }) {
       },
       {
         onSuccess: () => {
-          toast.success(t.toast.sent);
+          toast.success(imported ? t.imported.saved : t.toast.sent);
           setForm(empty());
         },
         onError: (err) => toast.error(errorText(t, err) ?? t.toast.sendFailed),
@@ -189,7 +214,22 @@ export default function CarePlansCard({ providerId, petId }) {
         <BellRing className="h-4 w-4" style={{ color: COLORS.terracotta }} />
         <h2 className="text-base font-bold text-[#3B241B]">{t.title}</h2>
       </div>
-      <p className="mb-4 text-sm text-[#7A6254]">{canSend ? t.intro : t.noAccess}</p>
+      {imported ? (
+        <p className="mb-4 rounded-xl bg-[#FFF1E2] p-3 text-sm text-[#3B241B]" data-testid="care-plans-not-in-app">
+          {t.imported.intro}{" "}
+          {inviteQuery ? (
+            <Link
+              to={`/provider/clients?${new URLSearchParams({ q: inviteQuery })}`}
+              className="mt-2 inline-flex rounded-xl px-3 py-1.5 text-sm font-bold text-[#3B241B]"
+              style={{ backgroundColor: COLORS.coral }}
+            >
+              {t.imported.invite}
+            </Link>
+          ) : null}
+        </p>
+      ) : (
+        <p className="mb-4 text-sm text-[#7A6254]">{canSend ? t.intro : t.noAccess}</p>
+      )}
 
       {canSend && (
         <form
@@ -271,7 +311,7 @@ export default function CarePlansCard({ providerId, petId }) {
               style={{ backgroundColor: COLORS.coral }}
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              {busy ? t.sending : editing ? t.saveChange : t.send}
+              {busy ? t.sending : editing ? t.saveChange : imported ? t.imported.save : t.send}
             </button>
             {editing && (
               <button type="button" onClick={cancelEdit} className="text-sm font-semibold text-[#7A6254] underline">
@@ -297,9 +337,13 @@ export default function CarePlansCard({ providerId, petId }) {
                   <p className="text-sm text-[#7A6254]">{scheduleOf(p)}</p>
                   {p.instructions && <p className="text-sm text-[#7A6254]">{p.instructions}</p>}
                   <p className="mt-1 text-xs text-[#7A6254]">
-                    {p.sentByName
-                      ? fill(t.sentBy, { name: p.sentByName, date: formatDate(p.createdAt, lang) })
-                      : fill(t.sentOn, { date: formatDate(p.createdAt, lang) })}
+                    {imported
+                      ? p.sentByName
+                        ? fill(t.imported.writtenBy, { name: p.sentByName, date: formatDate(p.createdAt, lang) })
+                        : fill(t.imported.writtenOn, { date: formatDate(p.createdAt, lang) })
+                      : p.sentByName
+                        ? fill(t.sentBy, { name: p.sentByName, date: formatDate(p.createdAt, lang) })
+                        : fill(t.sentOn, { date: formatDate(p.createdAt, lang) })}
                   </p>
                 </div>
                 <div className="text-right">
@@ -319,7 +363,7 @@ export default function CarePlansCard({ providerId, petId }) {
                   {p.status === "declined" && p.declineReason && (
                     <p className="text-xs text-[#7A6254]">{t.declineReason[p.declineReason]}</p>
                   )}
-                  {canSend && (p.status === "waiting" || (p.status === "accepted" && p.routineId != null)) && (
+                  {canSend && (imported ? p.status === "pending" : p.status === "waiting" || (p.status === "accepted" && p.routineId != null)) && (
                     <button
                       type="button"
                       className="mt-1 ml-auto flex items-center gap-1 text-xs font-semibold text-[#3B241B] underline"
@@ -330,7 +374,7 @@ export default function CarePlansCard({ providerId, petId }) {
                       {t.edit}
                     </button>
                   )}
-                  {p.status === "waiting" && (
+                  {p.status === (imported ? "pending" : "waiting") && (
                     <button
                       type="button"
                       className="mt-1 block text-xs font-semibold text-[#B23B30] underline disabled:opacity-60"

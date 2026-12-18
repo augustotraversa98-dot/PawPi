@@ -31,6 +31,7 @@ beforeEach(() => {
       : method !== "GET" ? [200, {}]
       : url.includes("/history?") ? [200, { original: { filename: "02.xlsx", row: 7, raw: { Motivo: "Contrl", Peso: "" } } }]
       : url.includes("/clients?") || url.includes("/patients?") ? [200, { total: 1, patients: [{ id: 30, name: "Mangui", client_name: "Ana Ruiz" }] }]
+      : url.includes("/care-plans") ? [200, { available: true, canSend: false, plans: [] }] // no form: the other tests count forms
       : url.includes("/invites?") ? [200, { clients: [{ id: 60, name: "Luis Paz" }], more: false }]
       : answer;
     return { ok: status < 300, status, json: async () => data };
@@ -175,4 +176,10 @@ it("does not offer to ask when there is no email to find an account by", async (
   expect(await screen.findByRole("heading", { name: "Mango" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Pedir al dueño que la vincule" })).toBeNull();
   expect(screen.queryByText("Cuenta de PawPi")).toBeNull();
+});
+
+it("offers treatment reminders on a patient not in PawPi yet, saying they reach the owner with the app", async () => {
+  open();
+  const box = await screen.findByTestId("care-plans-not-in-app");
+  expect(box).toHaveTextContent("solo los ve tu equipo");
 });

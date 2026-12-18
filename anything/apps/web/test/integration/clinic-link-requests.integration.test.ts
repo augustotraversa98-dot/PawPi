@@ -375,3 +375,41 @@ describe('the same thing through the screens', () => {
     expect((await call('GET', '/clinic-link-requests')).data.requests).toEqual([]);
   });
 });
+
+describe('reminders written on the record before the family joins (0225)', () => {
+  it('wait on the record, reach the family when they accept, and stop being written there', async () => {
+    as(VET);
+    const saved = await call('POST', `/providers/${CLINIC}/clinic/patients/500/care-plans`, {
+      title: 'Amoxicilina', dose: '250 mg', everyHours: 12, firstTime: '08:00', durationDays: 7,
+    });
+    expect(saved.status).toBe(201);
+    expect(saved.data.plan).toMatchObject({ status: 'pending', times: ['08:00', '20:00'], sentByName: 'Augusto Pérez' });
+    as(VET2);
+    expect((await call('GET', `/providers/${CLINIC}/clinic/patients/500/care-plans`)).status).toBe(403);
+
+    as(VET);
+    await call('POST', `/providers/${CLINIC}/clinic/patients/500/link-request`);
+    as(ANA);
+    const inbox = await call('GET', '/clinic-link-requests');
+    await call('POST', '/clinic-link-requests', { request_id: inbox.data.requests[0].request_id, pet_id: 9000, accept: true });
+    expect((await bell(ANA)).map((n: any) => n.type)).toContain('care_plan_sent');
+    const [plan] = await raw`select pet_id, owner_user_id, status, title from vet_care_plans`;
+    expect(plan).toMatchObject({ pet_id: 9000, owner_user_id: ANA, status: 'waiting', title: 'Amoxicilina' });
+
+    as(VET);
+    const after = await call('GET', `/providers/${CLINIC}/clinic/patients/500/care-plans`);
+    expect(after.data).toMatchObject({ canSend: false, plans: [{ status: 'waiting' }] });
+    const late = await call('POST', `/providers/${CLINIC}/clinic/patients/500/care-plans`, { title: 'Otra', everyHours: 24 });
+    expect(late.status).toBe(409);
+  });
+
+  it('can be changed or taken back while it waits', async () => {
+    as(VET);
+    const { data } = await call('POST', `/providers/${CLINIC}/clinic/patients/500/care-plans`, { title: 'Pipeta', everyHours: 24 });
+    const path = `/providers/${CLINIC}/clinic/patients/500/care-plans/${data.plan.id}`;
+    const changed = await call('PATCH', path, { action: 'update', title: 'Pipeta mensual', everyHours: 24, durationDays: 1 });
+    expect(changed.data.plan).toMatchObject({ title: 'Pipeta mensual', durationDays: 1 });
+    expect((await call('PATCH', path, { action: 'withdraw' })).data.plan.status).toBe('withdrawn');
+    expect((await call('PATCH', path, { action: 'withdraw' })).status).toBe(409);
+  });
+});

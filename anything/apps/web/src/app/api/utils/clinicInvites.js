@@ -6,6 +6,7 @@
 
 import crypto, { createHash, randomInt } from "node:crypto";
 import sql from "@/app/api/utils/sql";
+import { deliverClinicCarePlans } from "@/app/api/utils/clinicCarePlans";
 import { generateInviteCode, hashInviteCode, normalizeInviteCode } from "@/app/api/utils/inviteCodes";
 import { hashInviteToken, isInviteToken, newInviteToken } from "@/app/api/utils/vetInvite";
 import { publicBaseUrl } from "@/app/api/utils/emailUnsubscribe";
@@ -325,6 +326,8 @@ export async function acceptClinicInvite({ hash, userId, choices = {}, confirmHa
       if (!copied) throw new Error("the linked history could not be read");
       Object.assign(pet, copied);
     }
+    // What the clinic left waiting for them (0225): their reminders arrive now, to accept or decline.
+    for (const pet of accepted.linked) await deliverClinicCarePlans({ patientId: pet.patient_id, actor: null });
     return accepted;
   });
 }

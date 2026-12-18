@@ -1,4 +1,5 @@
 import sql from "@/app/api/utils/sql";
+import { deliverClinicCarePlans } from "@/app/api/utils/clinicCarePlans";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
@@ -73,6 +74,10 @@ async function POST(request) {
     // A request that was already answered comes back as its own status with nothing else: only a fresh accept carries
     // the pet, so that is what tells the two apart.
     if (decided.result === "accepted" && decided.pet_id != null) {
+      // What the clinic left waiting for them (0225): their reminders arrive now, to accept or decline.
+      // Never in the way of the answer: the link is made, and anything not delivered stays waiting.
+      const asked = await withSavepoint(() => sql`SELECT patient_id FROM clinic_link_requests WHERE id = ${requestId}`).catch(() => null);
+      if (asked?.[0]?.patient_id) await deliverClinicCarePlans({ patientId: asked[0].patient_id, actor: null });
       return Response.json({ accepted: true, pet_id: decided.pet_id, provider_id: decided.provider_id });
     }
     if (decided.result === "declined") return Response.json({ accepted: false });

@@ -4,6 +4,16 @@
 export default {
   en: {
     title: "Treatment reminders",
+    // A patient the clinic imported, whose owner is not in PawPi yet (0225).
+    imported: {
+      intro:
+        "This pet isn't linked to a PawPi account, so reminders are saved here and only your team sees them. Invite the family to PawPi so they get them on their phone: they arrive when they accept your invitation.",
+      invite: "Invite to PawPi",
+      save: "Save reminder",
+      saved: "Saved here. Only your team sees it until the family joins PawPi.",
+      writtenBy: "Written by {name} on {date}",
+      writtenOn: "Written on {date}",
+    },
     intro:
       "Send the owner a schedule, like on a prescription. They review it in PawPi, and the reminders start on their phone only once they accept.",
     noAccess: "You can send treatment reminders while the owner shares this pet's record with your team.",
@@ -32,6 +42,7 @@ export default {
     sentOn: "Sent on {date}",
     answeredBy: "by {name} on {when}",
     status: {
+      pending: "Only your team sees it",
       waiting: "Waiting for the owner",
       accepted: "Accepted",
       declined: "Declined",
@@ -87,6 +98,15 @@ export default {
   },
   es: {
     title: "Recordatorios de tratamiento",
+    imported: {
+      intro:
+        "Esta mascota no está vinculada a una cuenta de PawPi, así que los recordatorios se guardan acá y solo los ve tu equipo. Invitá a la familia a PawPi para que los tenga en su teléfono: le llegan cuando acepte tu invitación.",
+      invite: "Invitar a PawPi",
+      save: "Guardar recordatorio",
+      saved: "Guardado acá. Solo lo ve tu equipo hasta que la familia se sume a PawPi.",
+      writtenBy: "Lo escribió {name} el {date}",
+      writtenOn: "Escrito el {date}",
+    },
     intro:
       "Mandale a la familia un esquema, como en una receta. Lo revisan en PawPi y los recordatorios arrancan en su teléfono solo cuando lo aceptan.",
     noAccess: "Podés mandar recordatorios de tratamiento mientras la familia comparta la historia clínica con tu equipo.",
@@ -115,6 +135,7 @@ export default {
     sentOn: "Enviado el {date}",
     answeredBy: "{name}, el {when}",
     status: {
+      pending: "Solo lo ve tu equipo",
       waiting: "Esperando a la familia",
       accepted: "Aceptado",
       declined: "Rechazado",

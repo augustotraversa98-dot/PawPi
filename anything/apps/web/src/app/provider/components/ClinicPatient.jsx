@@ -20,6 +20,7 @@ import { useProviderCopy } from "../i18n/lib/useProviderCopy";
 import { fill, formatDate, formatDateTime, formatNumber, PANEL_TIME_ZONE } from "../i18n/lib/format";
 import { COLORS } from "../lib/colors";
 import { CARD, FIELD, LINK, PRIMARY, QUIET } from "../lib/panelStyles";
+import CarePlansCard from "./CarePlansCard";
 import { Missing } from "./ClinicDialog";
 import { FindClient, FindPatient } from "./Find";
 
@@ -545,62 +546,68 @@ export default function ClinicPatient({ providerId, patientId }) {
       ) : null}
 
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
-        <section className={`${CARD} order-2 overflow-hidden lg:order-1`}>
-          <div className="flex flex-wrap items-center gap-2 border-b border-[#FFF1E2] p-4">
-            <h2 className="mr-auto text-lg font-bold text-[#3B241B]">{t.history}</h2>
-            <button type="button" className={PRIMARY} onClick={() => setAdding("visit")}>
-              <Plus className="h-4 w-4" />
-              {t.addVisit}
-            </button>
-            <button type="button" className={PRIMARY} onClick={() => setAdding("treatment")}>
-              <Plus className="h-4 w-4" />
-              {t.addTreatment}
-            </button>
-          </div>
-          {adding ? (
-            <EntryForm key={adding} entry={adding} providerId={providerId} patientId={patientId} onClose={() => setAdding(null)} t={t} />
-          ) : null}
-          <div className="flex flex-wrap gap-2 px-4 pt-3">
-            {FILTERS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={filter === key}
-                onClick={() => setFilter(key)}
-                className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
-                  filter === key ? "bg-[#3B241B] text-[#FFF7EF]" : "bg-[#FFF1E2] text-[#7A6254]"
-                }`}
-              >
-                {`${t.filters[key]} (${counts[key] ?? 0})`}
+        <div className="order-2 space-y-4 lg:order-1">
+          <section className={`${CARD} overflow-hidden`}>
+            <div className="flex flex-wrap items-center gap-2 border-b border-[#FFF1E2] p-4">
+              <h2 className="mr-auto text-lg font-bold text-[#3B241B]">{t.history}</h2>
+              <button type="button" className={PRIMARY} onClick={() => setAdding("visit")}>
+                <Plus className="h-4 w-4" />
+                {t.addVisit}
               </button>
-            ))}
-          </div>
-          {visible.length === 0 ? (
-            <p className="px-6 py-12 text-center text-sm text-[#7A6254]">{t.empty}</p>
-          ) : (
-            <ul className="divide-y divide-[#FFF1E2]">
-              {visible.map((entry) => {
-                const key = `${entry.entry}-${entry.id}`;
-                return editing === key ? (
-                  <li key={key}>
-                    <EntryForm
-                      entry={entry.entry}
-                      before={entry}
-                      providerId={providerId}
-                      patientId={patientId}
-                      petName={p.name}
-                      inApp={Boolean(p.pet_id)}
-                      onClose={() => setEditing(null)}
-                      t={t}
-                    />
-                  </li>
-                ) : (
-                  <Entry key={key} entry={entry} onEdit={() => setEditing(key)} t={t} lang={lang} />
-                );
-              })}
-            </ul>
+              <button type="button" className={PRIMARY} onClick={() => setAdding("treatment")}>
+                <Plus className="h-4 w-4" />
+                {t.addTreatment}
+              </button>
+            </div>
+            {adding ? (
+              <EntryForm key={adding} entry={adding} providerId={providerId} patientId={patientId} onClose={() => setAdding(null)} t={t} />
+            ) : null}
+            <div className="flex flex-wrap gap-2 px-4 pt-3">
+              {FILTERS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                  className={`rounded-full px-3 py-1.5 text-sm font-semibold ${
+                    filter === key ? "bg-[#3B241B] text-[#FFF7EF]" : "bg-[#FFF1E2] text-[#7A6254]"
+                  }`}
+                >
+                  {`${t.filters[key]} (${counts[key] ?? 0})`}
+                </button>
+              ))}
+            </div>
+            {visible.length === 0 ? (
+              <p className="px-6 py-12 text-center text-sm text-[#7A6254]">{t.empty}</p>
+            ) : (
+              <ul className="divide-y divide-[#FFF1E2]">
+                {visible.map((entry) => {
+                  const key = `${entry.entry}-${entry.id}`;
+                  return editing === key ? (
+                    <li key={key}>
+                      <EntryForm
+                        entry={entry.entry}
+                        before={entry}
+                        providerId={providerId}
+                        patientId={patientId}
+                        petName={p.name}
+                        inApp={Boolean(p.pet_id)}
+                        onClose={() => setEditing(null)}
+                        t={t}
+                      />
+                    </li>
+                  ) : (
+                    <Entry key={key} entry={entry} onEdit={() => setEditing(key)} t={t} lang={lang} />
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+          {/* Not in PawPi yet: reminders wait on this record until the owner joins (0225). */}
+          {p.pet_id || p.deceased_on ? null : (
+            <CarePlansCard providerId={providerId} patientId={patientId} inviteQuery={p.client_name ?? ""} />
           )}
-        </section>
+        </div>
 
         <aside className="order-1 space-y-4 lg:order-2">
           {appointments.length > 0 ? (
