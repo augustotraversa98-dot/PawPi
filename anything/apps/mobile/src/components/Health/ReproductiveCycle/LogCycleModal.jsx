@@ -5,7 +5,8 @@ import React, { useState } from "react";
 import { View, Text, TouchableOpacity, ScrollView, TextInput } from "react-native";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react-native";
-import { SheetModal } from "@/components/SheetModal";
+import KeyboardSafeSheet from "@/components/KeyboardSafeSheet";
+import { PressableScale } from "@/components/ui";
 import DateField from "@/components/DateField";
 import { COLORS, TYPE, RADIUS, SPACING, MATERIALS } from "@/constants/theme";
 import { useCurrentPet } from "@/hooks/usePetProfile";
@@ -51,78 +52,30 @@ export function LogCycleModal({ visible, onClose }) {
   };
 
   return (
-    <SheetModal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: "flex-end" }}>
-        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={onClose} accessibilityRole="button" accessibilityLabel={t("common.close")} />
-        <View style={{ backgroundColor: MATERIALS.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: SPACING.lg }}>
+    <KeyboardSafeSheet
+      visible={visible}
+      onRequestClose={onClose}
+      variant="sheet"
+      fit
+      backgroundColor={MATERIALS.surface}
+      contentContainerStyle={{ paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md }}
+      header={(
+        <View style={{ paddingHorizontal: SPACING.lg }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: SPACING.md }}>
             <Text style={[TYPE.title2, { color: COLORS.warmBrown, flexShrink: 1 }]}>
               {t("health.reproductiveCycle.logTitle", { pet: currentPet?.name || t("common.yourPet") })}
             </Text>
-            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel={t("common.close")}>
+            <PressableScale onPress={onClose} accessibilityRole="button" accessibilityLabel={t("common.close")}>
               <X size={22} color={COLORS.mutedBrown} />
-            </TouchableOpacity>
+            </PressableScale>
           </View>
-          <Text style={[TYPE.footnote, { color: COLORS.mutedBrown, marginBottom: SPACING.md }]}>
+          <Text style={[TYPE.footnote, { color: COLORS.mutedBrown }]}>
             {t("health.reproductiveCycle.logSubtitle")}
           </Text>
-
-          <DateField value={startDate} onChange={setStartDate} maximumDate={getLocalPostDateString()} />
-
-          <Text style={[TYPE.overline, { color: COLORS.coral, marginTop: SPACING.lg, marginBottom: SPACING.sm }]}>
-            {t("health.reproductiveCycle.signsLabel")}
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={{ flexDirection: "row", gap: SPACING.sm }}>
-              {signOptions.map((sign) => {
-                const selected = signs.includes(sign);
-                return (
-                  <TouchableOpacity
-                    key={sign}
-                    onPress={() => toggleSign(sign)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    style={{
-                      paddingHorizontal: SPACING.md,
-                      paddingVertical: SPACING.sm,
-                      borderRadius: RADIUS.chip,
-                      backgroundColor: selected ? COLORS.peach : MATERIALS.surfaceSunken,
-                      borderWidth: 1,
-                      borderColor: selected ? COLORS.peach : MATERIALS.hairline,
-                    }}
-                  >
-                    <Text style={[TYPE.footnote, { color: COLORS.warmBrown, fontWeight: "700" }]}>
-                      {t(`health.reproductiveCycle.sign.${sign}`)}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </ScrollView>
-
-          <Text style={[TYPE.overline, { color: COLORS.coral, marginTop: SPACING.lg, marginBottom: SPACING.sm }]}>
-            {t("health.reproductiveCycle.noteLabel")}
-          </Text>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            placeholder={t("health.reproductiveCycle.notePlaceholder")}
-            placeholderTextColor={COLORS.mutedBrown}
-            multiline
-            style={[
-              TYPE.footnote,
-              {
-                color: COLORS.warmBrown,
-                backgroundColor: MATERIALS.surfaceSunken,
-                borderRadius: RADIUS.card,
-                borderWidth: 1,
-                borderColor: MATERIALS.hairline,
-                padding: SPACING.md,
-                minHeight: 44,
-              },
-            ]}
-          />
-
+        </View>
+      )}
+      footer={(
+        <View style={{ paddingHorizontal: SPACING.lg }}>
           <TouchableOpacity
             onPress={handleSave}
             disabled={saving}
@@ -139,8 +92,64 @@ export function LogCycleModal({ visible, onClose }) {
             <Text style={[TYPE.headline, { color: COLORS.cream }]}>{t("common.save")}</Text>
           </TouchableOpacity>
         </View>
-      </View>
-    </SheetModal>
+      )}
+    >
+      <DateField value={startDate} onChange={setStartDate} maximumDate={getLocalPostDateString()} />
+
+      <Text style={[TYPE.overline, { color: COLORS.coral, marginTop: SPACING.lg, marginBottom: SPACING.sm }]}>
+        {t("health.reproductiveCycle.signsLabel")}
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View style={{ flexDirection: "row", gap: SPACING.sm }}>
+          {signOptions.map((sign) => {
+            const selected = signs.includes(sign);
+            return (
+              <TouchableOpacity
+                key={sign}
+                onPress={() => toggleSign(sign)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={{
+                  paddingHorizontal: SPACING.md,
+                  paddingVertical: SPACING.sm,
+                  borderRadius: RADIUS.chip,
+                  backgroundColor: selected ? COLORS.peach : MATERIALS.surfaceSunken,
+                  borderWidth: 1,
+                  borderColor: selected ? COLORS.peach : MATERIALS.hairline,
+                }}
+              >
+                <Text style={[TYPE.footnote, { color: COLORS.warmBrown, fontWeight: "700" }]}>
+                  {t(`health.reproductiveCycle.sign.${sign}`)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      <Text style={[TYPE.overline, { color: COLORS.coral, marginTop: SPACING.lg, marginBottom: SPACING.sm }]}>
+        {t("health.reproductiveCycle.noteLabel")}
+      </Text>
+      <TextInput
+        value={note}
+        onChangeText={setNote}
+        placeholder={t("health.reproductiveCycle.notePlaceholder")}
+        placeholderTextColor={COLORS.mutedBrown}
+        multiline
+        style={[
+          TYPE.footnote,
+          {
+            color: COLORS.warmBrown,
+            backgroundColor: MATERIALS.surfaceSunken,
+            borderRadius: RADIUS.card,
+            borderWidth: 1,
+            borderColor: MATERIALS.hairline,
+            padding: SPACING.md,
+            minHeight: 44,
+          },
+        ]}
+      />
+    </KeyboardSafeSheet>
   );
 }
 
