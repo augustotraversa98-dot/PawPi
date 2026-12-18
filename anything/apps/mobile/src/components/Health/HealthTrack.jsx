@@ -106,7 +106,7 @@ export const TRACKERS = [
     id: "reproductiveCycle",
     section: "records",
     icon: HeartPulse,
-    color: "#B75D32",
+    color: COLORS.terracotta,
     action: "reproductiveCycle",
     eligibleOnly: true,
   },

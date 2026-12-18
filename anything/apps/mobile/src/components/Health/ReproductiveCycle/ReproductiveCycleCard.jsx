@@ -14,7 +14,7 @@ import { phasesForSpecies, currentPhase } from "@/utils/reproductiveCycle";
 
 const PHASE_COLORS = {
   proestro: COLORS.coral,
-  estro: "#B75D32",
+  estro: COLORS.terracotta,
   diestro: COLORS.peach,
   anestro: "#EFE2D3",
   in_heat: COLORS.coral,
