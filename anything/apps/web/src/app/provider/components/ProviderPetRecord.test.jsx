@@ -38,6 +38,10 @@ vi.mock("../hooks/useCarePlans", () => ({
   useSendCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
   useWithdrawCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
+  useClinicCarePlans: () => ({ isLoading: false, data: { available: false } }),
+  useSaveClinicCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
+  useWithdrawClinicCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateClinicCarePlan: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("../hooks/useVetPrescriptions", () => ({
   useVetPrescriptions: () => ({ isLoading: false, isError: true }),

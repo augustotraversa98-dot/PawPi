@@ -4,6 +4,16 @@
 export default {
   en: {
     title: "Treatment reminders",
+    // A patient the clinic imported, whose owner is not in PawPi yet (0225).
+    imported: {
+      intro:
+        "This owner doesn't use PawPi yet. Write the reminder here: it reaches them when they accept your invitation and have the app, and starts on their phone only once they accept it.",
+      invite: "Invite them",
+      save: "Save reminder",
+      saved: "Saved. It reaches the owner when they join PawPi.",
+      writtenBy: "Written by {name} on {date}",
+      writtenOn: "Written on {date}",
+    },
     intro:
       "Send the owner a schedule, like on a prescription. They review it in PawPi, and the reminders start on their phone only once they accept.",
     noAccess: "You can send treatment reminders while the owner shares this pet's record with your team.",
@@ -32,6 +42,7 @@ export default {
     sentOn: "Sent on {date}",
     answeredBy: "by {name} on {when}",
     status: {
+      pending: "Waits until the owner uses PawPi",
       waiting: "Waiting for the owner",
       accepted: "Accepted",
       declined: "Declined",
@@ -87,6 +98,15 @@ export default {
   },
   es: {
     title: "Recordatorios de tratamiento",
+    imported: {
+      intro:
+        "Esta familia todavía no usa PawPi. Escribí el recordatorio acá: le llega cuando acepte tu invitación y tenga la app, y arranca en su teléfono solo cuando lo acepte.",
+      invite: "Invitala",
+      save: "Guardar recordatorio",
+      saved: "Guardado. Le llega a la familia cuando se sume a PawPi.",
+      writtenBy: "Lo escribió {name} el {date}",
+      writtenOn: "Escrito el {date}",
+    },
     intro:
       "Mandale a la familia un esquema, como en una receta. Lo revisan en PawPi y los recordatorios arrancan en su teléfono solo cuando lo aceptan.",
     noAccess: "Podés mandar recordatorios de tratamiento mientras la familia comparta la historia clínica con tu equipo.",
@@ -115,6 +135,7 @@ export default {
     sentOn: "Enviado el {date}",
     answeredBy: "{name}, el {when}",
     status: {
+      pending: "Espera a que la familia use PawPi",
       waiting: "Esperando a la familia",
       accepted: "Aceptado",
       declined: "Rechazado",

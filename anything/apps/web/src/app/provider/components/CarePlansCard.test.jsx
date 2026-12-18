@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 
 const state = { data: null, send: vi.fn(), withdraw: vi.fn(), update: vi.fn() };
 vi.mock("../hooks/useCarePlans", () => ({
@@ -7,6 +8,10 @@ vi.mock("../hooks/useCarePlans", () => ({
   useSendCarePlan: () => ({ mutate: state.send, isPending: false }),
   useWithdrawCarePlan: () => ({ mutate: state.withdraw, isPending: false }),
   useUpdateCarePlan: () => ({ mutate: state.update, isPending: false }),
+  useClinicCarePlans: () => ({ isLoading: false, data: state.data }),
+  useSaveClinicCarePlan: () => ({ mutate: state.send, isPending: false }),
+  useWithdrawClinicCarePlan: () => ({ mutate: state.withdraw, isPending: false }),
+  useUpdateClinicCarePlan: () => ({ mutate: state.update, isPending: false }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -178,5 +183,39 @@ describe("changing a sent treatment (0188)", () => {
       "Horarios: 08:00 · 20:00 → 08:00",
       "Indicaciones: (vacío) → Con comida",
     ]);
+  });
+});
+
+describe("CarePlansCard on a patient the clinic imported", () => {
+  const imported = (plans) => {
+    state.data = { available: true, canSend: true, plans };
+    return render(
+      <MemoryRouter>
+        <CarePlansCard providerId={1} patientId={500} inviteQuery="Ana Ruiz" />
+      </MemoryRouter>,
+    );
+  };
+
+  it("says the owner needs the app, with a way to invite them, and saves instead of sending", () => {
+    imported([]);
+    expect(screen.getByTestId("care-plans-not-in-app")).toHaveTextContent("doesn't use PawPi yet");
+    expect(screen.getByRole("link", { name: "Invite them" })).toHaveAttribute("href", "/provider/clients?q=Ana+Ruiz");
+    fireEvent.change(screen.getByLabelText("Medicine or task *"), { target: { value: "Amoxicillin" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save reminder" }));
+    expect(state.send).toHaveBeenCalledWith(expect.objectContaining({ title: "Amoxicillin", everyHours: 12 }), expect.anything());
+  });
+
+  it("can change or take back one still waiting for the owner, not one already delivered", () => {
+    imported([
+      { ...PLAN, id: 1, status: "pending" },
+      { ...PLAN, id: 2, status: "waiting" },
+    ]);
+    expect(screen.getByTestId("care-plan-1")).toHaveTextContent("Waits until the owner uses PawPi");
+    expect(screen.getByTestId("care-plan-1")).toHaveTextContent("Written by Dr. Vega");
+    expect(screen.getByTestId("care-plan-edit-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("care-plan-edit-2")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Withdraw" })[0]);
+    expect(state.withdraw).toHaveBeenCalledWith(1, expect.anything());
+    expect(screen.getAllByRole("button", { name: "Withdraw" })).toHaveLength(1);
   });
 });
