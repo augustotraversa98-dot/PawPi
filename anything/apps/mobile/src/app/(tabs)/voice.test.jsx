@@ -67,42 +67,6 @@ jest.mock("@/hooks/useVoiceInput", () => ({
   },
 }));
 
-// Phone-call mode: the live line (utils/smartEntry/liveConversation), faked.
-let mockHasLiveAudio = false;
-jest.mock("@/utils/smartEntry/liveAudio", () => ({ loadLiveAudio: () => (mockHasLiveAudio ? {} : null) }));
-let mockLines = [];
-let mockLineOpens = true;
-jest.mock("@/utils/smartEntry/liveConversation", () => ({
-  createLiveLine: (handlers) => {
-    const line = {
-      handlers,
-      open: jest.fn(async () => mockLineOpens),
-      listen: jest.fn(async () => true),
-      hold: jest.fn(async () => ""),
-      close: jest.fn(async () => ""),
-      isOpen: () => true,
-    };
-    mockLines.push(line);
-    return line;
-  },
-}));
-// Cartesia's managed voice agent: one full-duplex call for the whole conversation. Faked; its own protocol and audio
-// wiring have their own tests (cartesiaAgentSocket.test.js, voiceAgentCall.test.js).
-let mockAgentCalls = [];
-let mockAgentOpens = true;
-jest.mock("@/utils/smartEntry/voiceAgentCall", () => ({
-  createAgentCall: (handlers) => {
-    const call = {
-      handlers,
-      open: jest.fn(async () => mockAgentOpens),
-      close: jest.fn(async () => {}),
-      isOpen: () => true,
-    };
-    mockAgentCalls.push(call);
-    return call;
-  },
-}));
-const mockSay = jest.fn(async () => {});
 const mockConverse = jest.fn();
 // The opening line is its own call (no turns yet), so a test can set it without disturbing the turn-by-turn answers.
 const mockOpening = jest.fn(async () => ({ ok: false, reason: "failed" }));
@@ -111,7 +75,6 @@ jest.mock("@/utils/smartEntry/api", () => ({
   requestConverseTurn: (...a) => mockConverse(...a),
   requestConverseOpening: (...a) => mockOpening(...a),
 }));
-jest.mock("@/utils/smartEntry/playAudio", () => ({ sayLine: (...a) => mockSay(...a), stopQuestion: jest.fn() }));
 // How each conversation went: the only thing the tab counts, and it carries no words.
 const mockTrack = jest.fn();
 jest.mock("@/telemetry/track", () => ({ ...jest.requireActual("@/telemetry/track"), track: (...a) => mockTrack(...a) }));
@@ -129,12 +92,6 @@ beforeEach(async () => {
   mockPet = PET;
   mockInfo = { known: true, enabled: true, voice: true, voiceProvider: "assemblyai", maxSeconds: 60, dailyTakes: 40 };
   mockVoice = makeVoice("recorded");
-  mockSay.mockClear();
-  mockHasLiveAudio = false;
-  mockLines = [];
-  mockLineOpens = true;
-  mockAgentCalls = [];
-  mockAgentOpens = true;
   mockConverse.mockReset();
   mockConverse.mockResolvedValue({ ok: false, reason: "failed" });
   mockOpening.mockReset();
@@ -155,13 +112,14 @@ async function turn(screen, text) {
   });
   await act(async () => {});
 }
-const said = () => mockSay.mock.calls.map(([arg]) => arg.text);
+// PawPi's lines, as text — never spoken (Tats, 2026-12-17: the conversation is text only, no TTS).
+const said = (screen) => screen.getAllByTestId("voice-tab-line-pawpi").map((n) => n.props.children.props.children);
 async function startConversation(screen) {
   await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
   await act(async () => {
     fireEvent.press(screen.getByTestId("voice-tab-mic"));
   });
-  await waitFor(() => expect(mockVoice.start).toHaveBeenCalled());
+  await waitFor(() => expect(screen.getByTestId("voice-tab-convo")).toBeTruthy());
 }
 
 // A voice note is held on the composer's microphone now, not on the big circle.
@@ -204,7 +162,7 @@ test("an older server without dailyTakes: the daily line is left out, never inve
   expect(screen.queryByTestId("voice-tab-limit-daily")).toBeNull();
 });
 
-test("first tap asks for consent; Allow starts the conversation: PawPi asks, then listens", async () => {
+test("first tap asks for consent; Allow starts the conversation: PawPi asks as text, no voice at all", async () => {
   const screen = render(<VoiceTab />);
   fireEvent.press(screen.getByTestId("voice-tab-mic"));
   await waitFor(() => expect(screen.getByTestId("voice-consent")).toBeTruthy());
@@ -213,19 +171,17 @@ test("first tap asks for consent; Allow starts the conversation: PawPi asks, the
   await act(async () => {
     fireEvent.press(screen.getByTestId("voice-consent-allow"));
   });
-  await waitFor(() => expect(mockVoice.start).toHaveBeenCalledWith({ base: "", language: "en", autoStop: true, pauseMs: 2000 }));
-  expect(said()).toEqual(["What would you like to log for Rex?"]);
-  expect(mockSay.mock.calls[0][0]).toEqual(expect.objectContaining({ locale: "en", petId: 7 }));
-  // The live line for the answer is asked for while PawPi speaks.
-  expect(mockVoice.prefetch).toHaveBeenCalledWith({ language: "en" });
+  await waitFor(() => expect(said(screen)).toEqual(["What would you like to log for Rex?"]));
+  // PawPi is never spoken: it only shows as text and waits for the answer.
+  expect(mockVoice.start).not.toHaveBeenCalled();
   expect(await AsyncStorage.getItem(voiceConsentKey(42, "recorded"))).toBe("granted");
 });
 
-test("with consent already given, one tap starts recording straight away", async () => {
+test("with consent already given, one tap starts the conversation straight away", async () => {
   await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
   const screen = render(<VoiceTab />);
   fireEvent.press(screen.getByTestId("voice-tab-mic"));
-  await waitFor(() => expect(mockVoice.start).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByTestId("voice-tab-convo")).toBeTruthy());
   expect(screen.queryByTestId("voice-consent")).toBeNull();
 });
 
@@ -246,16 +202,14 @@ test("conversation: PawPi asks what the record and a vet need, from the pet's fi
       { who: "owner", text: "Rex ate 200 g at 8" },
     ],
   });
-  expect(said()).toEqual(["What would you like to log for Rex?", "Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?"]);
-  // The next turn continues after what was said: a pause never loses the first part.
-  expect(mockVoice.start).toHaveBeenLastCalledWith({ base: "Rex ate 200 g at 8", language: "en", autoStop: true, pauseMs: 2000 });
+  expect(said(screen)).toEqual(["What would you like to log for Rex?", "Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?"]);
   // "No" answers the question; it does not end the conversation.
   await turn(screen, "Rex ate 200 g at 8 no, not yet");
   expect(mockConverse.mock.calls[1][0].turns.slice(-2)).toEqual([
     { who: "pawpi", text: "Anotado. No veo la antirrábica de Rex cargada. ¿Ya se la dieron?" },
     { who: "owner", text: "no, not yet" },
   ]);
-  expect(said().at(-1)).toBe("Perfecto, ya tengo todo. Te armo el formulario para revisar.");
+  expect(said(screen).at(-1)).toBe("Perfecto, ya tengo todo. Te armo el formulario para revisar.");
   // It stops (nothing opens by itself) and offers: log it, keep talking, or discard.
   expect(mockPush).not.toHaveBeenCalled();
   expect(screen.getByText("All set! Would you like to log it, keep talking, or discard it?")).toBeTruthy();
@@ -284,7 +238,7 @@ test("conversation without the server's answer: a plain 'Anything else?' until '
   const screen = render(<VoiceTab />);
   await startConversation(screen);
   await turn(screen, "Rex ate 200 g at 8");
-  expect(said()).toEqual(["What would you like to log for Rex?", "Got it. Anything else you'd like to add?"]);
+  expect(said(screen)).toEqual(["What would you like to log for Rex?", "Got it. Anything else you'd like to add?"]);
   await turn(screen, "Rex ate 200 g at 8 and we walked 30 minutes");
   expect(mockPush).not.toHaveBeenCalled();
   await turn(screen, "Rex ate 200 g at 8 and we walked 30 minutes No, that's it.");
@@ -300,7 +254,7 @@ test("conversation: nothing heard on the first turn says so and opens nothing", 
   const screen = render(<VoiceTab />);
   await startConversation(screen);
   await turn(screen, "");
-  expect(said()).toContain("I couldn't hear you. Whenever you're ready, tap to try again.");
+  expect(said(screen)).toContain("I couldn't hear you. Whenever you're ready, tap to try again.");
   expect(mockPush).not.toHaveBeenCalled();
 });
 
@@ -309,7 +263,7 @@ test("conversation: no answer pauses it (nothing opens); a tap resumes, and See 
   const screen = render(<VoiceTab />);
   await startConversation(screen);
   await turn(screen, "Rex ate 200 g at 8");
-  expect(said().at(-1)).toBe("Got it. Anything else you'd like to add?");
+  expect(said(screen).at(-1)).toBe("Got it. Anything else you'd like to add?");
   const starts = mockVoice.start.mock.calls.length;
   await turn(screen, "Rex ate 200 g at 8");
   expect(screen.getByTestId("voice-tab-paused")).toBeTruthy();
@@ -318,11 +272,10 @@ test("conversation: no answer pauses it (nothing opens); a tap resumes, and See 
   expect(mockVoice.start).toHaveBeenCalledTimes(starts);
   // The chat stays on screen.
   expect(screen.getByText("Rex ate 200 g at 8")).toBeTruthy();
-  // A tap picks it up again: it listens after what was already said.
+  // A tap picks it up again: it waits for the answer after what was already said.
   await act(async () => {
     fireEvent.press(screen.getByTestId("voice-tab-mic"));
   });
-  expect(mockVoice.start).toHaveBeenLastCalledWith({ base: "Rex ate 200 g at 8", language: "en", autoStop: true, pauseMs: 2000 });
   expect(screen.queryByTestId("voice-tab-paused")).toBeNull();
   // Quiet again, then "Log this": the form gets the conversation so far.
   await turn(screen, "Rex ate 200 g at 8");
@@ -348,11 +301,10 @@ test("conversation: leaving the tab pauses it (mic and voice stop), and back on 
   setVoice(screen, {});
   expect(screen.getByTestId("voice-tab-paused")).toBeTruthy();
   expect(screen.getByText("Rex ate 200 g at 8")).toBeTruthy();
-  const starts = mockVoice.start.mock.calls.length;
   await act(async () => {
     fireEvent.press(screen.getByTestId("voice-tab-mic"));
   });
-  expect(mockVoice.start).toHaveBeenCalledTimes(starts + 1);
+  expect(screen.queryByTestId("voice-tab-paused")).toBeNull();
   expect(mockPush).not.toHaveBeenCalled();
 });
 
@@ -385,7 +337,7 @@ test("conversation: Spanish asks cordially", async () => {
   global.__lang = "es";
   const screen = render(<VoiceTab />);
   await startConversation(screen);
-  expect(said()[0]).toBe("¿Qué te gustaría anotar de Rex?");
+  expect(said(screen)[0]).toBe("¿Qué te gustaría anotar de Rex?");
 });
 
 test("conversation: PawPi opens with the server's line — who it is, what is missing, where to start", async () => {
@@ -397,22 +349,19 @@ test("conversation: PawPi opens with the server's line — who it is, what is mi
   const screen = render(<VoiceTab />);
   await startConversation(screen);
   expect(mockOpening).toHaveBeenCalledWith(expect.objectContaining({ petId: 7, locale: "es" }));
-  expect(said()[0]).toBe(opening);
-  // It is shown as well as said, and it never ends the conversation: the tab listens straight after.
+  expect(said(screen)[0]).toBe(opening);
+  // It is shown as text, never spoken, and it never ends the conversation: PawPi waits for the answer straight after.
   expect(screen.getByText(opening)).toBeTruthy();
-  expect(mockVoice.start).toHaveBeenCalled();
+  expect(mockVoice.start).not.toHaveBeenCalled();
 });
 
 test("conversation: the plain question is still asked when the server cannot open", async () => {
   global.__lang = "es";
   for (const answer of [{ ok: false, reason: "offline" }, { ok: false, reason: "busy" }, undefined]) {
-    mockSay.mockClear();
-    mockVoice.start.mockClear();
     mockOpening.mockResolvedValue(answer);
     const screen = render(<VoiceTab />);
     await startConversation(screen);
-    expect(said()[0]).toBe("¿Qué te gustaría anotar de Rex?");
-    expect(mockVoice.start).toHaveBeenCalled();
+    expect(said(screen)[0]).toBe("¿Qué te gustaría anotar de Rex?");
     screen.unmount();
   }
 });
@@ -430,7 +379,7 @@ test("conversation: typing an answer carries the turn instead of logging a note"
   expect(mockPush).not.toHaveBeenCalled();
   // It is in the thread, said out loud, and the box is empty for the next turn.
   expect(screen.getByText("He ate 200 g")).toBeTruthy();
-  expect(said().at(-1)).toBe("Got it. What time was that?");
+  expect(said(screen).at(-1)).toBe("Got it. What time was that?");
   expect(screen.getByTestId("voice-tab-transcript").props.value).toBe("");
 });
 
@@ -442,14 +391,12 @@ test("conversation: when PawPi is done, Keep talking listens again and the talk 
   await startConversation(screen);
   await turn(screen, "Rex ate 200 g at 8");
   expect(screen.getByText("All set! Would you like to log it, keep talking, or discard it?")).toBeTruthy();
-  const starts = mockVoice.start.mock.calls.length;
   await act(async () => {
     fireEvent.press(screen.getByTestId("voice-tab-convo-resume"));
   });
-  expect(mockVoice.start.mock.calls.length).toBe(starts + 1);
   expect(screen.queryByTestId("voice-tab-paused")).toBeNull();
   await turn(screen, "Rex ate 200 g at 8 and he limped a bit");
-  expect(said().at(-1)).toBe("Got it, anything else?");
+  expect(said(screen).at(-1)).toBe("Got it, anything else?");
   expect(mockConverse.mock.calls[1][0].turns.at(-1)).toEqual({ who: "owner", text: "and he limped a bit" });
   // Quiet: it pauses; Discard closes it and opens nothing.
   await turn(screen, "Rex ate 200 g at 8 and he limped a bit");
@@ -460,13 +407,26 @@ test("conversation: when PawPi is done, Keep talking listens again and the talk 
   expect(screen.queryByText("and he limped a bit")).toBeNull();
 });
 
-test("conversation: a tap while listening ends the turn now", async () => {
+// Tats, 2026-12-17: an open mic "interrupts me, it doesn't understand me" — the conversation is text only now; a voice
+// note (held on the composer, like a stand-alone note) answers PawPi's turn, and the big circle does nothing to it.
+test("conversation: while PawPi waits, a held voice note answers it; the big circle is not part of that", async () => {
   const screen = render(<VoiceTab />);
   await startConversation(screen);
-  setVoice(screen, { status: "listening", listening: true, active: true });
-  expect(screen.getByText("I'm listening. Take your time; tap when you're done.")).toBeTruthy();
-  fireEvent.press(screen.getByTestId("voice-tab-mic"));
-  expect(mockVoice.stop).toHaveBeenCalled();
+  expect(screen.getByText("Your turn: type or hold the mic to answer.")).toBeTruthy();
+  const now = jest.spyOn(Date, "now");
+  try {
+    now.mockReturnValue(1000);
+    await act(async () => hold(screen, "pressIn"));
+    expect(mockVoice.start).toHaveBeenCalled();
+    setVoice(screen, { status: "listening", listening: true, active: true });
+    fireEvent.press(screen.getByTestId("voice-tab-mic"));
+    expect(mockVoice.stop).not.toHaveBeenCalled();
+    now.mockReturnValue(3000);
+    act(() => hold(screen, "pressOut"));
+    expect(mockVoice.stop).toHaveBeenCalled();
+  } finally {
+    now.mockRestore();
+  }
 });
 
 test("voice note: hold to talk, let go to think, hold again to go on; Send builds the form from all of it", async () => {
@@ -503,7 +463,6 @@ test("voice note: hold to talk, let go to think, hold again to go on; Send build
   fireEvent.changeText(screen.getByTestId("voice-tab-transcript"), "Rex ate 200 g and walked 35 minutes");
   fireEvent.press(screen.getByTestId("voice-tab-send"));
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: "Rex ate 200 g and walked 35 minutes", review: "1" } });
-  expect(mockSay).not.toHaveBeenCalled();
 });
 
 test("voice note: a quick tap starts and keeps listening; the next tap pauses", async () => {
@@ -542,7 +501,6 @@ test("typing and sending logs what was written, with no voice at all", async () 
   await act(async () => fireEvent.press(screen.getByTestId("voice-tab-send")));
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/quick-add", params: { text: "Rex ate 200 g at 8", review: "1" } });
   expect(mockVoice.start).not.toHaveBeenCalled();
-  expect(mockSay).not.toHaveBeenCalled();
 });
 
 test("Send is dead until something is written", () => {
@@ -598,7 +556,7 @@ test.each([
   await act(async () => {
     fireEvent.press(mic);
   });
-  await waitFor(() => expect(mockVoice.start).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByTestId("voice-tab-convo")).toBeTruthy());
   await turn(screen, "vets near me");
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/service/discover", params: { q: "vets near me", all: "1" } });
 
@@ -734,177 +692,6 @@ test("drafts and saved lists show the latest 2 with Ver todos, and the examples 
   expect(screen.getByText("Registrar el día")).toBeTruthy();
 });
 
-// Tats: "treat PawPi like a phone". One live line for the whole conversation; AssemblyAI says when a turn ended.
-describe("phone-call mode (live line)", () => {
-  beforeEach(() => {
-    mockHasLiveAudio = true;
-    mockInfo = { ...mockInfo, live: true };
-  });
-  const line = () => mockLines.at(-1);
-  async function startOnLine(screen) {
-    await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("voice-tab-mic"));
-    });
-    await waitFor(() => expect(line()?.listen).toHaveBeenCalled());
-  }
-
-  test("one line for every turn: words show live, the end of a turn gets an answer, and it listens again on the same line", async () => {
-    mockConverse.mockResolvedValueOnce({ ok: true, say: "Dale, anotamos eso. ¿Qué día se la dieron?", done: false });
-    const screen = render(<VoiceTab />);
-    await startOnLine(screen);
-    expect(mockLines).toHaveLength(1);
-    expect(line().open).toHaveBeenCalledTimes(1);
-    expect(mockVoice.start).not.toHaveBeenCalled();
-    expect(screen.getByText("I'm listening. Take your time; tap when you're done.")).toBeTruthy();
-
-    act(() => line().handlers.onWords("Rex got the rabies"));
-    expect(screen.getByTestId("voice-tab-live-text")).toBeTruthy();
-    act(() => line().handlers.onTurnEnd("Rex got the rabies vaccine."));
-    // A short grace: words that go on keep the turn open.
-    expect(mockConverse).not.toHaveBeenCalled();
-    await waitFor(() => expect(mockConverse).toHaveBeenCalled(), { timeout: 2000 });
-    expect(line().hold).toHaveBeenCalled();
-    expect(mockConverse.mock.calls[0][0].turns.at(-1)).toEqual({ who: "owner", text: "Rex got the rabies vaccine." });
-    await waitFor(() => expect(said().at(-1)).toBe("Dale, anotamos eso. ¿Qué día se la dieron?"));
-    await waitFor(() => expect(line().listen).toHaveBeenCalledTimes(2));
-    expect(mockLines).toHaveLength(1);
-    expect(mockVoice.prefetch).not.toHaveBeenCalled();
-  });
-
-  test("a tap while listening ends the turn now", async () => {
-    const screen = render(<VoiceTab />);
-    await startOnLine(screen);
-    act(() => line().handlers.onWords("Rex ate 200 g"));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("voice-tab-mic"));
-    });
-    await waitFor(() => expect(mockConverse).toHaveBeenCalled());
-    expect(line().hold).toHaveBeenCalled();
-  });
-
-  test("pausing closes the line (nothing billed); a tap resumes on a new line", async () => {
-    const screen = render(<VoiceTab />);
-    await startOnLine(screen);
-    mockFocused = false;
-    setVoice(screen, {});
-    expect(line().close).toHaveBeenCalled();
-    mockFocused = true;
-    setVoice(screen, {});
-    expect(screen.getByTestId("voice-tab-paused")).toBeTruthy();
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("voice-tab-mic"));
-    });
-    await waitFor(() => expect(mockLines).toHaveLength(2));
-    await waitFor(() => expect(mockLines[1].listen).toHaveBeenCalled());
-  });
-
-  test("Cancelar closes the line", async () => {
-    const screen = render(<VoiceTab />);
-    await startOnLine(screen);
-    fireEvent.press(screen.getByTestId("voice-tab-cancel"));
-    expect(line().close).toHaveBeenCalled();
-  });
-
-  test("no line (the server says no): each turn is its own take, as before", async () => {
-    const screen = render(<VoiceTab />);
-    await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
-    mockLineOpens = false;
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("voice-tab-mic"));
-    });
-    await waitFor(() => expect(mockVoice.start).toHaveBeenCalled());
-  });
-});
-
-// Cartesia's managed voice agent on (info.voiceAgent): a tap opens ONE full-duplex call instead of the per-turn flow.
-// Same `lines`/transcript the per-turn flow builds, so Quick add after it needs no change.
-describe("Cartesia's managed voice agent (live call)", () => {
-  beforeEach(() => {
-    mockInfo = { ...mockInfo, voiceAgent: true };
-  });
-  const call = () => mockAgentCalls.at(-1);
-  async function startCall(screen) {
-    await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("voice-tab-mic"));
-    });
-    await waitFor(() => expect(call()?.open).toHaveBeenCalled());
-  }
-
-  test("a tap opens the live call, not the per-turn flow", async () => {
-    const screen = render(<VoiceTab />);
-    await startCall(screen);
-    expect(mockAgentCalls).toHaveLength(1);
-    expect(mockVoice.start).not.toHaveBeenCalled();
-    expect(mockOpening).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.getByText("On the call… tap to hang up.")).toBeTruthy());
-  });
-
-  test("the call's own turns build the same transcript the per-turn flow would", async () => {
-    const screen = render(<VoiceTab />);
-    await startCall(screen);
-    act(() => call().handlers.onPhase("speaking"));
-    expect(screen.getByText("PawPi is talking… tap to hang up.")).toBeTruthy();
-    act(() => call().handlers.onLine("pawpi", "Hi, how's Rex doing?"));
-    act(() => call().handlers.onPhase("listening"));
-    act(() => call().handlers.onLine("you", "He ate well today"));
-    expect(screen.getByText("Hi, how's Rex doing?")).toBeTruthy();
-    expect(screen.getByText("He ate well today")).toBeTruthy();
-    expect(screen.getByText("On the call… tap to hang up.")).toBeTruthy();
-  });
-
-  test("a tap mid-call hangs up; a second tap calls back in", async () => {
-    const screen = render(<VoiceTab />);
-    await startCall(screen);
-    act(() => call().handlers.onPhase("listening"));
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("voice-tab-mic"));
-    });
-    expect(call().close).toHaveBeenCalled();
-    expect(screen.getByTestId("voice-tab-paused")).toBeTruthy();
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("voice-tab-mic"));
-    });
-    await waitFor(() => expect(mockAgentCalls).toHaveLength(2));
-    expect(mockAgentCalls[1].open).toHaveBeenCalled();
-  });
-
-  test("leaving the tab hangs up the call", async () => {
-    const screen = render(<VoiceTab />);
-    await startCall(screen);
-    mockFocused = false;
-    setVoice(screen, {});
-    expect(call().close).toHaveBeenCalled();
-  });
-
-  test("typing is disabled for the whole call: Send carries no turn", async () => {
-    const screen = render(<VoiceTab />);
-    await startCall(screen);
-    act(() => call().handlers.onPhase("listening"));
-    expect(screen.getByTestId("voice-tab-send")).toBeTruthy();
-    await act(async () => fireEvent.press(screen.getByTestId("voice-tab-send")));
-    expect(mockConverse).not.toHaveBeenCalled();
-  });
-
-  test("the call drops on its own: the conversation pauses, not ends", async () => {
-    const screen = render(<VoiceTab />);
-    await startCall(screen);
-    act(() => call().handlers.onPhase("listening"));
-    act(() => call().handlers.onDrop());
-    expect(screen.getByTestId("voice-tab-paused")).toBeTruthy();
-  });
-
-  test("the call fails to open: falls back to the per-turn flow", async () => {
-    mockAgentOpens = false;
-    const screen = render(<VoiceTab />);
-    await AsyncStorage.setItem(voiceConsentKey(42, "recorded"), "granted");
-    await act(async () => {
-      fireEvent.press(screen.getByTestId("voice-tab-mic"));
-    });
-    await waitFor(() => expect(mockOpening).toHaveBeenCalled());
-  });
-});
 
 // Tats, 2026-12-14: PawPi has to get better at asking, and today a conversation leaves no trace at all. These counters
 // are what shows where conversations stall — how it ended, how many turns the owner took, whether any turn was typed.

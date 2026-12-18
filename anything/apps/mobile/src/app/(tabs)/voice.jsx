@@ -22,10 +22,6 @@ import { useIsOnline } from "@/utils/connectivity";
 import { canDoOnPet } from "@/utils/petPermissions";
 import { MAX_TEXT_LENGTH, requestConverseOpening, requestConverseTurn } from "@/utils/smartEntry/api";
 import { getLocalPostDateString } from "@/utils/dateUtils";
-import { sayLine, stopQuestion } from "@/utils/smartEntry/playAudio";
-import { loadLiveAudio } from "@/utils/smartEntry/liveAudio";
-import { createLiveLine } from "@/utils/smartEntry/liveConversation";
-import { createAgentCall } from "@/utils/smartEntry/voiceAgentCall";
 import { grantVoiceConsent, hasVoiceConsent } from "@/utils/smartEntry/voiceConsent";
 import { doneReply, endsWithDone, endsWithSend, newWords } from "@/utils/smartEntry/voiceTurns";
 import { routeSpoken, searchRoute } from "@/utils/voiceRoute";
@@ -37,16 +33,19 @@ import { track, trackFunnel } from "@/telemetry/track";
 // it a chatbot with voice, so users can just do voice call, voice note, or write straight away"). The subtitle already
 // promised it ("Hablá, grabá una nota de voz o escribí"); the mode picker made you choose anyway, which is the friction
 // CLAUDE.md tells us to remove — never ask for a choice the user already made. All three end in Quick add's editable
-// form, to save or keep as a draft:
-//   • The circle: PawPi TALKS BACK, like a vet nurse taking a history. Tap → it OPENS the conversation itself (the
-//     server writes that first line from the pet's file: who it is, what is missing, where to start) and listens. After each answer the server (smart-entry/converse: Claude with the pet's file) says the next
+// form, to save or keep as a draft.
+//
+// Text, not voice (Tats, 2026-12-17: an open mic "interrupts me, it doesn't understand me" — not a good experience, so
+// the conversation itself is text only now, with a voice note as one way to answer):
+//   • The circle: tap to OPEN the conversation, like a vet nurse taking a history. The server writes the first line from
+//     the pet's file (who it is, what is missing, where to start) and it appears on screen as text, right away — PawPi
+//     never speaks it. After each answer the server (smart-entry/converse: Claude with the pet's file) says the next
 //     thing: the detail missing from what was just said, then the gaps on the file ("No veo la antirrábica de Mango
-//     cargada. ¿Ya se la dieron?"), until it has the essentials. A turn ends only after a real pause (no words and no voice
-//     on the microphone). Then Quick add reads the whole conversation and shows the form. Without the server's answer
-//     (offline, limit), PawPi asks a plain "¿Algo más?" until "no / eso es todo".
-//   • The microphone button: HOLD to talk, let go to think, hold again to go on, as often as needed (or tap to start and tap to
-//     pause). Nothing ends on a pause. Everything said stays on screen as text, editable; "Enviar" (or saying "enviar" at
-//     the end) builds the form from all of it.
+//     cargada. ¿Ya se la dieron?"), until it has the essentials. Without the server's answer (offline, limit), PawPi asks
+//     a plain "¿Algo más?" until "no / eso es todo". Then Quick add reads the whole conversation and shows the form.
+//   • While PawPi is waiting for an answer, the composer's microphone (hold to talk, let go when done) and its text box
+//     both answer the same turn — the owner's choice, every time, not PawPi's. Nothing auto-listens; a voice note is a
+//     take like any other, just fed into the conversation instead of onto its own line.
 //   • The composer's box, right here: typing when nothing is going on logs what you wrote; typing while PawPi is waiting
 //     for you answers its question, so one conversation can be half spoken and half typed.
 //
@@ -62,14 +61,6 @@ const MIC_SIZE = 132;
 const PAW_SIZE = 60;
 // A press this long is a hold (released → pause); shorter is a tap (starts, and the next tap pauses).
 export const HOLD_MS = 350;
-// A conversation turn ends after this much real quiet (no words, no voice on the microphone). Was 4 s; Tats: "takes too
-// long to answer". Silence no longer sends half a thought to the form (it pauses), so 2 s is safe.
-export const TURN_PAUSE_MS = 2000;
-// Phone-call mode (Tats: "treat PawPi like a phone"): one live line for the whole conversation. AssemblyAI says a turn
-// ended (after at most 1.5 s of silence, server side); PawPi answers after this short grace unless the words go on.
-export const LINE_GRACE_MS = 700;
-// On the line, no answer at all for this long pauses the conversation (nothing more is spent; a tap resumes).
-export const NO_ANSWER_MS = 12000;
 // At most this many owner turns, then PawPi reads what it has (the server closes after 8 questions on its own).
 const MAX_ROUNDS = 10;
 
@@ -153,15 +144,11 @@ function useVoiceTab() {
   );
 
   // ── Conversation ────────────────────────────────────────────────────────────────────────────────────────────────────
-  // convo: null, or { phase: "speaking" | "listening" | "thinking" | "paused", round } ; lines: what each side said, shown as a chat.
+  // convo: null, or { phase: "listening" | "thinking" | "paused", round } ; lines: what each side said, shown as a chat.
   const [convo, setConvo] = useState(null);
   const convoRef = useRef(null);
-  // Cartesia's managed voice agent (full-duplex call), when the server has it on: set on the token once that call is
-  // open, cleared on pause/end. `token.agentMode` (not cleared on pause) is what a resume checks to call back in.
-  const agentCallRef = useRef(null);
   const [lines, setLines] = useState([]);
   const linesRef = useRef([]);
-  const sound = useRef(null);
   const addLine = (who, text) => {
     if (!text) return;
     linesRef.current = [...linesRef.current, { who, text }];
@@ -174,131 +161,28 @@ function useVoiceTab() {
   const setPhase = (token, phase) => {
     if (convoRef.current !== token) return;
     token.phase = phase;
-    setConvo({ phase, round: token.round, ready: !!token.ready, agentMode: !!token.agentMode });
+    setConvo({ phase, round: token.round, ready: !!token.ready });
   };
 
-  // ── The live line (phone-call mode) ──
-  const clearTurnTimers = (token) => {
-    clearTimeout(token?.grace);
-    clearTimeout(token?.noAnswer);
-  };
-  const closeLine = (token) => {
-    if (!token) return;
-    clearTurnTimers(token);
-    const line = token.line;
-    token.line = null;
-    token.lineReady = null;
-    line?.close();
-  };
-  // Opens the line in the background (while PawPi speaks). Only with live voice and the audio module in this build;
-  // otherwise each turn is its own take, as before.
-  const openLine = (token) => {
-    if (!token || token.lineReady) return;
-    const { info, language, petNames: names, petId } = refs.current;
-    if (!info.live || !info.voice || !loadLiveAudio()) return;
-    const line = createLiveLine({
-      language,
-      keyterms: names,
-      petId,
-      onWords: (words) => {
-        if (convoRef.current !== token || token.phase !== "listening") return;
-        writeSaid(join(base.current, words));
-        clearTimeout(token.grace);
-        if (words) clearTimeout(token.noAnswer);
-      },
-      onTurnEnd: (words) => {
-        if (convoRef.current !== token || token.phase !== "listening" || !words) return;
-        writeSaid(join(base.current, words));
-        clearTimeout(token.grace);
-        token.grace = setTimeout(() => endLineTurn(token), LINE_GRACE_MS);
-      },
-      // The line dropped: pause (a tap opens a new one).
-      onDrop: () => {
-        if (token.line !== line) return;
-        token.line = null;
-        token.lineReady = null;
-        if (convoRef.current === token && token.phase === "listening") pauseConversation(token);
-      },
-    });
-    token.line = line;
-    token.lineReady = line.open().then((ok) => {
-      if (!ok && token.line === line) {
-        token.line = null;
-        token.lineReady = null;
-      }
-      return ok;
-    });
-  };
-  // The owner's turn on the line is over: the microphone goes off (the line stays), PawPi answers.
-  const endLineTurn = async (token) => {
-    if (convoRef.current !== token || token.phase !== "listening") return;
-    clearTurnTimers(token);
-    setPhase(token, "thinking");
-    await token.line?.hold();
+  // PawPi's line lands as text, said nothing out loud: shown right away, then on to whatever is next (unless the
+  // conversation was paused while this was on its way).
+  const tellThen = (token, line, next) => {
     if (convoRef.current !== token) return;
-    token.phase = "listening"; // afterTurn reads this turn's words
-    afterTurn(token, newWords(saidRef.current, base.current));
-  };
-
-  const listenTurn = (token) => {
-    if (convoRef.current !== token) return;
-    setPhase(token, "listening");
-    base.current = saidRef.current;
-    const take = () =>
-      refs.current.voice.start({ base: saidRef.current, language: refs.current.language, autoStop: true, pauseMs: TURN_PAUSE_MS });
-    const ready = token.lineReady;
-    if (!ready) {
-      take();
-      return;
-    }
-    ready.then(async (ok) => {
-      if (convoRef.current !== token || token.phase !== "listening") return;
-      if (ok && token.line && (await token.line.listen())) {
-        if (convoRef.current !== token || token.phase !== "listening") return;
-        clearTimeout(token.noAnswer);
-        token.noAnswer = setTimeout(() => endLineTurn(token), NO_ANSWER_MS);
-        return;
-      }
-      // No line after all: this conversation goes on one take per turn.
-      closeLine(token);
-      take();
-    });
-  };
-  const speakThen = async (token, line, next) => {
-    if (convoRef.current !== token) return;
-    setPhase(token, "speaking");
     addLine("pawpi", line);
-    // While PawPi speaks, the next turn's live line is asked for, so listening starts the moment it stops. Only when it
-    // will listen next: a live line counts as a take.
-    if (next === listenTurn && !token.lineReady) refs.current.voice.prefetch?.({ language: refs.current.language });
-    await sayLine({
-      text: line,
-      locale: refs.current.language,
-      petId: refs.current.petId,
-      speak: refs.current.info.speak,
-      current: sound,
-      cancelled: () => convoRef.current !== token || token.phase === "paused",
-      // On the live line the microphone comes back right after: the audio session must stay able to record.
-      keepMic: !!token.line,
-    });
-    if (convoRef.current === token && token.phase !== "paused") next?.(token);
+    if (token.phase !== "paused") next?.(token);
   };
-  // Tats: no answer for a while, or leaving the tab or the app, pauses the conversation: the microphone and PawPi's voice
-  // stop (nothing more is spent), the chat stays, and a tap picks it up again. Words said before the pause are kept.
+  // PawPi is waiting: the composer's text box and its microphone (a voice note) both answer this turn, the owner's
+  // choice. Nothing starts listening on its own.
+  const waitForAnswer = (token) => {
+    if (convoRef.current !== token) return;
+    base.current = saidRef.current;
+    setPhase(token, "listening");
+  };
+  // Tats: no answer for a while, or leaving the tab or the app, pauses the conversation (nothing more is spent), the
+  // chat stays, and a tap picks it up again. Words said before the pause are kept.
   const pauseConversation = (token) => {
     if (!token || convoRef.current !== token || token.phase === "paused") return;
     setPhase(token, "paused");
-    stopQuestion(sound);
-    // The live call has no "hold": a tap mid-call hangs up. "Seguir hablando" calls back in (a fresh call).
-    if (token.agentCall) {
-      const call = token.agentCall;
-      token.agentCall = null;
-      agentCallRef.current = null;
-      call.close();
-      return;
-    }
-    // The line closes (nothing is billed while paused); its words so far are already in `said`.
-    closeLine(token);
     if (refs.current.voice.active) refs.current.voice.stop();
   };
   // Tats: when PawPi has what it needs, the conversation stops (mic off) instead of closing, and the owner picks: log it
@@ -312,10 +196,6 @@ function useVoiceTab() {
   const resumeConversation = (token) => {
     if (!token || convoRef.current !== token || token.phase !== "paused") return;
     setStayed(null);
-    if (token.agentMode) {
-      startAgentConversation(token);
-      return;
-    }
     if (token.ready) {
       // "Seguir hablando" after PawPi was done: a few more turns are allowed and PawPi listens again.
       token.ready = false;
@@ -323,12 +203,11 @@ function useVoiceTab() {
       // What was said is already answered: only new words count from here.
       base.current = saidRef.current;
     }
-    openLine(token);
     // PawPi's answer that arrived during the pause is said now.
     const waiting = token.resumeWith;
     if (waiting) {
       token.resumeWith = null;
-      speakThen(token, waiting.say, waiting.done ? readyConversation : listenTurn);
+      tellThen(token, waiting.say, waiting.done ? readyConversation : waitForAnswer);
       return;
     }
     // Words said just before the pause count as the answer.
@@ -337,7 +216,7 @@ function useVoiceTab() {
       afterTurn(token, newWords(saidRef.current, base.current));
       return;
     }
-    listenTurn(token);
+    waitForAnswer(token);
   };
   // One conversation, counted when it ends: how it ended, how many turns the owner took, whether any turn was typed.
   // No words, no topic, no pet — this is what shows where conversations stall, and nothing more (Tats, 2026-12-14).
@@ -349,12 +228,8 @@ function useVoiceTab() {
     track("voice_convo", { ending, turns, typed: !!token.typed });
   };
   const endConversation = () => {
-    closeLine(convoRef.current);
-    agentCallRef.current?.close();
-    agentCallRef.current = null;
     convoRef.current = null;
     setConvo(null);
-    stopQuestion(sound);
   };
   // The whole conversation goes to Quick add ("PawPi: …" questions and the owner's answers), which reads it and shows
   // the form; search or log is decided on the owner's words only.
@@ -377,62 +252,21 @@ function useVoiceTab() {
     if (ownerWords.trim()) deliver(transcript, "conversation", ownerWords);
   };
   const startConversation = () => {
-    stopQuestion(sound);
-    const token = { round: 0, phase: "speaking" };
+    const token = { round: 0, phase: "thinking" };
     convoRef.current = token;
     writeSaid("");
     clearLines();
     setStayed(null);
-    // Cartesia's managed voice agent (full-duplex, the server's own STT+LLM+TTS): takes over the whole call. Falls back
-    // to the per-turn flow below when the server doesn't have it on, or the call itself fails to open.
-    if (refs.current.info.voiceAgent) {
-      startAgentConversation(token);
-      return;
-    }
-    // The line opens while PawPi works out how to open the conversation.
-    openLine(token);
     openConversation(token);
   };
-  // One call on Cartesia's managed voice agent: the server's own STT+LLM+TTS, full duplex, like a phone line. Same
-  // `lines`/`convo` state as the per-turn flow, so the rest of the screen (and Quick add after it) needs no change.
-  const startAgentConversation = (token) => {
-    token.agentMode = true;
-    setPhase(token, "thinking");
-    const call = createAgentCall({
-      language: refs.current.language,
-      petId: refs.current.petId,
-      onLine: (who, text) => {
-        if (convoRef.current === token) addLine(who, text);
-      },
-      onPhase: (phase) => setPhase(token, phase),
-      onDrop: () => {
-        if (convoRef.current === token) pauseConversation(token);
-      },
-    });
-    token.agentCall = call;
-    agentCallRef.current = call;
-    call.open().then((ok) => {
-      if (convoRef.current !== token || token.agentCall !== call) return;
-      if (ok) {
-        setPhase(token, "listening");
-        return;
-      }
-      // The call could not open (server off, offline, busy): fall back to the per-turn flow for this conversation.
-      token.agentMode = false;
-      token.agentCall = null;
-      agentCallRef.current = null;
-      openLine(token);
-      openConversation(token);
-    });
-  };
-  // PawPi SPEAKS FIRST, and the opening comes from the server (Claude with the pet's file), not from a fixed string:
-  // it greets the owner by first name, says what the file is missing and recommends where to start, then asks (Tats,
-  // 2026-12-14: "it should tell the user what to tell PawPi"). Without it — no pet yet, offline, limit reached, model
-  // down — the plain question is still asked, so tapping always gets an answer.
+  // PawPi SPEAKS FIRST (in text — see the file header), and the opening comes from the server (Claude with the pet's
+  // file), not from a fixed string: it greets the owner by first name, says what the file is missing and recommends
+  // where to start, then asks (Tats, 2026-12-14: "it should tell the user what to tell PawPi"). Without it — no pet
+  // yet, offline, limit reached, model down — the plain question is still asked, so tapping always gets an answer.
   const openConversation = async (token) => {
     const plain = t("voiceHome.convo.ask", { name: refs.current.name });
     if (!refs.current.petId) {
-      speakThen(token, plain, listenTurn);
+      tellThen(token, plain, waitForAnswer);
       return;
     }
     setPhase(token, "thinking");
@@ -442,7 +276,7 @@ function useVoiceTab() {
       today: getLocalPostDateString(),
     });
     if (convoRef.current !== token || token.phase === "paused") return;
-    speakThen(token, opening?.ok ? opening.say : plain, listenTurn);
+    tellThen(token, opening?.ok ? opening.say : plain, waitForAnswer);
   };
   // One conversation turn ended: PawPi answers. The server (Claude + the pet's file) says the next question, or closes.
   // `added` is the owner's turn, however it arrived: what the take heard, or what they typed into the composer.
@@ -454,7 +288,7 @@ function useVoiceTab() {
     }
     if (!added) {
       // No answer: pause (no more listening, nothing spent) until a tap picks it up, or "See the form" ends it.
-      if (token.round === 0) speakThen(token, t("voiceHome.convo.notHeard"), pauseConversation);
+      if (token.round === 0) tellThen(token, t("voiceHome.convo.notHeard"), pauseConversation);
       else pauseConversation(token);
       return;
     }
@@ -491,7 +325,7 @@ function useVoiceTab() {
       token.resumeWith = next;
       return;
     }
-    speakThen(token, next.say, next.done ? readyConversation : listenTurn);
+    tellThen(token, next.say, next.done ? readyConversation : waitForAnswer);
   };
 
   // ── Voice note ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -511,28 +345,22 @@ function useVoiceTab() {
 
   // Send on the composer. While PawPi is waiting for the owner (listening, or paused because nothing was heard), what
   // they typed IS their turn, so the conversation carries on in writing; otherwise it is a note and goes to the form.
-  // The live line is closed first so it cannot answer the same turn a second time, and reopened for the next one.
   const sendDraft = () => {
     const token = convoRef.current;
     if (!token) {
       sendNote();
       return;
     }
-    // The live call has no way to inject a typed turn mid-call (Cartesia's protocol speaks and listens; it doesn't read
-    // text). The composer stays disabled for the whole call (see `answering` below).
-    if (token.agentMode) return;
     const words = typed.trim();
     if (!words || voice.active) return;
-    // PawPi is still talking or thinking: the answer would arrive before its question. Nothing is lost — the words stay
-    // in the box and Send works again the moment it is listening.
+    // PawPi is still thinking: the answer would arrive before its question. Nothing is lost — the words stay in the
+    // box and Send works again the moment it is listening.
     if (token.phase !== "listening" && token.phase !== "paused") return;
     token.typed = true;
-    closeLine(token);
     setTyped("");
     writeSaid("");
     base.current = "";
     token.phase = "listening";
-    openLine(token);
     afterTurn(token, words);
   };
 
@@ -566,10 +394,7 @@ function useVoiceTab() {
   useEffect(() => {
     if (isFocused) return;
     if (convoRef.current) pauseConversation(convoRef.current);
-    else {
-      stopQuestion(sound);
-      cancel();
-    }
+    else cancel();
   }, [isFocused, cancel]);
   // The app going to the background (another app, the lock screen) pauses a conversation too.
   useEffect(() => {
@@ -578,7 +403,6 @@ function useVoiceTab() {
     });
     return () => sub?.remove?.();
   }, []);
-  useEffect(() => () => stopQuestion(sound), []);
 
   const loading = !info.known;
   // Why the button can't start, or null. No pet (or a view-only pet) does not block: voice can still search.
@@ -619,27 +443,13 @@ function useVoiceTab() {
     then?.();
   };
 
-  // The big circle: the spoken conversation. A tap starts it, and mid-conversation a tap resumes a paused one, ends
-  // PawPi's line (it listens straight away) or ends your turn now.
+  // The big circle: starts the conversation. Mid-conversation a tap only resumes a paused one — PawPi's turn-taking
+  // from here on is answered through the composer (type, or hold its microphone), not the circle.
   const onMic = async () => {
-    // Mid-conversation: a tap resumes a paused one, ends PawPi's line (it listens straight away) or ends your turn now.
     if (convoRef.current) {
       if (convoRef.current.phase === "paused") {
         if (!voice.active && !blocked) resumeConversation(convoRef.current);
-        return;
       }
-      // On a live call: a tap hangs up (pauses). There is no "I'm done, answer now" on Cartesia's own turn-taking.
-      if (convoRef.current.agentMode) {
-        pauseConversation(convoRef.current);
-        return;
-      }
-      // On the line: a tap means "I'm done", PawPi answers now.
-      if (convoRef.current.line && convoRef.current.phase === "listening") {
-        endLineTurn(convoRef.current);
-        return;
-      }
-      if (voice.active) voice.stop();
-      else if (convoRef.current.phase === "speaking") stopQuestion(sound);
       return;
     }
     if (voice.active) {
@@ -654,8 +464,10 @@ function useVoiceTab() {
     await withConsent(startConversation);
   };
   const press = useRef(null);
+  // A voice note answers PawPi's turn too (held on the composer's own microphone, same as a stand-alone note) — only
+  // while it is actually waiting for the owner (not mid-"thinking", not paused).
   const onNotePressIn = async () => {
-    if (convoRef.current) return;
+    if (convoRef.current && convoRef.current.phase !== "listening") return;
     if (voice.active) {
       press.current = { pause: true };
       return;
@@ -720,14 +532,13 @@ function useVoiceTab() {
     },
     clearDraft: () => (convoRef.current ? setTyped("") : !voice.active && writeSaid("")),
     sendDraft,
-    // Typing answers PawPi instead of logging a note: the composer says so, and Send carries the turn. Disabled for the
-    // whole live call (Cartesia's protocol has no way to take a typed turn mid-call).
-    answering: !convo?.agentMode && (convo?.phase === "listening" || convo?.phase === "paused"),
+    // Typing (or a voice note) answers PawPi instead of logging a note: the composer says so, and Send carries the turn.
+    answering: convo?.phase === "listening" || convo?.phase === "paused",
     convo,
     lines,
-    // The words of the turn in progress (a conversation shows them under the status line). The live call has no
-    // interim transcript of its own turn (Cartesia's protocol gives a turn's final text only once it has ended).
-    liveText: !convo?.agentMode && convo?.phase === "listening" ? newWords(said, base.current) : "",
+    // The words of the turn in progress (a conversation shows them under the status line) — a voice note answering a
+    // turn shows its live words here too, same as a stand-alone note.
+    liveText: convo?.phase === "listening" ? newWords(said, base.current) : "",
     // A paused conversation with something said: "See the form" ends it and opens the form with what it has.
     canFinish: convo?.phase === "paused" && lines.some((l) => l.who === "you"),
     finishPaused: () => convoRef.current && finishConversation(convoRef.current),
@@ -757,12 +568,11 @@ function MicButton({ tab }) {
   const disabled = (!!blocked && !voice.active && !tab.convo) || busy;
 
   // The ring around the button is alive (Tats: "like a heartbeat, so it's not static"): it breathes while the owner
-  // talks (a voice note, or a conversation's turn, also on the live line where voice.listening stays false), more slowly
-  // while PawPi speaks or thinks, and beats a little each time new words come in. Under Reduce Motion it stays still
-  // (the icon and the words change too).
+  // talks (a voice note, or a conversation waiting for its turn) or while PawPi is thinking, and beats a little each
+  // time new words come in. Under Reduce Motion it stays still (the icon and the words change too).
   const phase = tab.convo?.phase;
   const hearing = voice.listening || phase === "listening";
-  const breathing = !reduceMotion && (hearing || phase === "speaking" || phase === "thinking");
+  const breathing = !reduceMotion && (hearing || phase === "thinking");
   const half = hearing ? 650 : 1100;
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -856,11 +666,8 @@ function StatusLine({ tab }) {
   if (tab.convo?.phase === "paused") {
     line = t(tab.convo.ready ? "voiceHome.convo.ready" : "voiceHome.convo.paused");
     testID = "voice-tab-paused";
-  } else if (tab.convo?.phase === "speaking")
-    line = t(tab.convo.agentMode ? "voiceHome.convo.callSpeaking" : "voiceHome.convo.speaking");
-  else if (tab.convo?.phase === "thinking") line = t("voiceHome.convo.thinking");
+  } else if (tab.convo?.phase === "thinking") line = t("voiceHome.convo.thinking");
   else if (tab.convo && voice.status === "transcribing") line = t("voiceHome.convo.thinking");
-  else if (tab.convo?.agentMode && tab.convo.phase === "listening") line = t("voiceHome.convo.callListening");
   else if (tab.convo && (voice.listening || tab.convo.phase === "listening")) line = t("voiceHome.convo.listening");
   else if (voice.status === "transcribing") line = t("voiceHome.transcribing");
   else if (voice.status === "starting") line = t("voiceHome.starting");
@@ -941,8 +748,8 @@ function Composer({ tab }) {
   const { voice } = tab;
   const canSend = !!tab.draft.trim() && !voice.active && (!tab.convo || tab.answering);
   const holding = voice.active;
-  // Mid-conversation the big circle is the microphone; holding a second one would start a take against it.
-  const canHold = !tab.convo;
+  // A voice note answers PawPi's turn too, same microphone — only while it is actually waiting for the owner.
+  const canHold = !tab.convo || tab.convo.phase === "listening";
   return (
     <View testID="voice-tab-note" style={[card, { gap: SPACING.sm }]}>
       <TextInput
