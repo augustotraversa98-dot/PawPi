@@ -131,6 +131,7 @@ export function LogCycleModal({ visible, onClose }) {
         {t("health.reproductiveCycle.noteLabel")}
       </Text>
       <TextInput
+        accessibilityLabel={t("health.reproductiveCycle.noteLabel")}
         value={note}
         onChangeText={setNote}
         placeholder={t("health.reproductiveCycle.notePlaceholder")}

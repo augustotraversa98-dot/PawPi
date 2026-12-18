@@ -10,6 +10,7 @@ jest.mock("@/components/Health/LeaderboardCard", () => ({ LeaderboardCard: () =>
 jest.mock("@/components/Health/ActivityInsightCard", () => ({ ActivityInsightCard: () => null }));
 jest.mock("@/components/Health/VetSummaryReadinessCard", () => ({ VetSummaryReadinessCard: () => null }));
 jest.mock("@/components/Health/CarePlans/CarePlansSection", () => ({ CarePlansSection: () => null }));
+jest.mock("@/components/Health/ReproductiveCycle/ReproductiveCycleCard", () => ({ ReproductiveCycleCard: () => null }));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
   router: { setParams: jest.fn() },
