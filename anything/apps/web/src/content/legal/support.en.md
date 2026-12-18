@@ -53,7 +53,7 @@ data are erased from our file storage right after, except files that something k
 ## Getting started
 
 - **Create an account** — open PawPi and sign up with your email, or use Sign in with
-  Apple or Google. You must be at least 16 to use PawPi.
+  Apple or Google. You must be at least 18 to use PawPi.
 - **Add your dog** — PawPi asks you to create your dog's profile (name, breed, age, photo,
   and more) when you first sign up. To add another dog, open the **Profile** tab, tap the
   menu, then **My Dogs → Add a dog**. Your dog's information is linked across the app.
