@@ -14,7 +14,9 @@ declare
     'health_vomit_logs',
     'health_walk_logs',
     'health_weight_logs',
-    'health_wellness_logs'
+    'health_wellness_logs',
+    'pet_reproductive_cycles',
+    'pet_reproductive_cycle_notes'
   ];
 begin
   foreach t in array log_tables loop

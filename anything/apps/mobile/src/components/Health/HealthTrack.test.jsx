@@ -40,6 +40,10 @@ jest.mock("react-i18next", () => {
 jest.mock("@/hooks/usePetProfile", () => ({
   useCurrentPet: () => ({ data: { id: 1, name: "Mango" } }),
 }));
+// Not under test here (see ReproductiveCycleCard/LogCycleModal's own suites); keep this
+// screen's tile set at its pinned 7 by mocking the gate false, same as "Mango" having no
+// female/dog/cat eligibility data wired into this test's pet mock.
+jest.mock("@/hooks/useReproductiveCycle", () => ({ useCycleEligibility: () => false }));
 
 // Each modal becomes a spy that records the props it was rendered with (visible + any
 // initialTab) so we can assert what opened and how it was wired.
@@ -63,6 +67,7 @@ jest.mock("./GeneralCheck/GeneralCheckModal", () => mockModal("general"));
 jest.mock("./Medication/MedicationModal", () => mockModal("medication"));
 jest.mock("./Weight/WeightModal", () => mockModal("weight"));
 jest.mock("./LogHistory/LogHistoryModal", () => mockModal("history"));
+jest.mock("./ReproductiveCycle/LogCycleModal", () => mockModal("reproductiveCycle"));
 
 import HealthTrack, {
   TRACKERS,

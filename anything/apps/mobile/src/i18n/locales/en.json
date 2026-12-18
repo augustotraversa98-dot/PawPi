@@ -988,6 +988,8 @@
       "quickCheckDesc": "Eyes, ears, skin, mood, energy, and behavior",
       "medicationsLabel": "Medications & Care",
       "medicationsDesc": "Medications, vaccines, flea and tick prevention, supplements",
+      "reproductiveCycleLabel": "Heat cycle",
+      "reproductiveCycleDesc": "Log the start of a heat",
       "photoCheckLabel": "Photo Check",
       "photoCheckDesc": "Track visible changes by body area over time",
       "chooserTitle": "What would you like to log?",
@@ -1546,6 +1548,42 @@
         "defaultSnoozeBody": "10 minutes, 30 minutes, 1 hour, Tonight, Tomorrow",
         "tip": "💡 Time-sensitive reminders will show countdown cards and appear at the top of your notifications"
       }
+    },
+    "reproductiveCycle": {
+      "cardTitle": "Heat cycle",
+      "dayOfCycle": "Day {{day}}",
+      "dayOfPhase": "day {{day}}",
+      "phase": {
+        "proestro": "Proestrus",
+        "estro": "Estrus",
+        "diestro": "Diestrus",
+        "anestro": "Anestrus",
+        "in_heat": "In heat",
+        "between_heats": "Between heats"
+      },
+      "advice": {
+        "proestro": "Bleeding may start. Not fertile yet, but males will notice.",
+        "estro": "Fertile window — use a leash/muzzle on walks.",
+        "diestro": "Fertile window has closed.",
+        "anestro": "Resting phase, no signs expected.",
+        "in_heat": "Keep her away from unneutered males — queens ovulate from mating.",
+        "between_heats": "Resting phase, no signs expected."
+      },
+      "logTitle": "When did {{pet}}'s heat start?",
+      "logSubtitle": "The first day you noticed signs.",
+      "signsLabel": "Signs (optional)",
+      "sign": {
+        "bleeding": "Bleeding",
+        "swelling": "Swelling",
+        "clingy": "More clingy",
+        "attractsMales": "Attracts males",
+        "vocal": "Very vocal",
+        "affectionate": "Very affectionate",
+        "arching": "Arching/treading",
+        "restless": "Restless"
+      },
+      "noteLabel": "Note (optional)",
+      "notePlaceholder": "e.g. started with light spotting this morning"
     }
   },
   "services": {

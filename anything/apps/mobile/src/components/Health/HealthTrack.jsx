@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   History,
   X,
+  HeartPulse,
 } from "lucide-react-native";
 import PhotoCheckModal from "./PhotoCheck/PhotoCheckModal";
 import PhotoCheckCaptureModal from "./PhotoCheck/PhotoCheckCaptureModal";
@@ -23,10 +24,12 @@ import WalkActivityModal from "./WalkActivity/WalkActivityModal";
 import GeneralCheckModal from "./GeneralCheck/GeneralCheckModal";
 import MedicationModal from "./Medication/MedicationModal";
 import WeightModal from "./Weight/WeightModal";
+import LogCycleModal from "./ReproductiveCycle/LogCycleModal";
 import LogHistoryModal from "./LogHistory/LogHistoryModal";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCurrentPet } from "@/hooks/usePetProfile";
+import { useCycleEligibility } from "@/hooks/useReproductiveCycle";
 import { speciesT } from "@/utils/speciesCopy";
 import {
   COLORS,
@@ -97,6 +100,16 @@ export const TRACKERS = [
     color: "#FFB74D",
     action: "medications",
   },
+  // Only shown for an eligible pet (useCycleEligibility: female, dog or cat, not already
+  // spayed) — filtered out of the rendered list below, never removed from TRACKERS itself.
+  {
+    id: "reproductiveCycle",
+    section: "records",
+    icon: HeartPulse,
+    color: COLORS.terracotta,
+    action: "reproductiveCycle",
+    eligibleOnly: true,
+  },
   {
     id: "photoCheck",
     section: "records",
@@ -132,6 +145,7 @@ export default function HealthTrack() {
   const insets = useSafeAreaInsets();
   const { data: currentPet } = useCurrentPet();
   const petName = currentPet?.name || t("common.yourPet");
+  const cycleEligible = useCycleEligibility();
 
   const [photoCheckModalVisible, setPhotoCheckModalVisible] = useState(false);
   // The Registrar (records) Photo Check is a two-step: PhotoCheckModal is the
@@ -154,6 +168,7 @@ export default function HealthTrack() {
   const [medicationModalVisible, setMedicationModalVisible] = useState(false);
   const [medicationTab, setMedicationTab] = useState("medications");
   const [weightModalVisible, setWeightModalVisible] = useState(false);
+  const [logCycleModalVisible, setLogCycleModalVisible] = useState(false);
   // Historial: every log of the last 30 days, to find one again, add or fix its note, or delete a mistake.
   const [historyVisible, setHistoryVisible] = useState(false);
 
@@ -206,6 +221,9 @@ export default function HealthTrack() {
         break;
       case "weight":
         setWeightModalVisible(true);
+        break;
+      case "reproductiveCycle":
+        setLogCycleModalVisible(true);
         break;
       default:
         break;
@@ -354,7 +372,9 @@ export default function HealthTrack() {
               </Text>
             ) : null}
             <View style={{ gap: SPACING.md }}>
-              {TRACKERS.filter((tr) => tr.section === section.key).map(renderTile)}
+              {TRACKERS.filter(
+                (tr) => tr.section === section.key && (!tr.eligibleOnly || cycleEligible),
+              ).map(renderTile)}
             </View>
           </View>
         ))}
@@ -554,6 +574,12 @@ export default function HealthTrack() {
       <WeightModal
         visible={weightModalVisible}
         onClose={() => setWeightModalVisible(false)}
+      />
+
+      {/* Log Cycle Modal */}
+      <LogCycleModal
+        visible={logCycleModalVisible}
+        onClose={() => setLogCycleModalVisible(false)}
       />
     </ScrollView>
   );
