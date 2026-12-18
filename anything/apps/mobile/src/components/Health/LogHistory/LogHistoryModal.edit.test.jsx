@@ -35,20 +35,23 @@ const L = {
 const at = new Date();
 at.setHours(at.getHours() - 2, 0, 0, 0);
 const WALK = { type: "walk", id: 2, at: at.toISOString(), notes: null, data: { duration_minutes: 30 } };
+const POO = { type: "poo", id: 3, at: at.toISOString(), notes: null, data: { amount: "small" } };
 
 let calls;
-const mockFetch = (canEdit = true) => {
+const mockFetch = (canEdit = true, entries = [WALK]) => {
   calls = [];
   global.fetch = jest.fn(async (url, init) => {
     calls.push([url, init]);
-    if (!init || init.method === undefined) return { ok: true, json: async () => ({ entries: [WALK], canEdit }) };
+    if (!init || init.method === undefined) return { ok: true, json: async () => ({ entries, canEdit }) };
     const body = JSON.parse(init.body);
-    return {
-      ok: true,
-      json: async () => ({
-        entry: { ...WALK, data: { duration_minutes: body.fields.duration_minutes }, editedAt: new Date().toISOString() },
-      }),
-    };
+    const entry = entries.find((e) => url.includes(`type=${e.type}&id=${e.id}`));
+    if ("fields" in body) {
+      return {
+        ok: true,
+        json: async () => ({ entry: { ...entry, data: { ...entry.data, ...body.fields }, editedAt: new Date().toISOString() } }),
+      };
+    }
+    return { ok: true, json: async () => ({ ok: true }) };
   });
 };
 
@@ -88,5 +91,29 @@ describe.each(["en", "es"])("Historial: edit an entry (%s)", (lang) => {
     const { findByTestId, queryByTestId } = render(<LogHistoryModal visible petId={5} onClose={jest.fn()} />);
     fireEvent.press(await findByTestId("log-history-entry-walk:2"));
     expect(queryByTestId("care-note-edit-entry")).toBeNull();
+  });
+
+  // The bug Tats hit on TestFlight: opening a poo entry only let him edit its note, never the record (amount, shape,
+  // colour…). "Editar registro" now opens every poo field, with the note in the same sheet.
+  test("corrects a stool's fields and its note together, from the one 'Editar registro' sheet", async () => {
+    mockFetch(true, [POO]);
+    const { getByTestId, findByTestId, getByText, queryByTestId } = render(
+      <LogHistoryModal visible petId={5} onClose={jest.fn()} />,
+    );
+    fireEvent.press(await findByTestId("log-history-entry-poo:3"));
+    // No separate note edit/delete, or add-note box: just the one "Editar registro" action.
+    expect(queryByTestId("care-note-input")).toBeNull();
+    fireEvent.press(getByTestId("care-note-edit-entry"));
+    getByText(L[lang].logEdit.title);
+    fireEvent.press(getByTestId("edit-log-amount-large"));
+    fireEvent.changeText(getByTestId("edit-log-notes"), "Con moco");
+    await act(async () => {
+      fireEvent.press(getByTestId("edit-log-save"));
+    });
+    const patches = calls.filter(([, i]) => i?.method === "PATCH");
+    expect(patches).toHaveLength(2);
+    expect(JSON.parse(patches[0][1].body)).toEqual({ fields: { amount: "large" } });
+    expect(JSON.parse(patches[1][1].body)).toEqual({ notes: "Con moco" });
+    await waitFor(() => getByTestId("care-note-edited"));
   });
 });

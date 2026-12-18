@@ -145,22 +145,35 @@ export default function LogHistoryModal({ visible, petId, petName, onClose }) {
     await change(entry, "PATCH", { notes });
     setEntries((list) => list.map((e) => (e === entry ? { ...e, notes } : e)));
   };
-  // "Editar registro": the server answers the corrected entry as the list shows it (with editedAt once 0208 is applied).
-  const saveFields = async (entry, fields) => {
+  // "Editar registro": the fields (server answers the corrected entry, with editedAt once 0208 is applied) and the note
+  // (its own PATCH, utils/logNote) now save together from the one sheet.
+  const saveFields = async (entry, fields, notes) => {
+    let updated = null;
     let body = null;
     try {
-      const res = await fetch(
-        `/api/health/log-history?type=${encodeURIComponent(entry.type)}&id=${encodeURIComponent(entry.id)}`,
-        { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields }) },
-      );
-      body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error || `PATCH failed: ${res.status}`);
+      if (fields) {
+        const res = await fetch(
+          `/api/health/log-history?type=${encodeURIComponent(entry.type)}&id=${encodeURIComponent(entry.id)}`,
+          { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields }) },
+        );
+        body = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(body?.error || `PATCH failed: ${res.status}`);
+        if (body?.entry && body.entry.id != null) updated = body.entry;
+      }
+      if (notes !== undefined) {
+        const res = await fetch(
+          `/api/health/log-history?type=${encodeURIComponent(entry.type)}&id=${encodeURIComponent(entry.id)}`,
+          { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notes }) },
+        );
+        body = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(body?.error || `PATCH failed: ${res.status}`);
+        updated = { ...updated, notes };
+      }
     } catch (err) {
       console.error("[LogHistory] edit failed", err);
       Alert.alert(t("common.error"), body?.code && body?.error ? body.error : t("common.couldNotSave"));
       throw err; // the edit sheet stays open to retry
     }
-    const updated = body?.entry && body.entry.id != null ? body.entry : null;
     setEntries((list) => list.map((e) => (e === entry || (e.type === entry.type && e.id === entry.id) ? { ...e, ...(updated || {}) } : e)));
     setEditingEntry(false);
     queryClient?.invalidateQueries({ queryKey: ["health"] });

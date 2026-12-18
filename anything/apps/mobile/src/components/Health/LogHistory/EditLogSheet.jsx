@@ -2,9 +2,12 @@
 // be good if we can just go in there and actually change it. In case people make mistakes, we should make sure we write
 // down in there last edit at this day at X date and time").
 //
-// The entry's day and time, and the fields its logging form asked (meal, food, amount; minutes and km; the weight; how
-// many times and what it looked like; size, shape, colour…), filled with what was saved. Only what changed is sent. The
-// note keeps its own sheet (CareNoteSheet). "Última edición" is stamped by the database and shown on the entry.
+// The entry's day and time, its note, and the fields its logging form asked (meal, food, amount; minutes and km; the
+// weight; how many times and what it looked like; size, shape, colour…), filled with what was saved. Only what changed
+// is sent. "Última edición" is stamped by the database and shown on the entry.
+//
+// Then (Tats, Dec 2026: "en vez de editar/eliminar nota, editar registro, eliminar este registro, que sea editar
+// registro"): the note moved in here too, so there is one place to correct an entry instead of three.
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, Alert } from "react-native";
@@ -50,6 +53,7 @@ function initialForm(entry) {
     volume: d.volume ?? null,
     blood: d.blood === true,
     mucus: d.mucus === true,
+    notes: entry?.notes ?? "",
   };
 }
 
@@ -118,7 +122,9 @@ export default function EditLogSheet({ visible, entry, title, weightUnit = null,
   const unit = entry.data?.weight_unit || weightUnit || "kg";
 
   // Only what changed, in the shape the server reads (numbers parsed in the app language). An error key when invalid.
+  // The note is a separate PATCH (server utils/logNote), so it is kept out of `fields`.
   const buildChanges = () => {
+    const notes = form.notes.trim() !== (start.notes || "").trim() ? form.notes.trim() || null : undefined;
     const out = {};
     if (form.when.date !== start.when.date || form.when.time !== start.when.time) {
       const iso = whenPartsToIso(form.when);
@@ -160,7 +166,7 @@ export default function EditLogSheet({ visible, entry, title, weightUnit = null,
           out[k] = form[k];
       }
     }
-    return { changes: out };
+    return { changes: out, notes };
   };
 
   const handleSave = async () => {
@@ -170,14 +176,15 @@ export default function EditLogSheet({ visible, entry, title, weightUnit = null,
       Alert.alert(t("common.error"), built.error);
       return;
     }
-    if (Object.keys(built.changes).length === 0) {
+    const hasFields = Object.keys(built.changes).length > 0;
+    if (!hasFields && built.notes === undefined) {
       onClose();
       return;
     }
     inFlight.current = true;
     setSaving(true);
     try {
-      await onSave(entry, built.changes);
+      await onSave(entry, hasFields ? built.changes : null, built.notes);
     } catch {
       // LogHistoryModal reports the failure; the sheet stays open to retry.
     } finally {
@@ -444,6 +451,21 @@ export default function EditLogSheet({ visible, entry, title, weightUnit = null,
             onChange={(time) => setForm((f) => ({ ...f, when: { ...f.when, time } }))}
           />
         </View>
+      </View>
+
+      <View style={{ marginBottom: 20 }}>
+        <Label>{t("health.careNote.label")}</Label>
+        <TextInput
+          testID="edit-log-notes"
+          accessibilityLabel={t("health.careNote.label")}
+          value={form.notes}
+          onChangeText={set("notes")}
+          placeholder={t("health.careNote.placeholder")}
+          placeholderTextColor={C.mutedBrown}
+          multiline
+          maxLength={2000}
+          style={{ ...inputStyle, minHeight: 80, paddingVertical: 12, textAlignVertical: "top" }}
+        />
       </View>
 
       {fields.map((k) => (
