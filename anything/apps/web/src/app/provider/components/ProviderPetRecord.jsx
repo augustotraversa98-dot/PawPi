@@ -219,29 +219,33 @@ export default function ProviderPetRecord({
         </div>
         </>
       ) : (
-        <div className="space-y-6">
-          <MedicalProfileCard
-            t={t}
-            lang={lang}
-            profile={record.data.medical_profile}
-          />
-          <VetNotesCard
-            t={t}
-            lang={lang}
-            notes={record.data.notes ?? []}
-            addNote={addNote}
-            editNote={editNote}
-            onWriteError={handleWriteError}
-          />
-          <VaccinationsCard
-            t={t}
-            lang={lang}
-            vaccinations={record.data.vaccinations ?? []}
-            addVaccination={addVaccination}
-            onWriteError={handleWriteError}
-          />
-          <CarePlansCard providerId={providerId} petId={petId} />
-          <PrescriptionsCard providerId={providerId} petId={petId} />
+        <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+          <div className="order-2 space-y-6 lg:order-1">
+            <VetNotesCard
+              t={t}
+              lang={lang}
+              notes={record.data.notes ?? []}
+              addNote={addNote}
+              editNote={editNote}
+              onWriteError={handleWriteError}
+            />
+            <VaccinationsCard
+              t={t}
+              lang={lang}
+              vaccinations={record.data.vaccinations ?? []}
+              addVaccination={addVaccination}
+              onWriteError={handleWriteError}
+            />
+            <CarePlansCard providerId={providerId} petId={petId} />
+            <PrescriptionsCard providerId={providerId} petId={petId} />
+          </div>
+          <div className="order-1 space-y-4 lg:order-2">
+            <MedicalProfileCard
+              t={t}
+              lang={lang}
+              profile={record.data.medical_profile}
+            />
+          </div>
         </div>
       )}
     </div>
@@ -385,7 +389,7 @@ function FieldsCard({ Icon, title, empty, labels, fields, values, show }) {
       {present.length === 0 ? (
         <EmptyLine text={empty} />
       ) : (
-        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-1">
           {present.map((k) => (
             <div key={k}>
               <dt className="text-xs font-semibold uppercase tracking-wide text-[#B8A99D]">
@@ -442,88 +446,94 @@ function SharedRecord({ t, lang, providerId, data, sharedSections, writes, onWri
         )}
       </div>
 
-      {has("profile") && (
-        <MedicalProfileCard
-          t={t}
-          lang={lang}
-          profile={data.medical_profile}
-          fields={SHARED_PROFILE_FIELDS}
-        />
-      )}
-      {has("emergency_contact") && (
-        <FieldsCard
-          Icon={Phone}
-          title={t.sections.emergency_contact}
-          empty={t.emergencyContact.empty}
-          labels={t.emergencyContact}
-          fields={["emergency_contact_name", "emergency_contact_phone"]}
-          values={data.medical_profile}
-        />
-      )}
-      {has("insurance") && (
-        <FieldsCard
-          Icon={Shield}
-          title={t.sections.insurance}
-          empty={t.insurance.empty}
-          labels={t.insurance}
-          fields={["insurance_provider", "insurance_policy_number"]}
-          values={data.medical_profile}
-        />
-      )}
-      {has("vet_notes") && (
-        <VetNotesCard
-          t={t}
-          lang={lang}
-          notes={data.notes ?? []}
-          readOnly={!mayAdd("vet_notes")}
-          addNote={writes.addNote}
-          editNote={mayAdd("vet_notes") ? writes.editNote : undefined}
-          onWriteError={onWriteError}
-        />
-      )}
-      {has("vaccines") && (
-        <VaccinationsCard
-          t={t}
-          lang={lang}
-          vaccinations={data.vaccinations ?? []}
-          readOnly={!mayAdd("vaccines")}
-          addVaccination={writes.addVaccination}
-          onWriteError={onWriteError}
-        />
-      )}
-      {has("files") && (
-        <FilesCard
-          t={t}
-          lang={lang}
-          providerId={providerId}
-          documents={data.documents ?? []}
-          form={
-            mayAdd("files") && (
-              <DocumentForm t={t} addDocument={writes.addDocument} onWriteError={onWriteError} />
-            )
-          }
-        />
-      )}
-      {has("photos") && (
-        <PhotosCard
-          t={t}
-          lang={lang}
-          providerId={providerId}
-          photos={data.photo_checks ?? []}
-        />
-      )}
-      {has("lab_results") && (
-        <LabResultsCard
-          t={t}
-          lang={lang}
-          results={data.lab_results ?? []}
-          form={
-            mayAdd("lab_results") && (
-              <LabResultForm t={t} addLabResult={writes.addLabResult} onWriteError={onWriteError} />
-            )
-          }
-        />
-      )}
+      <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="order-2 space-y-6 lg:order-1">
+          {has("vet_notes") && (
+            <VetNotesCard
+              t={t}
+              lang={lang}
+              notes={data.notes ?? []}
+              readOnly={!mayAdd("vet_notes")}
+              addNote={writes.addNote}
+              editNote={mayAdd("vet_notes") ? writes.editNote : undefined}
+              onWriteError={onWriteError}
+            />
+          )}
+          {has("vaccines") && (
+            <VaccinationsCard
+              t={t}
+              lang={lang}
+              vaccinations={data.vaccinations ?? []}
+              readOnly={!mayAdd("vaccines")}
+              addVaccination={writes.addVaccination}
+              onWriteError={onWriteError}
+            />
+          )}
+          {has("files") && (
+            <FilesCard
+              t={t}
+              lang={lang}
+              providerId={providerId}
+              documents={data.documents ?? []}
+              form={
+                mayAdd("files") && (
+                  <DocumentForm t={t} addDocument={writes.addDocument} onWriteError={onWriteError} />
+                )
+              }
+            />
+          )}
+          {has("photos") && (
+            <PhotosCard
+              t={t}
+              lang={lang}
+              providerId={providerId}
+              photos={data.photo_checks ?? []}
+            />
+          )}
+          {has("lab_results") && (
+            <LabResultsCard
+              t={t}
+              lang={lang}
+              results={data.lab_results ?? []}
+              form={
+                mayAdd("lab_results") && (
+                  <LabResultForm t={t} addLabResult={writes.addLabResult} onWriteError={onWriteError} />
+                )
+              }
+            />
+          )}
+        </div>
+        <div className="order-1 space-y-4 lg:order-2">
+          {has("profile") && (
+            <MedicalProfileCard
+              t={t}
+              lang={lang}
+              profile={data.medical_profile}
+              fields={SHARED_PROFILE_FIELDS}
+            />
+          )}
+          {has("emergency_contact") && (
+            <FieldsCard
+              Icon={Phone}
+              title={t.sections.emergency_contact}
+              empty={t.emergencyContact.empty}
+              labels={t.emergencyContact}
+              fields={["emergency_contact_name", "emergency_contact_phone"]}
+              values={data.medical_profile}
+            />
+          )}
+          {has("insurance") && (
+            <FieldsCard
+              Icon={Shield}
+              title={t.sections.insurance}
+              empty={t.insurance.empty}
+              labels={t.insurance}
+              fields={["insurance_provider", "insurance_policy_number"]}
+              values={data.medical_profile}
+            />
+          )}
+        </div>
+      </div>
     </div>
   );
 }
