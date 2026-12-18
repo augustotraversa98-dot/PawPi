@@ -26,6 +26,8 @@ const C = {
 // Also Registrar > Historial: any log (a stool, a weight…), without the earlier-notes list (history null), with
 // "Eliminar registro" (onDeleteEntry) for an entry logged by mistake, and read-only for a caregiver (readOnly).
 // Then (build 50): "Editar registro" (onEditEntry) to correct the entry itself, and its "Última edición" line (editedLine).
+// Then (Tats, Dec 2026): with onEditEntry, the note moved into that same "Editar registro" sheet, so this sheet only
+// shows the saved note (read) instead of its own Editar/Eliminar or add-note box.
 export default function CareNoteSheet({
   visible,
   entry,
@@ -65,8 +67,10 @@ export default function CareNoteSheet({
 
   if (!entry) return null;
 
+  // With "Editar registro" (onEditEntry), the note is edited there, not with its own box here.
+  const fullEditAvailable = !readOnly && !!onEditEntry;
   // With a note already saved, the box shows only while editing it (one note per meal / walk).
-  const showForm = !readOnly && (!savedNote || editing);
+  const showForm = !readOnly && !fullEditAvailable && (!savedNote || editing);
   const trimmed = text.trim();
   const canSave = trimmed.length > 0 && trimmed !== (savedNote ?? "");
 
@@ -164,7 +168,7 @@ export default function CareNoteSheet({
               }}
             >
               {t(
-                readOnly
+                readOnly || fullEditAvailable
                   ? "health.careNote.viewTitle"
                   : editing
                     ? "health.careNote.editTitle"
@@ -223,7 +227,7 @@ export default function CareNoteSheet({
           }}
         >
           <Text style={{ fontSize: 14, color: C.warmBrown }}>{savedNote}</Text>
-          {!readOnly && onSave && onDelete ? (
+          {!readOnly && !fullEditAvailable && onSave && onDelete ? (
             <View style={{ flexDirection: "row", gap: 16, marginTop: 8 }}>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -332,7 +336,7 @@ export default function CareNoteSheet({
         </>
       ) : null}
 
-      {readOnly && !savedNote ? (
+      {(readOnly || fullEditAvailable) && !savedNote ? (
         <Text style={{ fontSize: 14, color: C.mutedBrown, marginBottom: 20 }}>
           {t("health.careNote.noNote")}
         </Text>

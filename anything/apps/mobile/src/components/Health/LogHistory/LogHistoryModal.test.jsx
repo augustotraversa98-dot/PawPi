@@ -18,6 +18,14 @@ jest.mock("@/components/KeyboardSafeSheet", () => {
       </View>
     ) : null;
 });
+jest.mock("@/components/DateField", () => {
+  const { Text } = require("react-native");
+  return ({ testID, value }) => <Text testID={testID}>{value}</Text>;
+});
+jest.mock("@/components/TimeField", () => {
+  const { Text } = require("react-native");
+  return ({ testID, value }) => <Text testID={testID}>{value}</Text>;
+});
 
 import LogHistoryModal from "./LogHistoryModal";
 
@@ -86,14 +94,15 @@ describe.each(["en", "es"])("LogHistoryModal (%s)", (lang) => {
     getByTestId("log-history-entry-poo:3");
   });
 
-  test("adds a note to a stool log", async () => {
+  test("adds a note to a stool log from Editar registro", async () => {
     mockFetch();
     const { getByTestId, getByText } = render(<LogHistoryModal visible petId={5} onClose={jest.fn()} />);
     await waitFor(() => getByTestId("log-history-entry-poo:3"));
     fireEvent.press(getByTestId("log-history-entry-poo:3"));
-    fireEvent.changeText(getByTestId("care-note-input"), "Con moco");
+    fireEvent.press(getByTestId("care-note-edit-entry"));
+    fireEvent.changeText(getByTestId("edit-log-notes"), "Con moco");
     await act(async () => {
-      fireEvent.press(getByTestId("care-note-save"));
+      fireEvent.press(getByTestId("edit-log-save"));
     });
     const patch = calls.find(([, init]) => init?.method === "PATCH");
     expect(patch[0]).toBe("/api/health/log-history?type=poo&id=3");
