@@ -7,10 +7,10 @@ export default {
     // A patient the clinic imported, whose owner is not in PawPi yet (0225).
     imported: {
       intro:
-        "This owner doesn't use PawPi yet. Write the reminder here: it reaches them when they accept your invitation and have the app, and starts on their phone only once they accept it.",
-      invite: "Invite them",
+        "This pet isn't linked to a PawPi account, so reminders are saved here and only your team sees them. Invite the family to PawPi so they get them on their phone: they arrive when they accept your invitation.",
+      invite: "Invite to PawPi",
       save: "Save reminder",
-      saved: "Saved. It reaches the owner when they join PawPi.",
+      saved: "Saved here. Only your team sees it until the family joins PawPi.",
       writtenBy: "Written by {name} on {date}",
       writtenOn: "Written on {date}",
     },
@@ -42,7 +42,7 @@ export default {
     sentOn: "Sent on {date}",
     answeredBy: "by {name} on {when}",
     status: {
-      pending: "Waits until the owner uses PawPi",
+      pending: "Only your team sees it",
       waiting: "Waiting for the owner",
       accepted: "Accepted",
       declined: "Declined",
@@ -100,10 +100,10 @@ export default {
     title: "Recordatorios de tratamiento",
     imported: {
       intro:
-        "Esta familia todavía no usa PawPi. Escribí el recordatorio acá: le llega cuando acepte tu invitación y tenga la app, y arranca en su teléfono solo cuando lo acepte.",
-      invite: "Invitala",
+        "Esta mascota no está vinculada a una cuenta de PawPi, así que los recordatorios se guardan acá y solo los ve tu equipo. Invitá a la familia a PawPi para que los tenga en su teléfono: le llegan cuando acepte tu invitación.",
+      invite: "Invitar a PawPi",
       save: "Guardar recordatorio",
-      saved: "Guardado. Le llega a la familia cuando se sume a PawPi.",
+      saved: "Guardado acá. Solo lo ve tu equipo hasta que la familia se sume a PawPi.",
       writtenBy: "Lo escribió {name} el {date}",
       writtenOn: "Escrito el {date}",
     },
@@ -135,7 +135,7 @@ export default {
     sentOn: "Enviado el {date}",
     answeredBy: "{name}, el {when}",
     status: {
-      pending: "Espera a que la familia use PawPi",
+      pending: "Solo lo ve tu equipo",
       waiting: "Esperando a la familia",
       accepted: "Aceptado",
       declined: "Rechazado",

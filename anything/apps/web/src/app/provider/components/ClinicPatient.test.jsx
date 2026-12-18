@@ -181,5 +181,5 @@ it("does not offer to ask when there is no email to find an account by", async (
 it("offers treatment reminders on a patient not in PawPi yet, saying they reach the owner with the app", async () => {
   open();
   const box = await screen.findByTestId("care-plans-not-in-app");
-  expect(box).toHaveTextContent("todavía no usa PawPi");
+  expect(box).toHaveTextContent("solo los ve tu equipo");
 });

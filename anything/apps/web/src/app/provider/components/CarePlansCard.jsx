@@ -220,7 +220,8 @@ export default function CarePlansCard({ providerId, petId, patientId, inviteQuer
           {inviteQuery ? (
             <Link
               to={`/provider/clients?${new URLSearchParams({ q: inviteQuery })}`}
-              className="font-semibold text-[#B75D32] underline"
+              className="mt-2 inline-flex rounded-xl px-3 py-1.5 text-sm font-bold text-[#3B241B]"
+              style={{ backgroundColor: COLORS.coral }}
             >
               {t.imported.invite}
             </Link>
