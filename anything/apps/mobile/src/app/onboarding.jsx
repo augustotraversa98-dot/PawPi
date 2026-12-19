@@ -22,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { onOnboardingPhoto } from "@/utils/onboardingPhotoBus";
 import UseDifferentAccountLink from "@/components/onboarding/UseDifferentAccountLink";
+import HaveInviteCodeLink from "@/components/onboarding/HaveInviteCodeLink";
 import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import BirthdayOrAgeField from "@/components/Pets/BirthdayOrAgeField";
 import AdoptionDateField from "@/components/Pets/AdoptionDateField";
@@ -943,6 +944,12 @@ function OnboardingScreen() {
               {t("onboarding.next")}
             </Text>
           </PressableScale>
+
+          {/* Joining a dog someone already set up: offer the code right where the
+              decision is made, before the user starts filling in a profile of their own. */}
+          {currentStep === 0 && (
+            <HaveInviteCodeLink style={{ paddingVertical: SPACING.sm }} />
+          )}
 
           {/* Skip button for optional steps */}
           {isOptionalStep && (

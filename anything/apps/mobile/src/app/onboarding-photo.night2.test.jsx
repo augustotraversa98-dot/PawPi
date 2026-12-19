@@ -18,7 +18,6 @@ jest.mock("expo-image", () => ({ Image: () => null }));
 jest.mock("@/utils/onboardingGuard", () => ({ useLeaveOnboardingIfHasPets: jest.fn() }));
 jest.mock("@/telemetry/track", () => ({ trackFunnel: jest.fn(), trackTap: jest.fn() }));
 jest.mock("@/components/onboarding/UseDifferentAccountLink", () => () => null);
-jest.mock("@/components/onboarding/HaveInviteCodeLink", () => () => null);
 jest.mock("expo-image-picker", () => ({
   MediaTypeOptions: { Images: "Images" },
   getMediaLibraryPermissionsAsync: jest.fn(async () => ({ status: "granted" })),
