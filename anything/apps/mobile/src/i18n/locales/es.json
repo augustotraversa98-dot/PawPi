@@ -3185,6 +3185,8 @@
     "alreadyExists": "Ya tenés una racha en manada con {{name}}.",
     "notAFriend": "Solo podés empezar una racha en manada con una mascota amiga.",
     "start": "Empezar",
+    "cancel": "Cancelar",
+    "cancelled": "Se canceló la invitación a {{name}}.",
     "requestFailed": "No se pudo iniciar — revisá el @usuario."
   },
   "leaderboard": {
