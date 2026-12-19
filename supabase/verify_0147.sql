@@ -185,14 +185,21 @@ checks as (
   from section_policies s
 
   union all
-  select 16, 'no other policy opens anything by section',
+  -- A later migration can add its own section (0229 added reproductive_cycles) the same way 0147 did —
+  -- that is expected, and that migration's own verify_NNNN.sql checks its policies. This check only
+  -- guards against anything beyond the 0147 tables AND whatever those later, explicitly-named additions are.
+  select 16, 'no other policy opens anything by section, beyond 0147''s own tables and later sections',
          coalesce((select string_agg(tablename || '.' || policyname, ', ' order by tablename, policyname) from pol
                    where qual || ' ' || with_check ~ 'app_provider_has_section|app_shared_medical_profile|record_sections'), '(none)'),
-         case when (select count(*) from pol where qual || ' ' || with_check ~ 'app_provider_has_section|app_shared_medical_profile|record_sections') = 5
+         case when (select count(*) from pol where qual || ' ' || with_check ~ 'app_provider_has_section|app_shared_medical_profile|record_sections') = 7
                 and not exists (select 1 from pol p
                                 where p.qual || ' ' || p.with_check ~ 'app_provider_has_section|app_shared_medical_profile|record_sections'
                                   and not exists (select 1 from section_policies s
-                                                  where s.tbl = p.tablename and p.policyname = s.tbl || '_provider_section_read'))
+                                                  where s.tbl = p.tablename and p.policyname = s.tbl || '_provider_section_read')
+                                  and p.policyname not in (
+                                    'pet_reproductive_cycles_provider_section_read',
+                                    'pet_reproductive_cycle_notes_provider_section_read'
+                                  ))
               then 'PASS' else 'FAIL' end
 
   union all
