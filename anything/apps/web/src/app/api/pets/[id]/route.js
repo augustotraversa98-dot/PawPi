@@ -13,6 +13,7 @@ import { getCurrentWeight, isStoredWeight, logCurrentWeight } from "@/app/api/ut
 import { invalidWeightResponse } from "@/app/api/utils/invalidNumber";
 import { readClientWeight } from "@/lib/decimal";
 import { planAgeUpdate, presentPet } from "@/app/api/utils/petAge";
+import { moderationResponse } from "@/app/api/utils/moderateText";
 
 // 409 for a taken handle: friendly copy plus up to 3 free alternatives (additive for old clients).
 async function handleTakenResponse(handle) {
@@ -97,12 +98,19 @@ async function PATCH(request, { params }) {
       birthday,
       adoption_date,
       notes,
+      description,
     } = body;
 
     // Validate required fields
     if (name !== undefined && !name.trim()) {
       console.error("[PATCH /api/pets/[id]] ERROR: Pet name cannot be empty");
       return Response.json({ error: "Pet name is required" }, { status: 400 });
+    }
+
+    // description is public (shown on the pet's profile to anyone), unlike notes — moderate it.
+    if (description) {
+      const blocked = moderationResponse(description);
+      if (blocked) return blocked;
     }
 
     // Handle edit: normalize, validate with the SAME rules as the app, compare case-insensitively
@@ -209,6 +217,10 @@ async function PATCH(request, { params }) {
     if (notes !== undefined) {
       updates.push(`notes = $${paramIndex++}`);
       values.push(notes);
+    }
+    if (description !== undefined) {
+      updates.push(`description = $${paramIndex++}`);
+      values.push(description || null);
     }
 
     // Always update updated_at

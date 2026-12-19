@@ -57,15 +57,16 @@ async function GET(request, { params }) {
     // statement; owner, stats and the follow check are ONE statement. The order of the gates is unchanged: a hidden
     // or private profile still triggers no stats, owner or moments reads at all.
     //
-    // Pet identity. notes is deliberately NOT selected (private). No bio/location columns exist in the schema, so
-    // they are omitted. Moderation (T3): a banned owner's, or a blocked user's (either direction), pet profile is
-    // invisible: 404 like a missing pet (don't leak that it exists).
+    // Pet identity. notes is deliberately NOT selected (private — allergies/medical conditions the owner never
+    // intends to share); description is the owner's own public "about" bio and IS selected. Moderation (T3): a
+    // banned owner's, or a blocked user's (either direction), pet profile is invisible: 404 like a missing pet
+    // (don't leak that it exists).
     const privacyInline = await privacySchemaReady(); // cached for the life of the process once true
     const byId = isNumericId ? idParam : null;
     const byHandle = isNumericId ? null : handle;
     const petRows = privacyInline
       ? await sql`
-          SELECT p.id, p.name, p.handle, p.avatar_url, p.species, p.breed,
+          SELECT p.id, p.name, p.handle, p.avatar_url, p.species, p.breed, p.description,
                  p.age_years, p.age_months, p.birthday, p.adoption_date, p.gender, p.owner_user_id,
                  to_jsonb(p) AS _row,
                  (up.id IS NOT NULL) AS _owner_exists,
@@ -79,7 +80,7 @@ async function GET(request, { params }) {
           LIMIT 1
         `
       : await sql`
-          SELECT p.id, p.name, p.handle, p.avatar_url, p.species, p.breed,
+          SELECT p.id, p.name, p.handle, p.avatar_url, p.species, p.breed, p.description,
                  p.age_years, p.age_months, p.birthday, p.adoption_date, p.gender, p.owner_user_id,
                  to_jsonb(p) AS _row,
                  (up.id IS NOT NULL) AS _owner_exists,
