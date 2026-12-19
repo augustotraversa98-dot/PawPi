@@ -25,6 +25,7 @@ import { MomentsGrid } from "@/components/social/MomentsGrid";
 import { useCurrentPet, usePetProfile } from "@/hooks/usePetProfile";
 import { CareRing } from "@/components/Health/CareRing";
 import { StreakBadge, StreakChip } from "@/components/Health/StreakChip";
+import ActiveCycleChip from "@/components/Health/ReproductiveCycle/ActiveCycleChip";
 import { useFriendStreaks } from "@/hooks/useFriendStreaks";
 import { friendDogIds, householdPetIdSet } from "@/utils/feed/householdPosts";
 import { MilestoneCountdownBanner } from "@/components/Feed/MilestoneCountdownBanner";
@@ -582,6 +583,9 @@ export default function PetProfileScreen({ embedded = false }) {
               </Text>
             </TouchableOpacity>
           )}
+
+          {/* Active heat-cycle chip (phase 2) — own pet only; renders nothing when not eligible/active */}
+          {isOwnPet && <ActiveCycleChip pet={pet} style={{ marginTop: SPACING.sm }} />}
 
           {/* Species + breed + age */}
           {(!!speciesText || !!breed || !!ageText) && (

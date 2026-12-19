@@ -45,9 +45,14 @@ import {
   Trash2,
   Pencil,
   History,
+  HeartPulse,
 } from "lucide-react-native";
 import { AddDocumentModal } from "./VetRecord/AddDocumentModal";
 import { RecordInboxCard } from "./VetRecord/RecordInboxCard";
+import CycleHistorySection from "./ReproductiveCycle/CycleHistorySection";
+import EditCycleSheet from "./ReproductiveCycle/EditCycleSheet";
+import AddCycleNoteSheet from "./ReproductiveCycle/AddCycleNoteSheet";
+import { useCycleEligibility, useReproductiveCycles, useDeleteCycle } from "@/hooks/useReproductiveCycle";
 import { ForwardingAddressCard } from "./VetRecord/ForwardingAddressCard";
 import { AddVetNoteModal } from "./VetRecord/AddVetNoteModal";
 import { AddVetRecordModal } from "./VetRecord/AddVetRecordModal";
@@ -98,6 +103,8 @@ const HISTORY_TABS = [
   { key: "notes", labelKey: "tabNotes", icon: ClipboardList },
   { key: "documents", labelKey: "tabDocuments", icon: FileText },
   { key: "photos", labelKey: "tabPhotos", icon: Camera },
+  // Only for an eligible pet (useCycleEligibility: female, dog or cat, not already spayed).
+  { key: "cycles", labelKey: "tabCycles", icon: HeartPulse, eligibleOnly: true },
 ];
 
 // When a row was added is a moment: it reads as the date on this device, not the date inside the UTC timestamp.
@@ -190,6 +197,8 @@ export default function HealthVetRecord() {
   const [vetRecordModalType, setVetRecordModalType] = useState(null);
   // An entry being corrected in place: { type: "allergy"|"condition"|"surgery"|"lab", record }.
   const [editingRecord, setEditingRecord] = useState(null);
+  const [editingCycle, setEditingCycle] = useState(null);
+  const [addingNoteCycle, setAddingNoteCycle] = useState(null);
   const [showChanges, setShowChanges] = useState(false);
   const [medicationModalTab, setMedicationModalTab] = useState(null);
 
@@ -266,6 +275,31 @@ export default function HealthVetRecord() {
   } = usePetVaccinations(currentPet?.id);
   useClinicRecordSync(currentPet?.id);
 
+  const cycleEligible = useCycleEligibility();
+  const {
+    data: cycles = [],
+    isLoading: cyclesLoading,
+  } = useReproductiveCycles(cycleEligible ? currentPet?.id : null);
+  const historyTabs = HISTORY_TABS.filter((tabDef) => !tabDef.eligibleOnly || cycleEligible);
+  const deleteCycle = useDeleteCycle();
+  const confirmDeleteCycle = useCallback(
+    (cycle) => {
+      Alert.alert(
+        t("health.vetRecord.deleteRecordTitle"),
+        t("health.vetRecord.deleteRecordBody", { name: formatDisplayDate(cycle.start_date) }),
+        [
+          { text: t("health.vetRecord.cancel"), style: "cancel" },
+          {
+            text: t("health.vetRecord.delete"),
+            style: "destructive",
+            onPress: () => deleteCycle.mutate(cycle.id),
+          },
+        ],
+      );
+    },
+    [t, deleteCycle],
+  );
+
   // Per-tab counts (summary drives all but vaccines, which comes from its own hook).
   const counts = {
     vaccines: vaccinations.length,
@@ -279,12 +313,13 @@ export default function HealthVetRecord() {
     notes: summary?.vetNotesCount || 0,
     documents: summary?.documentsCount || 0,
     photos: summary?.photoChecksCount || 0,
+    cycles: cycles.length,
   };
   const totalHistoryCount = Object.values(counts).reduce((a, b) => a + b, 0);
 
   // Default sub-tab: first non-empty, else the first tab. Honors an explicit tap.
   const autoTab =
-    HISTORY_TABS.find((tabDef) => counts[tabDef.key] > 0)?.key || "vaccines";
+    historyTabs.find((tabDef) => counts[tabDef.key] > 0)?.key || "vaccines";
   const activeTab = historyTab ?? autoTab;
 
   // Fetch medical profile
@@ -1950,6 +1985,20 @@ export default function HealthVetRecord() {
           </View>
         );
 
+      case "cycles":
+        return (
+          <CycleHistorySection
+            species={currentPet?.species}
+            cycles={cycles}
+            loading={cyclesLoading}
+            canEdit={canEditRecords}
+            canDelete={canDeleteRecords}
+            onEdit={setEditingCycle}
+            onAddNote={setAddingNoteCycle}
+            onDelete={confirmDeleteCycle}
+          />
+        );
+
       default:
         return null;
     }
@@ -2598,7 +2647,7 @@ export default function HealthVetRecord() {
               contentContainerStyle={{ gap: 8, paddingBottom: 4 }}
               style={{ marginBottom: 14 }}
             >
-              {HISTORY_TABS.map((tabDef) => {
+              {historyTabs.map((tabDef) => {
                 const Icon = tabDef.icon;
                 const isCurrent = activeTab === tabDef.key;
                 const c = counts[tabDef.key];
@@ -3342,6 +3391,18 @@ export default function HealthVetRecord() {
           }
         />
       )}
+
+      <EditCycleSheet
+        visible={editingCycle !== null}
+        cycle={editingCycle}
+        species={currentPet?.species}
+        onClose={() => setEditingCycle(null)}
+      />
+      <AddCycleNoteSheet
+        visible={addingNoteCycle !== null}
+        cycle={addingNoteCycle}
+        onClose={() => setAddingNoteCycle(null)}
+      />
     </RefreshableScrollView>
   );
 }

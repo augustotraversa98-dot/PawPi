@@ -47,7 +47,22 @@ async function GET(request) {
       ORDER BY c.start_date DESC, c.created_at DESC
     `;
 
-    return Response.json({ cycles: await withLoggedByNames(cycles) });
+    const cycleIds = cycles.map((c) => c.id);
+    const notesByCycle = new Map(cycleIds.map((id) => [id, []]));
+    if (cycleIds.length > 0) {
+      const notes = await sql`
+        SELECT * FROM pet_reproductive_cycle_notes
+        WHERE cycle_id = ANY (${cycleIds})
+        ORDER BY created_at ASC
+      `;
+      for (const note of await withLoggedByNames(notes)) {
+        notesByCycle.get(note.cycle_id)?.push(note);
+      }
+    }
+
+    return Response.json({
+      cycles: (await withLoggedByNames(cycles)).map((c) => ({ ...c, notes: notesByCycle.get(c.id) || [] })),
+    });
   } catch (error) {
     console.error("[GET /api/health/reproductive-cycles] Error:", error?.message);
     return Response.json({ error: "Failed to fetch cycles" }, { status: 500 });

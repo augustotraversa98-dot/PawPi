@@ -497,9 +497,14 @@
       "tabNotes": "Notes",
       "tabDocuments": "Documents",
       "tabPhotos": "Photos",
+      "tabCycles": "Heat cycles",
       "vaccinesEmptyTitle": "No vaccinations yet",
       "vaccinesEmptyDesc": "Add vaccine records to keep your {{kind}}'s medical history complete.",
       "vaccinesError": "Couldn't load vaccinations. Pull to refresh.",
+      "cyclesEmptyTitle": "No heat cycles logged yet",
+      "cyclesEmptyDesc": "Log a heat from Track to start tracking your {{kind}}'s cycle here.",
+      "cycleEnded": "Cycle ended",
+      "addCycleNote": "Add a note",
       "dateNotRecorded": "Date not recorded",
       "expires": "Expires {{date}}",
       "lot": "Lot {{lot}}",
@@ -1583,7 +1588,12 @@
         "restless": "Restless"
       },
       "noteLabel": "Note (optional)",
-      "notePlaceholder": "e.g. started with light spotting this morning"
+      "notePlaceholder": "e.g. started with light spotting this morning",
+      "editTitle": "Edit heat cycle",
+      "startDateLabel": "Start date",
+      "confirmPhaseLabel": "Confirm a phase date (optional)",
+      "markEndedLabel": "Mark this heat as over",
+      "addNoteTitle": "Add a note"
     }
   },
   "services": {

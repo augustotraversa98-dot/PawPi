@@ -497,9 +497,14 @@
       "tabNotes": "Notas",
       "tabDocuments": "Documentos",
       "tabPhotos": "Fotos",
+      "tabCycles": "Ciclo estral",
       "vaccinesEmptyTitle": "Todavía no hay vacunas",
       "vaccinesEmptyDesc": "Agregá registros de vacunas para completar el historial médico de tu {{kind}}.",
       "vaccinesError": "No se pudieron cargar las vacunas. Deslizá para actualizar.",
+      "cyclesEmptyTitle": "Todavía no hay celos registrados",
+      "cyclesEmptyDesc": "Registrá un celo desde Registrar para empezar a ver el ciclo de tu {{kind}} acá.",
+      "cycleEnded": "Celo terminado",
+      "addCycleNote": "Agregar nota",
       "dateNotRecorded": "Fecha no registrada",
       "expires": "Vence {{date}}",
       "lot": "Lote {{lot}}",
@@ -1583,7 +1588,12 @@
         "restless": "Inquieta"
       },
       "noteLabel": "Nota (opcional)",
-      "notePlaceholder": "ej: empezó con gotas chicas esta mañana"
+      "notePlaceholder": "ej: empezó con gotas chicas esta mañana",
+      "editTitle": "Editar ciclo estral",
+      "startDateLabel": "Fecha de inicio",
+      "confirmPhaseLabel": "Confirmar la fecha de una fase (opcional)",
+      "markEndedLabel": "Marcar que este celo ya terminó",
+      "addNoteTitle": "Agregar nota"
     }
   },
   "services": {

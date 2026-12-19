@@ -1,6 +1,7 @@
-// /api/health/reproductive-cycles/[id] — correct one cycle already logged: adjust a phase date
-// (phaseDates, merged — only the keys sent change), mark it ended (endedAt), or delete it. Owner or an
-// active family grantee, same ownership check as the vaccinations PATCH.
+// /api/health/reproductive-cycles/[id] — correct one cycle already logged: adjust the start date
+// (startDate), a single phase date (phaseDates, merged — only the keys sent change), mark it ended
+// (endedAt), or delete it. Owner or an active family grantee, same ownership check as the
+// vaccinations PATCH. Historia clínica's "Editar" is manual-only — never reachable from Voz.
 
 import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
@@ -20,7 +21,7 @@ async function PATCH(request, { params }) {
 
     const { id } = await params;
     const body = (await request.json().catch(() => null)) ?? {};
-    const { phaseDates, endedAt } = body;
+    const { startDate, phaseDates, endedAt } = body;
 
     const [existing] = await sql`
       SELECT id FROM pet_reproductive_cycles c
@@ -35,6 +36,7 @@ async function PATCH(request, { params }) {
     const rows = await sql`
       UPDATE pet_reproductive_cycles
       SET
+        start_date = CASE WHEN ${startDate === undefined} THEN start_date ELSE ${startDate}::date END,
         phase_dates = CASE WHEN ${phaseDates ? JSON.stringify(phaseDates) : null}::jsonb IS NULL
                         THEN phase_dates
                         ELSE phase_dates || ${phaseDates ? JSON.stringify(phaseDates) : null}::jsonb
