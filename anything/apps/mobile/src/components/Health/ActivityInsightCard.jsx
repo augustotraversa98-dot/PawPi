@@ -28,7 +28,7 @@ export function activityInsightText(t, data, petName) {
       return t("activityInsight.keepGoing", { name });
     case "gentle_nudge":
     default:
-      return t("activityInsight.gentleNudge", { name });
+      return null;
   }
 }
 
