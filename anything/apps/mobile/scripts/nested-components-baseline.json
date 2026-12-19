@@ -7,7 +7,7 @@
     "src/components/Health/HealthVetRecord.jsx": { "EmptyState": 1, "SectionHeader": 1 },
     "src/components/Health/Reminders/SettingsTab.jsx": { "SettingRow": 1 },
     "src/components/More/OwnerMenu.jsx": { "MenuItem": 1 },
-    "src/components/Settings/AppSettings.jsx": { "SectionCard": 1, "SettingRow": 1 }
+    "src/components/Settings/AppSettings.jsx": { "SettingRow": 1 }
   },
   "unparsed": {}
 }

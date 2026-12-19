@@ -6,6 +6,13 @@ import { Alert } from "react-native";
 
 jest.mock("lucide-react-native", () => new Proxy({}, { get: () => () => null }));
 jest.mock("react-i18next", () => require("@/i18n/testMock").makeReactI18nextMock(global.__lang || "en"));
+// appAlert translates through the i18next singleton (getI18n), which the mock above doesn't provide;
+// resolve it against the same catalog instead (same pattern as BarkModal.androidPass.test.jsx).
+jest.mock("@/utils/appAlert", () => {
+  const { useTranslation } = require("@/i18n/testMock").makeReactI18nextMock(global.__lang || "en");
+  const { t } = useTranslation();
+  return { friendlyErrorMessage: (_e, key) => t(key) };
+});
 
 import AccountIdentityRows, { FORGOT_PASSWORD_PATH } from "./AccountIdentityRows";
 import { useAuthStore } from "@/utils/auth/store";
