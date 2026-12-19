@@ -46,7 +46,7 @@ import {
   MATERIALS,
   ELEVATION,
 } from "@/constants/theme";
-import { Card, PressableScale, PawMark } from "@/components/ui";
+import { Card, PressableScale, PawMark, ImageLightbox } from "@/components/ui";
 import { breedLabel } from "@/data/dogBreeds";
 import { speciesName, speciesT } from "@/utils/speciesCopy";
 
@@ -87,6 +87,7 @@ export default function PetProfileScreen({ embedded = false }) {
   // screen only RENDERS the lock the API reports. The viewer's own pets are never gated.
   const { feedUnlocked, handlePost, petName: viewerPetName, canPostMoment: viewerCanPostMoment } = useFeedData();
   const [composerVisible, setComposerVisible] = useState(false);
+  const [viewerUri, setViewerUri] = useState(null);
 
   // Identity params are instant placeholders only while the fetch is in flight;
   // once data arrives we render entirely from the server. No fake defaults.
@@ -497,7 +498,15 @@ export default function PetProfileScreen({ embedded = false }) {
                   }
                 />
               </View>
-              <PetAvatar uri={avatarUrl || undefined} size={104} />
+              <TouchableOpacity
+                activeOpacity={avatarUrl ? 0.8 : 1}
+                disabled={!avatarUrl}
+                onPress={() => setViewerUri(avatarUrl)}
+                accessibilityLabel={t("common.viewPhoto")}
+                accessibilityRole="button"
+              >
+                <PetAvatar uri={avatarUrl || undefined} size={104} />
+              </TouchableOpacity>
             </View>
           ) : (
             <View
@@ -513,7 +522,15 @@ export default function PetProfileScreen({ embedded = false }) {
                 shadowRadius: 12,
               }}
             >
-              <PetAvatar uri={avatarUrl || undefined} size={110} />
+              <TouchableOpacity
+                activeOpacity={avatarUrl ? 0.8 : 1}
+                disabled={!avatarUrl}
+                onPress={() => setViewerUri(avatarUrl)}
+                accessibilityLabel={t("common.viewPhoto")}
+                accessibilityRole="button"
+              >
+                <PetAvatar uri={avatarUrl || undefined} size={110} />
+              </TouchableOpacity>
             </View>
           )}
 
@@ -991,6 +1008,7 @@ export default function PetProfileScreen({ embedded = false }) {
           petDates={{ birthday: pet?.birthday, adoption_date: pet?.adoption_date }}
         />
       )}
+      <ImageLightbox uri={viewerUri} onClose={() => setViewerUri(null)} />
     </View>
   );
 }

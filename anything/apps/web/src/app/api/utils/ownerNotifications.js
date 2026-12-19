@@ -29,6 +29,9 @@ export const OWNER_PUSH_TYPES = {
   adoption_declined: { category: "owner_adoption", promotional: false },
   walk_request_accepted: { category: "owner_walk_requests", promotional: false },
   lost_alert: { category: "owner_lost_alerts", promotional: false },
+  // A DM from another owner (ticket 2.27). No in-app bell row — the Messages tab is
+  // the record; this is just the phone ring.
+  dm_message: { category: "owner_messages", promotional: false },
   // Family sharing (PR 4) — transactional, default ON, one category.
   pet_share_invite: { category: "owner_sharing", promotional: false },
   pet_share_accepted: { category: "owner_sharing", promotional: false },
@@ -119,6 +122,11 @@ const COPY = {
   lost_alert: {
     en: () => ({ title: "Lost pet alert", body: "There's news about a lost pet. Tap to see the details." }),
     es: () => ({ title: "Alerta de mascota perdida", body: "Hay novedades sobre una mascota perdida. Tocá para ver los detalles." }),
+  },
+  // Generic on purpose, like biz_message: no name on a lock screen.
+  dm_message: {
+    en: () => ({ title: "New message 💬", body: "You have a new message. Tap to read it." }),
+    es: () => ({ title: "Nuevo mensaje 💬", body: "Tenés un mensaje nuevo. Tocá para leerlo." }),
   },
   // Family sharing (PR 4). Generic on purpose: the push carries no names (the bell row has the sentence).
   pet_share_invite: {

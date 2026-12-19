@@ -7,6 +7,7 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
+  Pressable,
 } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,7 +16,7 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { goBackOr } from "@/utils/navigationBack";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { PressableScale, GlassSurface } from "@/components/ui";
+import { PressableScale, GlassSurface, ImageLightbox } from "@/components/ui";
 import * as ImagePicker from "expo-image-picker";
 import { useDMMessages, useSendDM, useMarkDMRead, useStartDM } from "@/hooks/useDMs";
 import { useTranslation } from "react-i18next";
@@ -84,6 +85,7 @@ export default function ChatScreen() {
   const otherPetId = Array.isArray(params.otherPetId) ? params.otherPetId[0] : params.otherPetId;
 
   const [text, setText] = useState("");
+  const [viewerUri, setViewerUri] = useState(null);
   const draftHasCard = containsCardNumber(text);
   const scrollViewRef = useRef(null);
 
@@ -301,7 +303,10 @@ export default function ChatScreen() {
                     }}
                   >
                     {m.image_url ? (
-                      <View
+                      <Pressable
+                        onPress={() => setViewerUri(m.image_url)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("common.viewPhoto")}
                         style={{
                           maxWidth: "70%",
                           backgroundColor: isMine ? COLORS.coral : COLORS.card,
@@ -317,7 +322,7 @@ export default function ChatScreen() {
                           contentFit="cover"
                           transition={100}
                         />
-                      </View>
+                      </Pressable>
                     ) : (
                       <View
                         style={{
@@ -427,6 +432,7 @@ export default function ChatScreen() {
           </PressableScale>
         </GlassSurface>
       </KeyboardAvoidingAnimatedView>
+      <ImageLightbox uri={viewerUri} onClose={() => setViewerUri(null)} />
     </View>
   );
 }

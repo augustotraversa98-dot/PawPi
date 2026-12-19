@@ -7,6 +7,7 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
+  Pressable,
 } from "react-native";
 import KeyboardAvoidingAnimatedView from "@/components/KeyboardAvoidingAnimatedView";
 import useKeyboardMetrics from "@/hooks/useKeyboardMetrics";
@@ -18,7 +19,7 @@ import { goBackOr } from "@/utils/navigationBack";
 import * as ImagePicker from "expo-image-picker";
 import { COLORS } from "@/constants/colors";
 import { TYPE, RADIUS, SPACING, MATERIALS, BLUR } from "@/constants/theme";
-import { PressableScale, GlassSurface } from "@/components/ui";
+import { PressableScale, GlassSurface, ImageLightbox } from "@/components/ui";
 import {
   useThreadMessages,
   useSendMessage,
@@ -88,6 +89,7 @@ export default function ProviderChatScreen() {
   const [upload, { loading: uploading }] = useUpload();
   // A screen can open the chat with a first line already written (a vet's treatment: "Hi! I have a question about…").
   const [draft, setDraft] = useState(() => one(params.draft) || "");
+  const [viewerUri, setViewerUri] = useState(null);
   const scrollRef = useRef(null);
 
   // Mark read on open and whenever new messages arrive while open.
@@ -269,11 +271,17 @@ export default function ProviderChatScreen() {
                     }}
                   >
                     {msg.attachment_url ? (
-                      <Image
-                        source={{ uri: msg.attachment_url }}
-                        style={{ width: 180, height: 180, borderRadius: 10, marginBottom: msg.body ? 6 : 0 }}
-                        contentFit="cover"
-                      />
+                      <Pressable
+                        onPress={() => setViewerUri(msg.attachment_url)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("common.viewPhoto")}
+                      >
+                        <Image
+                          source={{ uri: msg.attachment_url }}
+                          style={{ width: 180, height: 180, borderRadius: 10, marginBottom: msg.body ? 6 : 0 }}
+                          contentFit="cover"
+                        />
+                      </Pressable>
                     ) : null}
                     {msg.body ? (
                       <Text
@@ -380,6 +388,7 @@ export default function ProviderChatScreen() {
           )}
         </PressableScale>
       </GlassSurface>
+      <ImageLightbox uri={viewerUri} onClose={() => setViewerUri(null)} />
     </KeyboardAvoidingAnimatedView>
   );
 }

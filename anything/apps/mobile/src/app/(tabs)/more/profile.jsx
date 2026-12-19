@@ -36,7 +36,7 @@ import {
   SPACING,
   MATERIALS,
 } from "@/constants/theme";
-import { Card, PressableScale, ErrorState } from "@/components/ui";
+import { Card, PressableScale, ErrorState, ImageLightbox } from "@/components/ui";
 import { formatLocalDate } from "@/utils/localeDateTime";
 import { breedLabel } from "@/data/dogBreeds";
 import { goBackOr } from "@/utils/navigationBack";
@@ -48,6 +48,7 @@ const MIXED_BREED_VALUE = "Mixed Breed";
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  const [viewerUri, setViewerUri] = useState(null);
   const bottomClearance = useBottomClearance();
   const router = useRouter();
   const { t } = useTranslation();
@@ -237,17 +238,23 @@ export default function ProfileScreen() {
           }}
         >
           {petAvatar ? (
-            <Image
-              source={{ uri: petAvatar }}
-              style={{
-                width: 140,
-                height: 140,
-                borderRadius: 70,
-                borderWidth: 4,
-                borderColor: "#FFF",
-              }}
-              contentFit="cover"
-            />
+            <PressableScale
+              accessibilityLabel={t("common.viewPhoto")}
+              accessibilityRole="button"
+              onPress={() => setViewerUri(petAvatar)}
+            >
+              <Image
+                source={{ uri: petAvatar }}
+                style={{
+                  width: 140,
+                  height: 140,
+                  borderRadius: 70,
+                  borderWidth: 4,
+                  borderColor: "#FFF",
+                }}
+                contentFit="cover"
+              />
+            </PressableScale>
           ) : (
             <View
               style={{
@@ -341,6 +348,7 @@ export default function ProfileScreen() {
           <GroomingSection sessions={groomSessions} />
         </View>
       </ScrollView>
+      <ImageLightbox uri={viewerUri} onClose={() => setViewerUri(null)} />
     </View>
   );
 }

@@ -159,6 +159,12 @@ export function serverNotificationRoute(type, subjectRef, extra = {}) {
       ? { pathname: "/provider-chat", params: { threadId: String(subjectRef), meUserId: "" } }
       : { pathname: "/business/messages" };
   }
+  // Another owner wrote (subject_ref = thread id): that DM.
+  if (type === "dm_message") {
+    return hasRef(subjectRef)
+      ? { pathname: "/chat", params: { threadId: String(subjectRef) } }
+      : { pathname: "/messages" };
+  }
   if (type === "biz_adoption_application") return { pathname: "/business-adoption" };
   // A paw or a comment on one of the business's posts: that post (its comments), when the bell knows the business.
   if (type === "biz_post_engagement") {
