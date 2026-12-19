@@ -10,9 +10,10 @@ jest.mock("expo-notifications", () => ({}));
 import useRemindersStore from "@/store/remindersStore";
 import useSocialPetStore from "@/store/socialPetStore";
 import { syncRemindersToNotifications } from "./reminderNotificationSync";
+import { queryClient } from "./queryClient";
 
 jest.mock("@/store/remindersStore", () => {
-  const state = { reminders: [] };
+  const state = { reminders: [], completeReminder: jest.fn() };
   const hook = { getState: () => state, setState: (p) => Object.assign(state, p) };
   return { __esModule: true, default: hook };
 });
@@ -22,6 +23,51 @@ const reminder = { id: "reminder_1_a", type: "feeding", title: "Breakfast", stat
 beforeEach(() => {
   useRemindersStore.setState({ reminders: [reminder] });
   useSocialPetStore.setState({ notifications: [], unreadNotificationCount: 0 });
+  useRemindersStore.getState().completeReminder.mockClear();
+  queryClient.clear();
+});
+
+// Tats, 2026-12-19: the bell kept showing "Dinner starts in 1 hour" / "Registrar
+// comida" after the meal was already logged, because the sync only knows a
+// reminder is done when THIS device's completeReminder() is called — a food log
+// made another way (quick-log on a stale instance, smart entry, another device)
+// never reaches it. Food logs carry no reminder/meal id, so matching is by local
+// day + meal name, same heuristic reminderResolution.js uses for weight/photo logs.
+describe("feeding reminder already logged (stale notification)", () => {
+  const petId = "pet_1";
+  const fedReminder = {
+    id: "reminder_feeding_1",
+    type: "feeding",
+    petId,
+    title: "Dinner",
+    status: "upcoming",
+    scheduledAt: new Date().toISOString(),
+    nextTriggerAt: new Date().toISOString(),
+  };
+
+  it("completes the reminder instead of creating a notification when a matching log already exists", () => {
+    queryClient.setQueryData(["health", "food-logs", petId, "today"], [
+      { meal_type: "Dinner", logged_at: new Date().toISOString() },
+    ]);
+    useRemindersStore.setState({ reminders: [fedReminder] });
+
+    syncRemindersToNotifications();
+
+    expect(useRemindersStore.getState().completeReminder).toHaveBeenCalledWith(fedReminder.id);
+    expect(useSocialPetStore.getState().notifications).toHaveLength(0);
+  });
+
+  it("still creates the notification when no matching log exists", () => {
+    queryClient.setQueryData(["health", "food-logs", petId, "today"], [
+      { meal_type: "Breakfast", logged_at: new Date().toISOString() },
+    ]);
+    useRemindersStore.setState({ reminders: [fedReminder] });
+
+    syncRemindersToNotifications();
+
+    expect(useRemindersStore.getState().completeReminder).not.toHaveBeenCalled();
+    expect(useSocialPetStore.getState().notifications).toHaveLength(1);
+  });
 });
 
 describe("reminder → bell sync", () => {

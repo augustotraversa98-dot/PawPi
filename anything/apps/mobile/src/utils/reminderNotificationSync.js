@@ -7,6 +7,35 @@ import useRemindersStore from "@/store/remindersStore";
 import useSocialPetStore from "@/store/socialPetStore";
 import { getI18n } from "react-i18next";
 import { copyLanguage } from "./generatedCopy";
+import { queryClient } from "./queryClient";
+import { toDateStr } from "./wellnessLog";
+
+// A feeding reminder only ever learns it's done when this exact device calls
+// completeReminder() (see remindersStore.js). A meal logged any other way — the
+// quick-log card on a stale reminder instance, smart entry, or another device —
+// never clears it, so the sync kept re-showing "Dinner starts in 1 hour" (and the
+// bell row's "Registrar comida" pill) after the meal was already logged (Tats,
+// 2026-12-19). Food logs carry no reminder/meal id (free-text meal_type only), so
+// this matches on the same heuristic reminderResolution.js already uses for
+// weight/photo logs: same local day + same meal name.
+function feedingAlreadyLogged(reminder) {
+  if (reminder?.type !== "feeding" || !reminder.petId) return false;
+  const logs = queryClient.getQueryData([
+    "health",
+    "food-logs",
+    reminder.petId,
+    "today",
+  ]);
+  if (!Array.isArray(logs) || logs.length === 0) return false;
+  const day = toDateStr(reminder.scheduledAt ?? reminder.nextTriggerAt);
+  const mealName = String(reminder.title ?? "").trim().toLowerCase();
+  if (!day || !mealName) return false;
+  return logs.some(
+    (log) =>
+      toDateStr(log?.logged_at) === day &&
+      String(log?.meal_type ?? "").trim().toLowerCase() === mealName,
+  );
+}
 
 /**
  * Pure: the text patch for a bell row that was written in another language than the current one, or null.
@@ -49,6 +78,11 @@ export function syncRemindersToNotifications() {
       status === REMINDER_STATUS.DUE_NOW ||
       status === REMINDER_STATUS.OVERDUE
     ) {
+      if (feedingAlreadyLogged(reminder)) {
+        remindersStore.completeReminder(reminder.id);
+        return;
+      }
+
       // Check if notification already exists for this reminder
       const existingNotif = existingNotifications.find(
         (n) => n.reminderId === reminder.id,
