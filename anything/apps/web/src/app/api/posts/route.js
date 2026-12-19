@@ -17,17 +17,21 @@ import {
   applyDailyMomentsLock,
 } from "@/app/api/utils/dailyMomentsGate";
 
-// Interleaved by recency (Tats, 2026-12-19): Following used to run entirely ahead of Suggested
-// regardless of time, so a brand-new post from a pet you don't follow sat below every post from
-// pets you do follow, even stale ones — "the newest post doesn't appear on top". `following` and
-// `suggested` are each already ordered newest-first by SQL (both carry `feed_sort_at`, the same
-// bump timestamp used within each query), so a stable sort by that timestamp across their union
-// yields the true global recency order; Array.prototype.sort is stable (ES2019+), so a tie keeps
-// Following ahead of Suggested, which also makes Following win a same-id duplicate below.
+// Following leads, capped, then blends with Suggested by recency (Tats, 2026-12-19): Following
+// used to run ENTIRELY ahead of Suggested regardless of time, so following just one pet buried the
+// whole feed under that one pet's (or your own) last 20 days of posts before anything else ever
+// showed. Now only the newest FOLLOWING_HEAD_SIZE Following posts get that guaranteed-top
+// treatment; everything after is blended with Suggested by recency, so older Following content
+// no longer monopolizes the feed. `following` and `suggested` are each already ordered
+// newest-first by SQL (both carry `feed_sort_at`, the same bump timestamp used within each query).
+// Array.prototype.sort is stable (ES2019+), so a timestamp tie in the blended tail still favors
+// Following, which also makes Following win a same-id duplicate below.
 //
 // Each group is fetched with `LIMIT (offset + limit)`, so the top (offset + limit) of each input
 // already contains the true global top (offset + limit) of their union — the standard two-way
-// merge guarantee — so slicing after this sort still yields the correct page for any offset/limit.
+// merge guarantee — so slicing after this still yields the correct page for any offset/limit.
+export const FOLLOWING_HEAD_SIZE = 4;
+
 // A feed item's dedupe identity. Pet posts and business (provider) posts each have
 // their own integer id space, so key by (type, id) — a pet post id 5 and a business
 // post id 5 must never collide and drop one another. Pet posts carry no item_type.
@@ -41,12 +45,14 @@ export function mergeFeed(following, suggested, { limit, offset }) {
   const ordered = [];
   // Tag each post's feed_group so the client can render a "Suggested for you"
   // divider at the boundary (ticket 2.58) — additive labeling.
-  const tagged = [
-    ...following.map((post) => ({ ...post, feed_group: "following" })),
-    ...suggested.map((post) => ({ ...post, feed_group: "suggested" })),
-  ];
-  tagged.sort((a, b) => feedSortTs(b) - feedSortTs(a));
-  for (const post of tagged) {
+  const taggedFollowing = following.map((post) => ({ ...post, feed_group: "following" }));
+  const taggedSuggested = suggested.map((post) => ({ ...post, feed_group: "suggested" }));
+
+  const head = taggedFollowing.slice(0, FOLLOWING_HEAD_SIZE);
+  const blended = [...taggedFollowing.slice(FOLLOWING_HEAD_SIZE), ...taggedSuggested];
+  blended.sort((a, b) => feedSortTs(b) - feedSortTs(a));
+
+  for (const post of [...head, ...blended]) {
     const key = feedItemKey(post);
     if (seen.has(key)) continue;
     seen.add(key);

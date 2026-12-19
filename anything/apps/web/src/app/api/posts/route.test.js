@@ -41,25 +41,49 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-describe('mergeFeed — interleaved by recency, de-duped, paginated', () => {
-  it('interleaves a newer Suggested post ahead of an older Following one', () => {
+describe('mergeFeed — Following leads (capped), then blends with Suggested by recency', () => {
+  it('a lone Following post still leads a newer Suggested one (within the head cap)', () => {
     const following = [post(1, 10, '2026-01-01T00:00:00Z')];
     const suggested = [post(2, 20, '2026-01-02T00:00:00Z')];
 
     const out = mergeFeed(following, suggested, { limit: 20, offset: 0 });
 
-    // id 2 is newer than id 1, so it must lead even though it is Suggested —
-    // this is the "newest post doesn't appear on top" bug (2026-12-19).
-    expect(out.map((p) => p.id)).toEqual([2, 1]);
+    // Only 1 Following post — well under FOLLOWING_HEAD_SIZE — so it still leads
+    // even though the Suggested post is newer.
+    expect(out.map((p) => p.id)).toEqual([1, 2]);
   });
 
-  it('keeps Following ahead of Suggested on a timestamp tie', () => {
-    const following = [post(1, 10, '2026-01-01T00:00:00Z')];
-    const suggested = [post(2, 20, '2026-01-01T00:00:00Z')];
+  it("past the head cap, a pet followed for a while no longer buries the feed under its own history (Tats, 2026-12-19)", () => {
+    // Following just one pet used to show its last 20 days of posts before Suggested ever
+    // appeared. Now only the newest FOLLOWING_HEAD_SIZE (4) Following posts are guaranteed
+    // the top; the rest blend with Suggested by recency.
+    const following = [
+      post(1, 10, '2026-01-10T00:00:00Z'),
+      post(2, 10, '2026-01-09T00:00:00Z'),
+      post(3, 10, '2026-01-08T00:00:00Z'),
+      post(4, 10, '2026-01-07T00:00:00Z'),
+      post(5, 10, '2026-01-06T00:00:00Z'), // 5th Following post — past the cap
+    ];
+    const suggested = [post(6, 20, '2026-01-06T12:00:00Z')]; // newer than post 5, older than the capped head
 
     const out = mergeFeed(following, suggested, { limit: 20, offset: 0 });
 
-    expect(out.map((p) => p.id)).toEqual([1, 2]);
+    expect(out.map((p) => p.id)).toEqual([1, 2, 3, 4, 6, 5]);
+  });
+
+  it('keeps Following ahead of Suggested on a timestamp tie in the blended tail', () => {
+    const following = [
+      post(1, 10, '2026-01-05T00:00:00Z'),
+      post(2, 10, '2026-01-04T00:00:00Z'),
+      post(3, 10, '2026-01-03T00:00:00Z'),
+      post(4, 10, '2026-01-02T00:00:00Z'),
+      post(5, 10, '2026-01-01T00:00:00Z'), // past the head cap
+    ];
+    const suggested = [post(6, 20, '2026-01-01T00:00:00Z')]; // ties post 5
+
+    const out = mergeFeed(following, suggested, { limit: 20, offset: 0 });
+
+    expect(out.map((p) => p.id)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it('tags each post with feed_group for the 2.58 divider', () => {
