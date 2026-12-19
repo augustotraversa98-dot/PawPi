@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, Platform } from "react-native";
+import { View, Text, TouchableOpacity, Alert, Linking, Platform } from "react-native";
+import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { Switch } from "@/components/ui/Switch";
 import NotificationPermissionCard, { useNotificationPermission } from "@/components/NotificationPermissionCard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -829,6 +830,29 @@ function BusinessNotificationToggles({ onTurnOn }) {
 // Walk-tracking / Apple Health block, exactly as before — the pet route is byte-for-byte
 // unchanged. "business" swaps in the server-backed business categories and HIDES the pet-owner
 // categories + the walk-tracking block; Language / Help / Contact / Delete account stay in both.
+
+// Module scope (keyboard-safety guard rule 6): declared inside AppSettings, this would be a new
+// component type on every render, remounting AccountIdentityRows (and the in-progress name edit
+// it holds) along with it.
+const SectionCard = ({ children }) => (
+  <View
+    style={{
+      backgroundColor: C.card,
+      borderRadius: 18,
+      paddingHorizontal: 16,
+      marginBottom: 22,
+      borderWidth: 1,
+      borderColor: C.peach,
+      shadowColor: C.terracotta,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+    }}
+  >
+    {children}
+  </View>
+);
+
 export default function AppSettings({ mode = "petOwner" }) {
   const isBusiness = mode === "business";
   // The phone's notification permission: the switches below are only preferences, so when the phone
@@ -986,25 +1010,6 @@ export default function AppSettings({ mode = "petOwner" }) {
     );
   };
 
-  const SectionCard = ({ children }) => (
-    <View
-      style={{
-        backgroundColor: C.card,
-        borderRadius: 18,
-        paddingHorizontal: 16,
-        marginBottom: 22,
-        borderWidth: 1,
-        borderColor: C.peach,
-        shadowColor: C.terracotta,
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-      }}
-    >
-      {children}
-    </View>
-  );
-
   return (
     <View style={{ flex: 1, backgroundColor: C.cream }}>
       <View
@@ -1030,7 +1035,7 @@ export default function AppSettings({ mode = "petOwner" }) {
         </Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: bottomClearance + 24 }}>
+      <KeyboardAwareScrollView contentContainerStyle={{ padding: 16, paddingBottom: bottomClearance + 24 }}>
         <Text
           style={{
             fontSize: 11,
@@ -1220,7 +1225,7 @@ export default function AppSettings({ mode = "petOwner" }) {
             {t("settings.madeWith")}
           </Text>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }
