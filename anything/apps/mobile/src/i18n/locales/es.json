@@ -5394,6 +5394,10 @@
         "title": "Vacunas",
         "description": "Los registros de vacunación."
       },
+      "reproductive_cycles": {
+        "title": "Ciclo estral",
+        "description": "El historial de celos y sus notas. Solo lectura: todavía no puede agregar nada desde acá."
+      },
       "files": {
         "title": "Documentos",
         "description": "La lista de documentos y sus archivos, tengan lo que tengan (por ejemplo recetas, facturas o papeles del seguro). Algunos guardados antes usan una dirección web que sigue funcionando para quien ya la tenga, incluso cuando termina el acceso."

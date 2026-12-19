@@ -5394,6 +5394,10 @@
         "title": "Vaccinations",
         "description": "The vaccination records."
       },
+      "reproductive_cycles": {
+        "title": "Heat cycles",
+        "description": "The heat-cycle history and its notes. View only — they can't add to it from here yet."
+      },
       "files": {
         "title": "Documents",
         "description": "The document list and its files, whatever they contain (for example prescriptions, invoices or insurance papers). Some saved earlier use a web address that keeps working for someone who already has it, even after access ends."

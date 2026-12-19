@@ -130,6 +130,7 @@ export const RECORD_SECTIONS = [
   'files',
   'photos',
   'lab_results',
+  'reproductive_cycles',
 ];
 
 // How long the owner shares for: expiry key → Postgres interval. null = until the owner revokes.
