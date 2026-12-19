@@ -21,6 +21,7 @@ describe("records go to the existing add routes", () => {
     ["allergy", { allergen: "chicken", severity: "Mild" }, "/api/vet-record/allergies", { allergen: "chicken", severity: "Mild" }],
     ["condition", { condition: "otitis" }, "/api/vet-record/conditions", { condition: "otitis", status: "active" }],
     ["vet_note", { note: "watch weight", note_date: "2026-11-27" }, "/api/vet-record/notes", { note: "watch weight", noteDate: "2026-11-27" }],
+    ["reproductive_cycle", { start_date: "2026-11-27", notes: "small drops" }, "/api/health/reproductive-cycles", { startDate: "2026-11-27", note: "small drops" }],
   ])("%s", (type, fields, url, body) => {
     const p = plan(type, fields);
     expect(p.url).toBe(url);

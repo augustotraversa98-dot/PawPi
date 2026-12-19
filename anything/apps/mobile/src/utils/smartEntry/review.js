@@ -92,6 +92,8 @@ export function fieldsFor(type, fields = {}) {
       return [text("condition"), choice("status"), past("diagnosed_date"), long("notes")];
     case "vet_note":
       return [long("note"), past("note_date"), text("vet_name")];
+    case "reproductive_cycle":
+      return [date("start_date"), long("notes")];
     default:
       return [];
   }
@@ -121,6 +123,8 @@ function requiredKeys(type, fields) {
       return ["condition"];
     case "vet_note":
       return ["note", "note_date"];
+    case "reproductive_cycle":
+      return ["start_date"];
     default:
       return [];
   }

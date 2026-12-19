@@ -16,6 +16,7 @@ import {
   Paperclip,
   Camera,
   FlaskConical,
+  HeartPulse,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -60,6 +61,7 @@ const SECTIONS = [
   "insurance",
   "vet_notes",
   "vaccines",
+  "reproductive_cycles",
   "files",
   "photos",
   "lab_results",
@@ -469,6 +471,13 @@ function SharedRecord({ t, lang, providerId, data, sharedSections, writes, onWri
               onWriteError={onWriteError}
             />
           )}
+          {has("reproductive_cycles") && (
+            <CyclesCard
+              t={t}
+              lang={lang}
+              cycles={data.reproductive_cycles ?? []}
+            />
+          )}
           {has("files") && (
             <FilesCard
               t={t}
@@ -682,6 +691,40 @@ function LabResultsCard({ t, lang, results, form }) {
                 </p>
               )}
               <FromLink t={t} row={r} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
+  );
+}
+
+// View only — no write form (0227's own migration comment: vet-authored cycle notes are a follow-up).
+function CyclesCard({ t, lang, cycles }) {
+  return (
+    <SectionCard Icon={HeartPulse} title={t.sections.reproductive_cycles}>
+      {cycles.length === 0 ? (
+        <EmptyLine text={t.cycles.empty} />
+      ) : (
+        <ul className="space-y-3">
+          {cycles.map((c) => (
+            <li
+              key={c.id}
+              className="rounded-xl border border-[#FFF1E2] bg-white p-4"
+            >
+              <p className="text-sm font-semibold text-[#3B241B]">
+                {fill(t.cycles.started, { date: formatRecordDate(c.start_date, lang) })}
+              </p>
+              <p className="text-xs text-[#7A6254]">
+                {c.ended_at
+                  ? fill(t.cycles.ended, { date: formatRecordDate(c.ended_at, lang) })
+                  : t.cycles.ongoing}
+              </p>
+              {(c.notes ?? []).map((note) => (
+                <p key={note.id} className="mt-2 whitespace-pre-wrap text-sm text-[#3B241B]">
+                  {note.body}
+                </p>
+              ))}
             </li>
           ))}
         </ul>

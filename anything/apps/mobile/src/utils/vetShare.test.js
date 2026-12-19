@@ -27,6 +27,7 @@ test("the section and expiry keys are the server's", () => {
     "insurance",
     "vet_notes",
     "vaccines",
+    "reproductive_cycles",
     "files",
     "photos",
     "lab_results",

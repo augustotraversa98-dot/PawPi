@@ -127,6 +127,7 @@ export const RECORD_SECTIONS = [
   'insurance',
   'vet_notes',
   'vaccines',
+  'reproductive_cycles',
   'files',
   'photos',
   'lab_results',

@@ -58,6 +58,7 @@ export default {
       insurance: "Insurance",
       vet_notes: "Vet notes",
       vaccines: "Vaccinations",
+      reproductive_cycles: "Heat cycles",
       files: "Files",
       photos: "Health photos",
       lab_results: "Lab results",
@@ -161,6 +162,12 @@ export default {
       notes: "Notes",
       required: "Write the test name and its date",
     },
+    cycles: {
+      empty: "No heat cycles logged yet.",
+      started: "Started {date}",
+      ended: "Ended {date}",
+      ongoing: "Ongoing",
+    },
     server: {
       petNotFound: "Pet not found",
       petIdRequired: "petId is required",
@@ -228,6 +235,7 @@ export default {
       insurance: "Seguro",
       vet_notes: "Notas veterinarias",
       vaccines: "Vacunas",
+      reproductive_cycles: "Ciclo estral",
       files: "Archivos",
       photos: "Fotos de salud",
       lab_results: "Estudios de laboratorio",
@@ -330,6 +338,12 @@ export default {
       orderedByLabel: "Solicitado por",
       notes: "Notas",
       required: "Escribí el nombre del estudio y su fecha",
+    },
+    cycles: {
+      empty: "Todavía no hay celos registrados.",
+      started: "Comenzó el {date}",
+      ended: "Terminó el {date}",
+      ongoing: "En curso",
     },
     server: {
       petNotFound: "No encontramos esta mascota.",

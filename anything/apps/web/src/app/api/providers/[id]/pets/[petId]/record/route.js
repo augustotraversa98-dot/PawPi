@@ -45,7 +45,7 @@ async function readSharedRecord(petId, providerId, grantedSections, editSections
 
   // The granted sections are read together: each statement goes out without waiting for the one before
   // (Historias clínicas speed, Dec 2026).
-  const [medicalProfileRows, notes, vaccinations, documents, photoChecks, labResults] = await Promise.all([
+  const [medicalProfileRows, notes, vaccinations, documents, photoChecks, labResults, cycles] = await Promise.all([
     has("profile") || has("emergency_contact") || has("insurance")
       ? sql`
           SELECT * FROM app_shared_medical_profile(${petId}::int, ${providerId}::int)
@@ -86,7 +86,26 @@ async function readSharedRecord(petId, providerId, grantedSections, editSections
         ORDER BY test_date DESC, created_at DESC
       `
       : [],
+    // View only — notes attached below, same shape as the owner's own GET /api/health/reproductive-cycles.
+    has("reproductive_cycles")
+      ? sql`
+        SELECT * FROM pet_reproductive_cycles
+        WHERE pet_id = ${petId}
+        ORDER BY start_date DESC
+      `
+      : [],
   ]);
+
+  const cycleIds = cycles.map((c) => c.id);
+  const notesByCycle = new Map(cycleIds.map((id) => [id, []]));
+  if (cycleIds.length > 0) {
+    const cycleNotes = await sql`
+      SELECT * FROM pet_reproductive_cycle_notes
+      WHERE cycle_id = ANY (${cycleIds})
+      ORDER BY created_at ASC
+    `;
+    for (const note of cycleNotes) notesByCycle.get(note.cycle_id)?.push(note);
+  }
 
   return {
     sharedSections,
@@ -97,6 +116,7 @@ async function readSharedRecord(petId, providerId, grantedSections, editSections
     documents: documents.map(forBusiness),
     photo_checks: photoChecks,
     lab_results: labResults.map(forBusiness),
+    reproductive_cycles: cycles.map((c) => ({ ...c, notes: notesByCycle.get(c.id) || [] })),
   };
 }
 

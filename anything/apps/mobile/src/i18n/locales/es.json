@@ -497,9 +497,14 @@
       "tabNotes": "Notas",
       "tabDocuments": "Documentos",
       "tabPhotos": "Fotos",
+      "tabCycles": "Ciclo estral",
       "vaccinesEmptyTitle": "Todavía no hay vacunas",
       "vaccinesEmptyDesc": "Agregá registros de vacunas para completar el historial médico de tu {{kind}}.",
       "vaccinesError": "No se pudieron cargar las vacunas. Deslizá para actualizar.",
+      "cyclesEmptyTitle": "Todavía no hay celos registrados",
+      "cyclesEmptyDesc": "Registrá un celo desde Registrar para empezar a ver el ciclo de tu {{kind}} acá.",
+      "cycleEnded": "Celo terminado",
+      "addCycleNote": "Agregar nota",
       "dateNotRecorded": "Fecha no registrada",
       "expires": "Vence {{date}}",
       "lot": "Lote {{lot}}",
@@ -1583,7 +1588,12 @@
         "restless": "Inquieta"
       },
       "noteLabel": "Nota (opcional)",
-      "notePlaceholder": "ej: empezó con gotas chicas esta mañana"
+      "notePlaceholder": "ej: empezó con gotas chicas esta mañana",
+      "editTitle": "Editar ciclo estral",
+      "startDateLabel": "Fecha de inicio",
+      "confirmPhaseLabel": "Confirmar la fecha de una fase (opcional)",
+      "markEndedLabel": "Marcar que este celo ya terminó",
+      "addNoteTitle": "Agregar nota"
     }
   },
   "services": {
@@ -5384,6 +5394,10 @@
         "title": "Vacunas",
         "description": "Los registros de vacunación."
       },
+      "reproductive_cycles": {
+        "title": "Ciclo estral",
+        "description": "El historial de celos y sus notas. Solo lectura: todavía no puede agregar nada desde acá."
+      },
       "files": {
         "title": "Documentos",
         "description": "La lista de documentos y sus archivos, tengan lo que tengan (por ejemplo recetas, facturas o papeles del seguro). Algunos guardados antes usan una dirección web que sigue funcionando para quien ya la tenga, incluso cuando termina el acceso."
@@ -7992,6 +8006,7 @@
       "allergy": "Alergia",
       "condition": "Condición",
       "vet_note": "Nota del veterinario",
+      "reproductive_cycle": "Celo",
       "unsupported": "No se carga"
     },
     "field": {

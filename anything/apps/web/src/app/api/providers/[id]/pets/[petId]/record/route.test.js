@@ -36,6 +36,7 @@ vi.mock("@/app/api/utils/careAccess", () => {
       "insurance",
       "vet_notes",
       "vaccines",
+      "reproductive_cycles",
       "files",
       "photos",
       "lab_results",
@@ -149,6 +150,7 @@ describe("GET /api/providers/[id]/pets/[petId]/record", () => {
       documents: [],
       photo_checks: [],
       lab_results: [],
+      reproductive_cycles: [],
     });
     expect(sql).toHaveBeenCalledTimes(2);
     expect(findSectionGrant).toHaveBeenCalledWith("55", "100", 7);

@@ -40,6 +40,8 @@ const OLDEST_DATE = "1990-01-01";
 export const PAST_DATES = new Set(["date_given", "last_given", "date", "end_date", "diagnosed_date", "note_date"]);
 export const DATE_KEYS = new Set([...PAST_DATES, "expires_on", "next_due", "start_date", "appointment_date"]);
 const LONG_KEYS = new Set(["notes", "note", "reason"]);
+// Species a heat cycle can be logged for — same list as the mobile app's utils/reproductiveCycle.js.
+const CYCLE_SPECIES = ["dog", "cat"];
 
 // Free text that has to be the owner's own words.
 const GROUNDED_KEYS = new Set([
@@ -307,6 +309,11 @@ function buildItem(raw, ctx) {
   // Eating less or more than usual IS "something changed" (the food tracker's own rule).
   if (type === "health_log" && (fields.appetite === "low" || fields.appetite === "high")) fields.usual = "changed";
   if (type === "health_log" && fields.log_kind !== "food") delete fields.appetite;
+  // A heat only makes sense for a female dog or cat (Tats, "Design estrus cycle tracking feature" — dogs and cats
+  // only, for now). Spay status is not checked here (the app's own POST route does not check it either).
+  if (type === "reproductive_cycle" && (ctx.gender !== "female" || !CYCLE_SPECIES.includes(String(ctx.species || "").toLowerCase()))) {
+    type = "unsupported";
+  }
 
   if (type === "vaccination" && !fields.expires_on && fields.next_due && fields.date_given) fields.expires_on = fields.next_due;
   if (type === "vet_appointment" && !fields.title) fields.title = fields.reason?.slice(0, MAX_SHORT) || vetVisitTitle(ctx.locale);
@@ -508,6 +515,7 @@ export function buildProposal(raw, ctx) {
         species: pet?.species ?? null,
         birthday: pet?.birthday ?? null,
         ageMonths: pet?.ageMonths ?? null,
+        gender: pet?.gender ?? null,
       };
       const one = buildItem(entry, petCtx);
       if (!one) return null;
