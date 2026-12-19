@@ -19,7 +19,6 @@ const KINDS = [
   { kind: "best_month", params: { walks: 5 } },
   { kind: "more_than_last", params: { diff: 2 } },
   { kind: "keep_going", params: {} },
-  { kind: "gentle_nudge", params: {} },
 ];
 
 // Negative-comparison / shaming language that must NEVER appear (EN + ES).
@@ -52,6 +51,11 @@ describe("activityInsightText — positive only", () => {
   it("returns null for an unknown/absent kind (renders nothing)", () => {
     expect(activityInsightText(makeT(en), null, "Rex")).toBeNull();
     expect(activityInsightText(makeT(en), { kind: "nope" }, "Rex")).toBeNull();
+  });
+
+  it("returns null for gentle_nudge (card renders nothing, no static filler text)", () => {
+    expect(activityInsightText(makeT(en), { kind: "gentle_nudge" }, "Rex")).toBeNull();
+    expect(activityInsightText(makeT(es), { kind: "gentle_nudge" }, "Rex")).toBeNull();
   });
 
   it("every kind has a disclaimer string present", () => {

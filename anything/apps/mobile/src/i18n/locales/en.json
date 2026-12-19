@@ -3214,7 +3214,6 @@
     "bestMonth": "{{name}}'s most active week in a month — {{walks}} walks! 🎉",
     "moreThanLast": "{{name}} added {{diff}} more walks than last week — nice work! 🐾",
     "keepGoing": "{{name}} is keeping the walks going this week 🐾",
-    "gentleNudge": "A short walk would be a lovely way to start {{name}}'s week 🐾",
     "disclaimer": "A friendly activity trend, not medical advice. Chat with your vet about health questions."
   },
   "vetReadiness": {
