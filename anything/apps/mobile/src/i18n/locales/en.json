@@ -1668,6 +1668,7 @@
     "filterBarks": "Barks",
     "filterTraining": "Training",
     "type_paw": "pawed your post",
+    "pawGroupTitle": "{{first}}, {{second}} and {{count}} more",
     "type_bark": "barked on your post",
     "type_follow": "started following your pet",
     "type_follow_request": "asked to follow your pet",

@@ -10,7 +10,7 @@ import { gt, actionLabel } from "@/utils/generatedCopy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ROUTINE_TYPES } from "@/data/routinesData";
 import { formatScheduledTime } from "./scheduledTimeFormat";
-import { largestSameText, selectRepeatingCopies } from "./repeatingNotifications";
+import { largestSameText, selectRepeatingCopies, selectExtraShownCopies } from "./repeatingNotifications";
 
 // Configure notification behavior
 /**
@@ -868,6 +868,17 @@ async function doCleanUpDuplicateNudges() {
       const shown = await Notifications.getPresentedNotificationsAsync();
       if (!Array.isArray(shown)) throw new Error("no list");
       report.same_shown = largestSameText(shown.map((n) => n?.request));
+      // Also clear the duplicates themselves: a daily nudge that already fired a few times this
+      // week should not sit in the tray/notification-center as several identical rows — only the
+      // most recently delivered one stays.
+      const extraShown = selectExtraShownCopies(shown, { preferId: DAILY_RETURN_IDENTIFIER });
+      for (const identifier of extraShown) {
+        try {
+          await Notifications.dismissNotificationAsync?.(identifier);
+        } catch (error) {
+          console.error("Error dismissing duplicate shown notification:", error);
+        }
+      }
     } catch {
       if (report.result === "ok") report.result = "shown_failed";
     }

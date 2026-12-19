@@ -1668,6 +1668,7 @@
     "filterBarks": "Ladridos",
     "filterTraining": "Entrenamiento",
     "type_paw": "le dio una patita a tu publicación",
+    "pawGroupTitle": "{{first}}, {{second}} y {{count}} más",
     "type_bark": "dejó un ladrido en tu publicación",
     "type_follow": "empezó a seguir a tu mascota",
     "type_follow_request": "pidió seguir a tu mascota",
