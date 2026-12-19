@@ -13,8 +13,11 @@
 --
 -- WHAT: one composite index per table matching the exact WHERE + ORDER BY, so the lookup is a
 -- single index scan with no extra sort. Additive only (CREATE INDEX IF NOT EXISTS) — no RLS,
--- grant, or data change, so no supabase/verify_NNNN.sql is needed (CLAUDE.md migration rule 4
--- only requires one for role/grant/RLS/auth/storage changes or a REVOKE).
+-- grant, or data change, so it needs no hand-applied verify under CLAUDE.md rule 4. It still
+-- ships supabase/verify_0228.sql because this migration auto-applies through
+-- .github/workflows/db-migrate.yml, whose own plan step (scripts/db/migrate-plan.mjs) requires
+-- a verify script for every migration it picks up, regardless of CLAUDE.md rule 4 — that's how
+-- it tells "already applied" from "needs applying".
 
 create index if not exists idx_health_food_logs_pet_owner_logged_at
   on health_food_logs (pet_id, owner_user_id, logged_at desc);
