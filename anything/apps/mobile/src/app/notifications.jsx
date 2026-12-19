@@ -26,6 +26,7 @@ import { useTranslation } from "react-i18next";
 import { ownerDisplayName } from "@/utils/ownerDisplayName";
 import { parseFinderContact } from "@/utils/finderContact";
 import { vetNoteAuthor } from "@/utils/sharingLabels";
+import { groupLikeNotifications } from "@/utils/groupLikeNotifications";
 import EmergencyContactActions from "@/components/Notifications/EmergencyContactActions";
 import SwipeToDelete from "@/components/Notifications/SwipeToDelete";
 import { COLORS } from "@/constants/colors";
@@ -590,6 +591,29 @@ function mapDbNotification(n, t) {
       relatedPostId: null,
     };
   }
+  // 3+ paws on the same post (groupLikeNotifications): one row naming the first two and how many
+  // more, instead of a long run of "X pawed your post" / "Y pawed your post" / ...
+  if (n.type === "paw" && Array.isArray(n._pawGroupActors) && n._pawGroupActors.length >= 3) {
+    const names = n._pawGroupActors.map((username) => ownerDisplayName(username, t));
+    return {
+      id: `db-${n.id}`,
+      _source: "db",
+      _dbId: n._pawGroupIds,
+      type: n.type,
+      title: t("notifications.pawGroupTitle", {
+        first: names[0],
+        second: names[1],
+        count: names.length - 2,
+      }),
+      message: t("notifications.type_paw"),
+      timestamp: n.created_at,
+      read: !!n.read_at,
+      avatar: n.actor_avatar || null,
+      opensRoute: serverNotificationRoute(n.type, n.subject_ref, { petId: n.subject_pet_id }),
+      relatedPetId: null,
+      relatedPostId: n.subject_ref,
+    };
+  }
   const isEngagement = ENGAGEMENT_TYPES.has(n.type);
   // A row with nobody behind it (no actor name) never takes the "Pet parent" fallback as its title.
   const systemTitle = systemTitleFor(n, t);
@@ -619,53 +643,97 @@ function mapDbNotification(n, t) {
   };
 }
 
-const NotificationIcon = ({ type }) => {
-  if (BOOKING_TYPES.has(type)) {
-    return <CalendarCheck size={18} color={COLORS.sageDark} />;
-  }
-  if (ADOPTION_TYPES.has(type)) {
-    return <Dog size={18} color={COLORS.coral} />;
-  }
-  if (WALK_REQUEST_TYPES.has(type)) {
-    return <Footprints size={18} color={COLORS.coral} />;
-  }
-  if (type === "weekly_digest") {
-    return <CalendarCheck size={18} color={COLORS.coral} />;
-  }
-  if (type === "winback") {
-    return <PawPrint size={18} color={COLORS.coral} fill={COLORS.coral} />;
-  }
+// A per-type accent color, shared by the row's icon glyph and (new) the circle it sits in — so a
+// booking, an adoption update, a walk request and a social paw/bark read apart in the list instead
+// of every row showing the same peach circle.
+function notificationAccentColor(type) {
+  if (BOOKING_TYPES.has(type)) return COLORS.sageDark;
+  if (ADOPTION_TYPES.has(type)) return COLORS.coral;
+  if (WALK_REQUEST_TYPES.has(type)) return COLORS.coral;
+  if (type === "weekly_digest") return COLORS.coral;
+  if (type === "winback") return COLORS.coral;
   switch (type) {
     case "emergency_contact":
     case "report_received":
-      return <ShieldAlert size={18} color={COLORS.coral} />;
+      return COLORS.coral;
     case "report_resolved":
-      return <ShieldCheck size={18} color={COLORS.sageDark} />;
+      return COLORS.sageDark;
     case "content_removed":
-      return <ShieldAlert size={18} color={COLORS.mutedBrown} />;
+      return COLORS.mutedBrown;
     case "walk":
-      return <MapPin size={18} color={COLORS.sage} />;
+      return COLORS.sage;
     case "feeding":
-      return <Utensils size={18} color={COLORS.coral} />;
+      return COLORS.coral;
     case "paw":
-      return <PawPrint size={18} color={COLORS.coral} fill={COLORS.coral} />;
+      return COLORS.coral;
     case "bark":
-      return <Megaphone size={18} color={COLORS.terracotta} />;
+      return COLORS.terracotta;
     case "training":
-      return <Target size={18} color={COLORS.sageDark} />;
+      return COLORS.sageDark;
     case "access":
     case "care_access_granted":
     case ACCESS_REQUEST_TYPE:
     case "care_share_accepted":
     case SHARE_OFFERED_TYPE:
-      return <ShieldCheck size={18} color={COLORS.sageDark} />;
+      return COLORS.sageDark;
     case "care_share_declined":
     case "care_access_revoked":
-      return <ShieldCheck size={18} color={COLORS.mutedBrown} />;
+      return COLORS.mutedBrown;
     case "vetNote":
-      return <FileText size={18} color={COLORS.terracotta} />;
+      return COLORS.terracotta;
     default:
-      return <Bell size={18} color={COLORS.mutedBrown} />;
+      return COLORS.mutedBrown;
+  }
+}
+
+const NotificationIcon = ({ type }) => {
+  const color = notificationAccentColor(type);
+  if (BOOKING_TYPES.has(type)) {
+    return <CalendarCheck size={18} color={color} />;
+  }
+  if (ADOPTION_TYPES.has(type)) {
+    return <Dog size={18} color={color} />;
+  }
+  if (WALK_REQUEST_TYPES.has(type)) {
+    return <Footprints size={18} color={color} />;
+  }
+  if (type === "weekly_digest") {
+    return <CalendarCheck size={18} color={color} />;
+  }
+  if (type === "winback") {
+    return <PawPrint size={18} color={color} fill={color} />;
+  }
+  switch (type) {
+    case "emergency_contact":
+    case "report_received":
+      return <ShieldAlert size={18} color={color} />;
+    case "report_resolved":
+      return <ShieldCheck size={18} color={color} />;
+    case "content_removed":
+      return <ShieldAlert size={18} color={color} />;
+    case "walk":
+      return <MapPin size={18} color={color} />;
+    case "feeding":
+      return <Utensils size={18} color={color} />;
+    case "paw":
+      return <PawPrint size={18} color={color} fill={color} />;
+    case "bark":
+      return <Megaphone size={18} color={color} />;
+    case "training":
+      return <Target size={18} color={color} />;
+    case "access":
+    case "care_access_granted":
+    case ACCESS_REQUEST_TYPE:
+    case "care_share_accepted":
+    case SHARE_OFFERED_TYPE:
+      return <ShieldCheck size={18} color={color} />;
+    case "care_share_declined":
+    case "care_access_revoked":
+      return <ShieldCheck size={18} color={color} />;
+    case "vetNote":
+      return <FileText size={18} color={color} />;
+    default:
+      return <Bell size={18} color={color} />;
   }
 };
 
@@ -753,7 +821,7 @@ export default function NotificationsScreen() {
   const reminderNotifs = (storeNotifications || [])
     .filter((n) => n.reminderId)
     .map((n) => ({ ...n, timestamp: repairEpochIso(n.timestamp) }));
-  const socialNotifs = (dbNotifications || [])
+  const socialNotifs = groupLikeNotifications(dbNotifications || [])
     .filter((n) => n.type !== FOLLOW_REQUEST_TYPE)
     .map((n) => mapDbNotification(n, t));
   // An "asked to follow" row whose request is no longer pending (answered here, elsewhere, or withdrawn) is marked read,
@@ -806,13 +874,17 @@ export default function NotificationsScreen() {
     .filter((n) => !hidden.has(n.id))
     .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
+  // A grouped paw row (groupLikeNotifications) carries every underlying id in `_dbId`; a plain row
+  // carries just one.
+  const dbIds = (notif) => (Array.isArray(notif._dbId) ? notif._dbId : [notif._dbId]);
+
   // Swipe-left (or the screen reader's "Delete" action): a server notification is deleted for good, a local
   // reminder row leaves the phone's list, and a row built from other data (vet note, access request) is hidden here.
   // The row leaves at once; if the server refuses, it comes back and the person is told.
   const deleteRow = (notif) => {
     if (notif._source === "db" && notif._dbId != null) {
       deleteNotifications.mutate(
-        { ids: [notif._dbId] },
+        { ids: dbIds(notif) },
         { onError: () => Alert.alert(t("common.error"), t("notifications.deleteError")) },
       );
     } else if (notif.reminderId) {
@@ -854,7 +926,7 @@ export default function NotificationsScreen() {
     }
 
     if (notif._source === "db") {
-      if (!notif.read) markRead.mutate({ ids: [notif._dbId] });
+      if (!notif.read) markRead.mutate({ ids: dbIds(notif) });
       // Everything about a finder, or a change of record access, is on the card itself: stay here.
       // A moderator's "new report" row opens the moderation console in the browser.
       if (notif.externalUrl) {
@@ -1235,7 +1307,7 @@ export default function NotificationsScreen() {
                         borderRadius: 22,
                         backgroundColor: displayInfo
                           ? displayInfo.color + "20"
-                          : COLORS.peach,
+                          : notificationAccentColor(notif.type) + "20",
                         justifyContent: "center",
                         alignItems: "center",
                       }}
