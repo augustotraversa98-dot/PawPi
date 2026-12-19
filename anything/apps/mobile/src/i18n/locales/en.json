@@ -3681,7 +3681,7 @@
     "create": "Create a code ({{role}})",
     "shownOnce": "Copy or share it now: it is only shown this once.",
     "share": "Share code",
-    "shareMessage": "Help me care for {{name}} on PawPi. In PawPi open Family & caregivers → Shared with me and enter this code: {{code}} (valid for 3 days, one use). {{link}}",
+    "shareMessage": "Help me care for {{name}} on PawPi. In PawPi open Family & caregivers → Shared with me and enter this code (valid for 3 days, one use):\n\n{{code}}\n\n{{link}}",
     "waiting": "{{role}} code, waiting · expires {{date}}",
     "revoke": "Cancel code",
     "haveTitle": "Have an invite code?",

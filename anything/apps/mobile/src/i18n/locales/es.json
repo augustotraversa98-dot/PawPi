@@ -3681,7 +3681,7 @@
     "create": "Crear un código ({{role}})",
     "shownOnce": "Copialo o compartilo ahora: se muestra una sola vez.",
     "share": "Compartir código",
-    "shareMessage": "Ayudame a cuidar a {{name}} en PawPi. En PawPi abrí Familia y cuidadores → Compartido conmigo e ingresá este código: {{code}} (vale por 3 días, un solo uso). {{link}}",
+    "shareMessage": "Ayudame a cuidar a {{name}} en PawPi. En PawPi abrí Familia y cuidadores → Compartido conmigo e ingresá este código (vale por 3 días, un solo uso):\n\n{{code}}\n\n{{link}}",
     "waiting": "Código de {{role}} pendiente · vence el {{date}}",
     "revoke": "Cancelar código",
     "haveTitle": "¿Tenés un código de invitación?",
