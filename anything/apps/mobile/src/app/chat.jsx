@@ -170,17 +170,24 @@ export default function ChatScreen() {
           <ChevronLeft size={24} color={COLORS.coral} />
         </PressableScale>
         {otherAvatar ? (
-          <Image
-            source={{ uri: otherAvatar }}
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 21,
-              borderWidth: 2,
-              borderColor: COLORS.coral,
-            }}
-            transition={100}
-          />
+          <PressableScale
+            testID="chat-open-avatar"
+            onPress={() => setViewerUri(otherAvatar)}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.viewPhoto")}
+          >
+            <Image
+              source={{ uri: otherAvatar }}
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 21,
+                borderWidth: 2,
+                borderColor: COLORS.coral,
+              }}
+              transition={100}
+            />
+          </PressableScale>
         ) : (
           <View
             style={{
