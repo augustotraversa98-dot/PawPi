@@ -271,7 +271,11 @@ export default function ProviderChatScreen() {
                     }}
                   >
                     {msg.attachment_url ? (
-                      <Pressable onPress={() => setViewerUri(msg.attachment_url)}>
+                      <Pressable
+                        onPress={() => setViewerUri(msg.attachment_url)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("common.viewPhoto")}
+                      >
                         <Image
                           source={{ uri: msg.attachment_url }}
                           style={{ width: 180, height: 180, borderRadius: 10, marginBottom: msg.body ? 6 : 0 }}

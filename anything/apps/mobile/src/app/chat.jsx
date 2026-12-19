@@ -305,6 +305,8 @@ export default function ChatScreen() {
                     {m.image_url ? (
                       <Pressable
                         onPress={() => setViewerUri(m.image_url)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("common.viewPhoto")}
                         style={{
                           maxWidth: "70%",
                           backgroundColor: isMine ? COLORS.coral : COLORS.card,

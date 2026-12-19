@@ -2,6 +2,7 @@ import React from "react";
 import { Modal, Pressable } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { X } from "lucide-react-native";
 import { COLORS, SPACING } from "@/constants/theme";
 
@@ -10,6 +11,7 @@ import { COLORS, SPACING } from "@/constants/theme";
 // photo bigger, not a gallery.
 export function ImageLightbox({ uri, onClose }) {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   return (
     <Modal
       visible={!!uri}
@@ -20,6 +22,7 @@ export function ImageLightbox({ uri, onClose }) {
     >
       <Pressable
         onPress={onClose}
+        accessible={false}
         style={{
           flex: 1,
           backgroundColor: "rgba(0,0,0,0.92)",
@@ -37,6 +40,8 @@ export function ImageLightbox({ uri, onClose }) {
         <Pressable
           onPress={onClose}
           hitSlop={16}
+          accessibilityLabel={t("common.close")}
+          accessibilityRole="button"
           style={{
             position: "absolute",
             top: insets.top + SPACING.md,
