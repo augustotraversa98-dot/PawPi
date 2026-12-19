@@ -13,9 +13,11 @@
 -- staff rows per provider as PawPi's provider base grows.
 --
 -- WHAT: one composite index matching the exact WHERE clause, so the lookup is a single index
--- scan. Additive only (CREATE INDEX IF NOT EXISTS) — no RLS, grant, or data change, so no
--- supabase/verify_NNNN.sql is needed (CLAUDE.md migration rule 4 only requires one for
--- role/grant/RLS/auth/storage changes or a REVOKE).
+-- scan. Additive only (CREATE INDEX IF NOT EXISTS) — no RLS, grant, or data change, so it needs
+-- no hand-applied verify under CLAUDE.md rule 4. It still ships supabase/verify_0226.sql because
+-- this migration auto-applies through .github/workflows/db-migrate.yml, whose own plan step
+-- (scripts/db/migrate-plan.mjs) requires a verify script for every migration it picks up,
+-- regardless of CLAUDE.md rule 4 — that's how it tells "already applied" from "needs applying".
 
 create index if not exists idx_provider_staff_provider_user_status
   on provider_staff (provider_id, user_profile_id, status);
