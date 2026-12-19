@@ -8006,6 +8006,7 @@
       "allergy": "Allergy",
       "condition": "Condition",
       "vet_note": "Vet note",
+      "reproductive_cycle": "Heat cycle",
       "unsupported": "Not added"
     },
     "field": {

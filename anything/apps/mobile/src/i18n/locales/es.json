@@ -8006,6 +8006,7 @@
       "allergy": "Alergia",
       "condition": "Condición",
       "vet_note": "Nota del veterinario",
+      "reproductive_cycle": "Celo",
       "unsupported": "No se carga"
     },
     "field": {

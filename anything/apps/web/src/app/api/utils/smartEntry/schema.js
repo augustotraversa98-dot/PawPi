@@ -13,6 +13,10 @@ export const ITEM_TYPES = Object.freeze([
   "allergy",
   "condition",
   "vet_note",
+  // A heat ("Luna empezó el celo hoy"). Create only — never how a cycle already logged gets corrected; that stays a
+  // manual edit in Historia clínica (Tats: no editing history by voice). normalize.js drops it as unsupported for a
+  // pet it is not eligible for (not female, not a dog or cat).
+  "reproductive_cycle",
   // The owner asks what PawPi can do or how to start ("¿qué podés hacer?"). Never saved: normalize.js turns it into an
   // unsupported item with reason "help", and the app answers with what it can do for that pet.
   "help",
@@ -60,6 +64,7 @@ export const TYPE_FIELDS = Object.freeze({
   allergy: ["allergen", "severity", "reaction", "diagnosed_date", "notes"],
   condition: ["condition", "status", "diagnosed_date", "notes"],
   vet_note: ["note", "note_date", "vet_name"],
+  reproductive_cycle: ["start_date", "notes"],
   // query: the search in the owner's own words ("vets near me", "peluquería el sábado").
   // search_kind: product (something to buy: food, a toy, a flea pipette) | service (a vet, groomer, walker, place).
   search: ["query", "search_kind"],
@@ -93,6 +98,8 @@ export function requiredFields(type, fields) {
       return ["condition"];
     case "vet_note":
       return ["note", "note_date"];
+    case "reproductive_cycle":
+      return ["start_date"];
     default:
       return [];
   }

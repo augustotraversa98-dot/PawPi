@@ -139,6 +139,8 @@ const prepare = withRequestContext(async (request, { body }) => {
       species: pet.species || (input.petIds.length === 1 ? input.species : null),
       birthday: toDateString(pet.birthday),
       ageMonths: age ? age.years * 12 + age.months : null,
+      // Only read for reproductive_cycle eligibility (normalize.js) — never saved or shown back.
+      gender: typeof pet.gender === "string" ? pet.gender : null,
     });
   }
 

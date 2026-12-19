@@ -270,6 +270,13 @@ export function buildSave(draft, { petId: fallbackPetId, today, t, drafts = [], 
       );
     case "vet_note":
       return record("/api/vet-record/notes", { vetName: str(f.vet_name), noteDate: f.note_date, note: str(f.note) }, vetKeys("vet-record-notes"));
+    // Create only — a cycle already logged is corrected by hand in Historia clínica, never through Voz.
+    case "reproductive_cycle":
+      return record(
+        "/api/health/reproductive-cycles",
+        { startDate: str(f.start_date), note: notes || undefined },
+        [["reproductive-cycles", petId]],
+      );
     case "routine": {
       const routine =
         f.routine_kind === "feeding"
