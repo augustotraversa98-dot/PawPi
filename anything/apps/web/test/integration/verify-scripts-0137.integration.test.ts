@@ -42,9 +42,11 @@ const SEED_PET = [
   "insert into health_walk_logs (pet_id, owner_user_id, start_time) values (990137, 990137, now())",
 ];
 
-// The pre-0137 body (0119), restored to prove the script can FAIL.
+// The pre-0137 body (0119), restored to prove the script can FAIL. DROP first: since 0231 the live
+// function returns a 4th column (engaged_done), and CREATE OR REPLACE cannot change a return type.
 const OLD_BODY = `
-create or replace function app_pet_ring_segments(p_pet integer, p_tz text, p_day date)
+drop function if exists app_pet_ring_segments(integer, text, date);
+create function app_pet_ring_segments(p_pet integer, p_tz text, p_day date)
 returns table (walk_done boolean, moment_done boolean, care_done boolean)
 language sql security definer set search_path = public, pg_temp as $$
   select exists (select 1 from health_walk_logs w where w.pet_id = p_pet) as walk_done,
