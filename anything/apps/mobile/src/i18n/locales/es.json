@@ -244,7 +244,8 @@
     "pleaseTryAgain": "Probá de nuevo.",
     "error": "Error",
     "additionalNotesPlaceholder": "Notas adicionales...",
-    "couldNotSave": "No se pudo guardar. Probá de nuevo."
+    "couldNotSave": "No se pudo guardar. Probá de nuevo.",
+    "viewPhoto": "Ver foto"
   },
   "errorBoundary": {
     "title": "Algo salió mal",

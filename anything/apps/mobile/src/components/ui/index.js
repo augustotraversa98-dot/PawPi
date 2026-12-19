@@ -9,3 +9,4 @@ export { PressableScale } from "./PressableScale";
 export { PawMark, PawAppIcon } from "./PawMark";
 export { ErrorState, RetryButton } from "./ErrorState";
 export { Switch } from "./Switch";
+export { ImageLightbox } from "./ImageLightbox";

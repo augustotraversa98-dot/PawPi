@@ -7,6 +7,7 @@ import { isBlockedBetween } from "@/app/api/utils/moderation";
 import { moderationResponse } from "@/app/api/utils/moderateText";
 import { cardNumberResponse } from "@/app/api/utils/paymentSafety";
 import { isDmThreadParticipant } from "@/app/api/utils/messagingAccess";
+import { pushForOwnerNotification } from "@/app/api/utils/ownerNotifications";
 
 // /api/dm-threads/[id]/messages — messages on one owner↔owner DM thread (ticket 2.27).
 //   GET  — newest-first, paginated (?limit=&before=<id>). RLS returns ZERO rows for a
@@ -112,9 +113,10 @@ async function POST(request, { params }) {
     const threadRows = await sql`
       SELECT user_a_id, user_b_id FROM dm_threads WHERE id = ${threadId} LIMIT 1
     `;
+    let otherUserId = null;
     if (threadRows.length > 0) {
       const { user_a_id, user_b_id } = threadRows[0];
-      const otherUserId = user_a_id === userId ? user_b_id : user_a_id;
+      otherUserId = user_a_id === userId ? user_b_id : user_a_id;
       if (await isBlockedBetween(userId, otherUserId)) {
         return Response.json(
           { error: "You can't message this user" },
@@ -146,6 +148,16 @@ async function POST(request, { params }) {
     await sql`
       UPDATE dm_threads SET last_message_at = now() WHERE id = ${threadId}
     `;
+
+    // Ring the recipient's phone. Best-effort (never throws) — a missing token or a
+    // disabled push category must not fail the send.
+    if (otherUserId != null) {
+      await pushForOwnerNotification({
+        recipient: otherUserId,
+        type: "dm_message",
+        subjectRef: threadId,
+      });
+    }
 
     return Response.json({ message: created[0] }, { status: 201 });
   } catch (error) {

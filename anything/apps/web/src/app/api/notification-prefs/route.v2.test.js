@@ -33,6 +33,7 @@ const DEFAULTS = {
   owner_adoption: true,
   owner_walk_requests: true,
   owner_lost_alerts: true,
+  owner_messages: true, // a DM from another owner
   owner_sharing: true, // family sharing (PR 4)
   owner_reports: true, // answers to your reports + removals of your content (0207)
   owner_records: true, // a document was read and is waiting for you to check it (0220)
