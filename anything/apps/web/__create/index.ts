@@ -35,6 +35,7 @@ import { mainSitemap, siteSitemap } from '../src/app/api/utils/siteSitemap.js';
 import { sharedRecordHeaders } from '../src/app/api/utils/sharedRecordHeaders.js';
 import { rejectPageWrites } from '../src/app/api/utils/pageMethods.js';
 import { authThrottle } from '../src/app/api/utils/authThrottle.js';
+import { authErrorGuard } from '../src/app/api/utils/authErrorGuard.js';
 import { validatePassword } from '../src/app/api/utils/passwordStrength.js';
 import { pgPoolSsl } from '../src/app/api/utils/dbSsl.js';
 import { probeGuard } from '../src/app/api/utils/probeGuard.js';
@@ -555,7 +556,10 @@ app.use('/api/auth/signin/*', endSessionOnProviderSignIn());
 app.use('/api/auth/callback/*', authThrottle());
 app.use('/api/auth/*', async (c, next) => {
   if (isAuthAction(c.req.path)) {
-    return authHandler()(c, next);
+    // See authErrorGuard.js: some @auth/core error paths throw instead of redirecting to the
+    // error page, which otherwise reaches app.onError below and turns a client-caused auth
+    // hiccup into the top 5xx route in production health digests.
+    return authErrorGuard(authHandler())(c, next);
   }
   return next();
 });
