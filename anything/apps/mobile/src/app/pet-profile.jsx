@@ -105,6 +105,7 @@ export default function PetProfileScreen({ embedded = false }) {
     ? owner?.full_name || ""
     : params.ownerName || "";
   const breed = privateLocked ? "" : pet?.breed ?? params.breed ?? "";
+  const description = privateLocked ? "" : pet?.description ?? "";
   // The kind of pet ("Cat" / "Gato"), so a cat's profile never reads as a dog's. Only once the profile has loaded:
   // the route params carry no species, and guessing "dog" would be wrong for every other pet.
   const species = pet?.species ?? null;
@@ -587,37 +588,6 @@ export default function PetProfileScreen({ embedded = false }) {
           {/* Active heat-cycle chip (phase 2) — own pet only; renders nothing when not eligible/active */}
           {isOwnPet && <ActiveCycleChip pet={pet} style={{ marginTop: SPACING.sm }} />}
 
-          {/* Species + breed + age */}
-          {(!!speciesText || !!breed || !!ageText) && (
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: SPACING.xs + 2,
-                marginTop: SPACING.xs,
-              }}
-            >
-              {!!speciesText && (
-                <Text testID="pet-profile-species" style={[TYPE.body, { color: COLORS.coral, fontWeight: "700" }]}>
-                  {speciesText}
-                </Text>
-              )}
-              {!!speciesText && (!!breed || !!ageText) && <Text style={{ color: COLORS.peach }}>·</Text>}
-              {!!breed && (
-                <Text style={[TYPE.body, { color: COLORS.coral, fontWeight: "600" }]}>
-                  {breedText}
-                </Text>
-              )}
-              {!!breed && !!ageText && <Text style={{ color: COLORS.peach }}>·</Text>}
-              {!!ageText && (
-                <Text style={[TYPE.callout, { color: COLORS.mutedBrown }]}>
-                  {ageText}
-                </Text>
-              )}
-            </View>
-          )}
-
           {/* Owner */}
           {!!ownerName && (
             <Text
@@ -931,6 +901,11 @@ export default function PetProfileScreen({ embedded = false }) {
           >
             {t("petProfile.aboutName", { name })}
           </Text>
+          {!!description && (
+            <Text style={[TYPE.subhead, { color: COLORS.warmBrown, marginBottom: SPACING.md + 2 }]}>
+              {description}
+            </Text>
+          )}
           {[
             speciesText ? { label: t("petProfile.species"), value: speciesText } : null,
             breed

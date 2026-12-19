@@ -80,6 +80,7 @@ export default function ProfileEditScreen() {
     species: DEFAULT_SPECIES,
     name: "",
     handle: "",
+    description: "",
     breed: "",
     ageYears: "",
     ageMonths: "",
@@ -179,6 +180,7 @@ export default function ProfileEditScreen() {
         species: normalizeSpecies(currentPet.species),
         name: currentPet.name || "",
         handle: currentPet.handle || "",
+        description: currentPet.description || "",
         breed: currentPet.breed || "",
         ...seededAge.current,
         gender: currentPet.gender || "",
@@ -260,6 +262,7 @@ export default function ProfileEditScreen() {
       const updatePayload = {
         name: formData.name.trim(),
         handle: formData.handle || null,
+        description: formData.description.trim() || null,
         avatar_url: uploadedAvatarUrl,
         species: normalizeSpecies(formData.species),
         breed: formData.breed || null,
@@ -484,6 +487,32 @@ export default function ProfileEditScreen() {
               onPickAlternative={(alt) =>
                 setFormData((prev) => ({ ...prev, handle: alt }))
               }
+            />
+          </View>
+
+          {/* Description — the public "about" bio shown on the pet's profile (distinct from Notes below, which
+              stays private). */}
+          <View style={{ marginBottom: SPACING.xl }}>
+            <Text style={[fieldLabelStyle, { marginBottom: SPACING.sm }]}>
+              {t("profileEdit.fieldDescription")}
+            </Text>
+            <TextInput
+              accessibilityLabel={t("profileEdit.fieldDescription")}
+              style={{
+                ...inputStyle,
+                ...TYPE.callout,
+                color: COLORS.warmBrown,
+                minHeight: 80,
+                textAlignVertical: "top",
+              }}
+              placeholder={t("profileEdit.descriptionPlaceholder")}
+              placeholderTextColor={COLORS.mutedBrown}
+              value={formData.description}
+              onChangeText={(text) =>
+                setFormData((prev) => ({ ...prev, description: text }))
+              }
+              maxLength={280}
+              multiline
             />
           </View>
 
