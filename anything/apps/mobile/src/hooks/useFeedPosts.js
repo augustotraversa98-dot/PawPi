@@ -344,7 +344,11 @@ export function useCreateBark(postId) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["posts", postId, "barks"] });
-      queryClient.invalidateQueries({ queryKey: ["posts", "feed"] });
+      // Perf (feed comment speed): bark_count on the feed list is already updated locally via the
+      // onBarkAdded callback (see (tabs)/index.jsx), so a full network refetch of the 20-post feed
+      // here only added latency without changing anything on screen. Mirrors the useTogglePaw fix
+      // (perf audit 2026-10-23) — mark the feed stale instead of forcing a refetch.
+      queryClient.invalidateQueries({ queryKey: ["posts", "feed"], refetchType: "none" });
     },
   });
 }
@@ -367,7 +371,8 @@ export function useDeleteBark(postId) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["posts", postId, "barks"] });
-      queryClient.invalidateQueries({ queryKey: ["posts", "feed"] });
+      // Perf: see useCreateBark above — the feed's bark_count is updated locally, not from this refetch.
+      queryClient.invalidateQueries({ queryKey: ["posts", "feed"], refetchType: "none" });
     },
   });
 }
