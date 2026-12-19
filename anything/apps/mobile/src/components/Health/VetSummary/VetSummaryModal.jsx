@@ -60,7 +60,7 @@ function minusDays(ymd, days) {
 
 function Stat({ label, value }) {
   return (
-    <View style={{ minWidth: "30%", marginBottom: 10 }}>
+    <View style={{ width: "33%", paddingRight: 8, marginBottom: 10 }}>
       <Text style={{ fontSize: 22, fontWeight: "900", color: C.warmBrown }}>{value}</Text>
       <Text style={{ fontSize: 12, color: C.mutedBrown }}>{label}</Text>
     </View>
