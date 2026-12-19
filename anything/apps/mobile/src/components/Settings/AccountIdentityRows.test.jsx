@@ -52,7 +52,7 @@ it("shows the current name and lets you change it", async () => {
     if (url === "/api/user-profile") return { ok: true, json: async () => ({ profile: { full_name: "Juan Previaje" } }) };
     return { ok: true, json: async () => ({}) };
   });
-  const { getByTestId, getByText, queryByText } = render(<AccountIdentityRows />);
+  const { getByTestId, getByText, queryByText, queryByTestId } = render(<AccountIdentityRows />);
 
   await waitFor(() => expect(getByText("Juan Previaje")).toBeTruthy());
   fireEvent.press(getByTestId("edit-name"));

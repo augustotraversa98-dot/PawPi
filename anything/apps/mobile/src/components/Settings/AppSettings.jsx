@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { COLORS } from "@/constants/theme";
-import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, Platform } from "react-native";
+import { View, Text, TouchableOpacity, Alert, Linking, Platform } from "react-native";
+import KeyboardAwareScrollView from "@/components/KeyboardAwareScrollView";
 import { Switch } from "@/components/ui/Switch";
 import NotificationPermissionCard, { useNotificationPermission } from "@/components/NotificationPermissionCard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -1030,7 +1031,7 @@ export default function AppSettings({ mode = "petOwner" }) {
         </Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: bottomClearance + 24 }}>
+      <KeyboardAwareScrollView contentContainerStyle={{ padding: 16, paddingBottom: bottomClearance + 24 }}>
         <Text
           style={{
             fontSize: 11,
@@ -1220,7 +1221,7 @@ export default function AppSettings({ mode = "petOwner" }) {
             {t("settings.madeWith")}
           </Text>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }

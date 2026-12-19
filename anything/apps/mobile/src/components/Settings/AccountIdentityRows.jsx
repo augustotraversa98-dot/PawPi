@@ -72,7 +72,9 @@ export default function AccountIdentityRows() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ full_name: trimmed }),
       });
-      if (!res.ok) throw new Error("failed to update name");
+      // A message friendlyErrorMessage recognizes as technical (status code), so it always shows
+      // the localized fallback below rather than leaking this raw text.
+      if (!res.ok) throw new Error(`user-profile PATCH failed with status ${res.status}`);
       setFullName(trimmed);
       setEditingName(false);
     } catch (e) {

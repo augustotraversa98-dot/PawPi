@@ -47,6 +47,7 @@ const FIELD_ONLY = {
   "components/Pets/RedeemInviteCard.jsx": "invite-code field hosted in pet-sharing (KeyboardAwareScrollView)",
   "components/Pets/BirthdayOrAgeField.jsx": "field component hosted in profile-edit and EditMedicalProfileModal (KeyboardAwareScrollView)",
   "components/Health/VetShare/VetSearch.jsx": "vet search field hosted in ShareWithVetSheet (KeyboardSafeFormModal)",
+  "components/Settings/AccountIdentityRows.jsx": "name field hosted in Settings (AppSettings.jsx, KeyboardAwareScrollView)",
   "components/Health/PackFriendPicker.jsx": "field hosted in PackStreaksCard inside HealthToday (RefreshableScrollView)",
   "components/Health/LeaderboardCard.jsx": "field hosted inside HealthToday (RefreshableScrollView)",
   "components/Health/Reminders/SocialWalkSettings.jsx": "field hosted in WalkItem inside WalkRoutineModal (KeyboardAwareScrollView)",
