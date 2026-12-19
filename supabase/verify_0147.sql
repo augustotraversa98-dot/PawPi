@@ -64,7 +64,8 @@ checks as (
                              and c.def like '%status <> ''pending''::text%'
                              and c.def like '%cardinality(sections) > 0%'
                              and c.def like '%array_position(sections, NULL::text) IS NULL%'
-                             and c.def like '%sections <@ ARRAY[''profile''::text, ''emergency_contact''::text, ''insurance''::text, ''vet_notes''::text, ''vaccines''::text, ''files''::text, ''photos''::text, ''lab_results''::text]%')
+                             -- no trailing ']': a later migration (0229) may widen this array with more sections
+                             and c.def like '%sections <@ ARRAY[''profile''::text, ''emergency_contact''::text, ''insurance''::text, ''vet_notes''::text, ''vaccines''::text, ''files''::text, ''photos''::text, ''lab_results''::text%')
               then 'PASS' else 'FAIL' end
 
   union all

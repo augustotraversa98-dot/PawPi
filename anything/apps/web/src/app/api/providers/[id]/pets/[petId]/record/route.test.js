@@ -36,10 +36,10 @@ vi.mock("@/app/api/utils/careAccess", () => {
       "insurance",
       "vet_notes",
       "vaccines",
+      "reproductive_cycles",
       "files",
       "photos",
       "lab_results",
-      "reproductive_cycles",
     ],
     CareAccessError,
   };

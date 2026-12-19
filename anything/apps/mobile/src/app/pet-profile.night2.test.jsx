@@ -40,6 +40,10 @@ jest.mock("@/components/Pets/PetAvatar", () => ({ PetAvatar: () => null }));
 jest.mock("@/components/SmartEntry/SmartEntryButton", () => () => null); // covered by its own test
 jest.mock("@/components/Health/CareRing", () => ({ CareRing: () => null }));
 jest.mock("@/hooks/useCareRing", () => ({ useCareRing: () => ({ data: undefined }) }));
+jest.mock("@/hooks/useReproductiveCycle", () => ({
+  useCycleEligibilityFor: () => false,
+  useReproductiveCycles: () => ({ data: [] }),
+}));
 jest.mock("@/components/Feed/ShareCardDeck", () => ({ ShareCardDeck: () => null }));
 jest.mock("@/components/More/OwnerMenu", () => {
   const { Text } = require("react-native");

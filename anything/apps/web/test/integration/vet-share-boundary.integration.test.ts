@@ -36,19 +36,22 @@ describe('what an owner-shared medical_read grant can reach', () => {
     ]);
   });
 
-  it('a grant by section opens exactly one table per section, and none by row for the medical profile', () => {
-    for (const [section, table] of [
-      ['vet_notes', 'vet_notes'],
-      ['vaccines', 'pet_vaccinations'],
-      ['files', 'vet_documents'],
-      ['photos', 'health_photo_checks'],
-      ['lab_results', 'pet_lab_results'],
-    ]) {
-      expect(tablesMatching(new RegExp(`app_provider_has_section\\([^)]*'${section}'`))).toEqual([table]);
+  it('a grant by section opens exactly one table per section (reproductive_cycles: its notes too), and none by row for the medical profile', () => {
+    for (const [section, tables] of [
+      ['vet_notes', ['vet_notes']],
+      ['vaccines', ['pet_vaccinations']],
+      ['files', ['vet_documents']],
+      ['photos', ['health_photo_checks']],
+      ['lab_results', ['pet_lab_results']],
+      ['reproductive_cycles', ['pet_reproductive_cycle_notes', 'pet_reproductive_cycles']],
+    ] as const) {
+      expect(tablesMatching(new RegExp(`app_provider_has_section\\([^)]*'${section}'`))).toEqual(tables);
     }
     expect(tablesMatching(/app_provider_has_section/)).toEqual([
       'health_photo_checks',
       'pet_lab_results',
+      'pet_reproductive_cycle_notes',
+      'pet_reproductive_cycles',
       'pet_vaccinations',
       'vet_documents',
       'vet_notes',

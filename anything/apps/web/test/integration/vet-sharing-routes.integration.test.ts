@@ -30,7 +30,7 @@ const P2 = 2;
 const PET = OWNER.petId;
 
 const SECTIONS = [
-  "profile", "emergency_contact", "insurance", "vet_notes", "vaccines", "files", "photos", "lab_results",
+  "profile", "emergency_contact", "insurance", "vet_notes", "vaccines", "reproductive_cycles", "files", "photos", "lab_results",
 ] as const;
 type Section = (typeof SECTIONS)[number];
 
@@ -46,7 +46,8 @@ const ALL_PROFILE_COLUMNS = Object.values(PROFILE_COLUMNS).flat();
 
 // Section → the key of the record response that carries its rows.
 const ROWS_KEY: Partial<Record<Section, string>> = {
-  vet_notes: "notes", vaccines: "vaccinations", files: "documents", photos: "photo_checks", lab_results: "lab_results",
+  vet_notes: "notes", vaccines: "vaccinations", reproductive_cycles: "reproductive_cycles",
+  files: "documents", photos: "photo_checks", lab_results: "lab_results",
 };
 
 const DOC_KEY = `pets/${PET}/doc.pdf`;
@@ -153,6 +154,8 @@ beforeEach(async () => {
               values (${petId}, ${ownerId}, 'ears', ${`pets/${petId}/ear.jpg`})`;
     await raw`insert into pet_lab_results (pet_id, owner_user_id, test_name, test_date)
               values (${petId}, ${ownerId}, ${`${s}-blood`}, '2026-01-01')`;
+    await raw`insert into pet_reproductive_cycles (pet_id, owner_user_id, start_date, signs)
+              values (${petId}, ${ownerId}, '2026-01-01', ${[`${s}-sign`]})`;
     await raw`insert into pet_allergies (pet_id, owner_user_id, allergen) values (${petId}, ${ownerId}, ${`${s}-pollen`})`;
   }
   await raw`insert into vet_documents (pet_id, owner_user_id, name, document_type, file_url)
@@ -280,7 +283,7 @@ describe("C. each section opens its own data and files, nothing else", () => {
     const body = await res.json();
     expect(body.sharedSections).toEqual(SECTIONS.filter((s) => chosen.includes(s)));
     expect(Object.keys(body).sort()).toEqual(
-      ["documents", "editSections", "lab_results", "medical_profile", "notes", "photo_checks", "sharedSections", "vaccinations"],
+      ["documents", "editSections", "lab_results", "medical_profile", "notes", "photo_checks", "reproductive_cycles", "sharedSections", "vaccinations"],
     );
     for (const [section, key] of Object.entries(ROWS_KEY)) {
       expect(body[key as string], section).toHaveLength(chosen.includes(section as Section) ? 1 : 0);
