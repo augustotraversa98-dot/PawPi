@@ -8,6 +8,7 @@ import { POST, DELETE } from './route';
 import { auth } from '@/auth';
 import sql from '@/app/api/utils/sql';
 import { isBlockedBetween } from '@/app/api/utils/moderation';
+import { petPrivacyFor } from '@/app/api/utils/petPrivacy';
 
 vi.mock('@/auth', () => ({ auth: vi.fn() }));
 // Private accounts (0192) are proven on real Postgres (test/integration/private-accounts.integration.test.ts); here the
@@ -143,6 +144,52 @@ describe('POST /api/pets/[id]/follow', () => {
     expect(isBlockedBetween.mock.calls).toEqual([[7, 9], [5, 9]]);
     const texts = sql.mock.calls.map((c) => (c?.[0] ?? []).join(' '));
     expect(texts.some((t) => t.includes('INSERT INTO pet_follows'))).toBe(false);
+  });
+
+  // Perf regression guard (health-digest p95 4.72s on this route, 2026-12-19): the block check(s)
+  // and the privacy lookup are independent round trips and must run together, not one after another.
+  it('runs the block check and the privacy lookup in parallel, not sequentially', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PROFILE_ROW])
+      .mockResolvedValueOnce([OWNED_PET])
+      .mockResolvedValueOnce([FOLLOWED_PET])
+      .mockResolvedValueOnce([{ follower_pet_id: 1 }])
+      .mockResolvedValueOnce([{ app_notify: 1 }])
+      .mockResolvedValueOnce([{ count: 1 }]);
+
+    let resolveBlocked, resolvePrivacy;
+    const blockedStarted = vi.fn();
+    const privacyStarted = vi.fn();
+    isBlockedBetween.mockImplementation(() => {
+      blockedStarted();
+      return new Promise((resolve) => { resolveBlocked = resolve; });
+    });
+    petPrivacyFor.mockImplementation(() => {
+      privacyStarted();
+      return new Promise((resolve) => { resolvePrivacy = resolve; });
+    });
+
+    const resPromise = POST(followReq(), { params: { id: '2' } });
+
+    // Give pending microtasks many turns (the earlier awaits — auth, body parsing, profile,
+    // owned-pet, followed-pet — each take one): if the two calls were sequential, petPrivacyFor
+    // would only start once isBlockedBetween's never-resolving promise had resolved — it can't
+    // have, so petPrivacyFor being called here proves the two ran in parallel.
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(blockedStarted).toHaveBeenCalled();
+    expect(privacyStarted).toHaveBeenCalled();
+
+    resolveBlocked(false);
+    resolvePrivacy({ ready: false, isPrivate: false, canView: true, manages: false });
+    const res = await resPromise;
+    expect(res.status).toBe(200);
+
+    // Restore the module-level default implementations for the tests that follow.
+    isBlockedBetween.mockImplementation(async () => false);
+    petPrivacyFor.mockImplementation(async () => (
+      { ready: false, isPrivate: false, canView: true, manages: false }
+    ));
   });
 
   it('404 when the followed pet does not exist', async () => {
