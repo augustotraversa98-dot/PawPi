@@ -48,7 +48,7 @@ import {
 } from "@/constants/theme";
 import { Card, PressableScale, PawMark } from "@/components/ui";
 import { breedLabel } from "@/data/dogBreeds";
-import { speciesName } from "@/utils/speciesCopy";
+import { speciesName, speciesT } from "@/utils/speciesCopy";
 
 export default function PetProfileScreen({ embedded = false }) {
   const insets = useSafeAreaInsets();
@@ -713,10 +713,10 @@ export default function PetProfileScreen({ embedded = false }) {
             {
               key: "paws",
               value: stats?.totalPaws ?? 0,
-              label: t("storefront.social.paws"),
+              label: speciesT(t, species, "storefront.social.paws"),
               color: COLORS.coral,
             },
-            { key: "barks", value: stats?.totalBarks ?? 0, label: t("storefront.social.barks") },
+            { key: "barks", value: stats?.totalBarks ?? 0, label: speciesT(t, species, "storefront.social.barks") },
             {
               key: "followers",
               value: stats?.followers ?? 0,

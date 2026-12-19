@@ -2373,7 +2373,10 @@
     "social": {
       "posts": "Publicaciones",
       "paws": "Patitas",
+      "paws_cat": "Ronroneos",
       "barks": "Ladridos",
+      "barks_cat": "Maullidos",
+      "barks_pet": "Comentarios",
       "followers": "Seguidores",
       "postsTitle": "Publicaciones",
       "postDetailTitle": "Publicación",
