@@ -104,17 +104,24 @@ async function POST(request, { params }) {
     // A blocked pair (either direction) cannot follow each other — enforced on the API, not just in
     // the UI (flow audit F2-05). Generic copy: never reveals who blocked whom. For family, a block of
     // the dog's owner counts too: the follow is in that dog's name.
+    // Perf (health-digest p95 4.72s on this route, 2026-12-19): the two block checks and the privacy
+    // lookup are independent round trips (none depends on another's result) — run them together
+    // instead of one after another.
     const targetOwnerId = followedPet[0].owner_user_id;
-    if (
-      (await isBlockedBetween(follower.userId, targetOwnerId)) ||
-      (follower.dogOwnerId && (await isBlockedBetween(follower.dogOwnerId, targetOwnerId)))
-    ) {
+    const blockChecks = [isBlockedBetween(follower.userId, targetOwnerId)];
+    if (follower.dogOwnerId) {
+      blockChecks.push(isBlockedBetween(follower.dogOwnerId, targetOwnerId));
+    }
+    const [blockedResults, privacy] = await Promise.all([
+      Promise.all(blockChecks),
+      petPrivacyFor(followedPetId),
+    ]);
+    if (blockedResults.some(Boolean)) {
       return Response.json({ error: "You can't interact with this user" }, { status: 403 });
     }
 
     // Only the dog's OWNER skips the request (their own dogs following each other). Family of a private owner's dog ask like
     // anyone else: a direct follow from a co-carer's own dog would let that co-carer's other circle see the dog (0203).
-    const privacy = await petPrivacyFor(followedPetId);
     if (privacy.isPrivate && targetOwnerId !== follower.userId) {
       const already = await sql`
         SELECT 1 FROM pet_follows
@@ -189,13 +196,15 @@ async function DELETE(request, { params }) {
     const follower = await resolveFollower(session.user.id, followerPetId);
     if (follower.error) return refusal(follower);
 
-    await sql`
-      DELETE FROM pet_follows
-      WHERE follower_pet_id = ${followerPetId}
-        AND followed_pet_id = ${followedPetId}
-    `;
-
-    const privacy = await petPrivacyFor(followedPetId);
+    // Perf: the delete and the privacy lookup are independent — run together (see the POST handler).
+    const [, privacy] = await Promise.all([
+      sql`
+        DELETE FROM pet_follows
+        WHERE follower_pet_id = ${followerPetId}
+          AND followed_pet_id = ${followedPetId}
+      `,
+      petPrivacyFor(followedPetId),
+    ]);
     if (privacy.ready) {
       // Unfollowing also withdraws a pending request ("Requested" → tap → cancel).
       await sql`
