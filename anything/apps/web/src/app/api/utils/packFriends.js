@@ -83,7 +83,7 @@ export async function isPackFriend(sql, { petId, ownerUserId, partnerPetId }) {
         ON b.follower_pet_id = a.followed_pet_id AND b.followed_pet_id = a.follower_pet_id
       WHERE a.follower_pet_id = ${petId}
     )
-    SELECT p.id, p.handle
+    SELECT p.id, p.handle, p.owner_user_id, p.name
     FROM friend_pets fp
     JOIN pets p ON p.id = fp.pet_id
     WHERE p.id = ${partnerPetId}

@@ -3184,6 +3184,8 @@
     "alreadyExists": "You already have a pack streak with {{name}}.",
     "notAFriend": "You can only start a pack streak with a pet friend.",
     "start": "Start",
+    "cancel": "Cancel",
+    "cancelled": "Invite to {{name}} cancelled.",
     "requestFailed": "Couldn't start that pack — check the @handle."
   },
   "leaderboard": {

@@ -148,3 +148,39 @@ describe("PackStreaksCard — friend picker", () => {
     expect(api.getByTestId("pack-friend-input")).toBeTruthy();
   });
 });
+
+describe("PackStreaksCard — active packs, invites and cancelling", () => {
+  function installPacksFetch(packs) {
+    global.fetch = jest.fn((url, opts) => {
+      const u = String(url);
+      if (opts?.method === "POST") return Promise.resolve(postResponse);
+      if (u.includes("/pack-friends")) return Promise.resolve({ ok: true, json: async () => ({ friends: [] }) });
+      return Promise.resolve({ ok: true, json: async () => ({ pack_streaks: packs }) });
+    });
+  }
+
+  test("an active pack shows the flame count + partner name and a Boop button", async () => {
+    installPacksFetch([
+      { id: 11, status: "active", is_requester: true, current_count: 3, longest_count: 3, partner_pet_name: "Goku", boop_available: true },
+    ]);
+    const api = renderCard();
+    expect(await api.findByText("Goku", {}, T)).toBeTruthy();
+    expect(api.getByText(/Boop/)).toBeTruthy();
+  });
+
+  test("an outgoing (pending) invite can be cancelled", async () => {
+    installPacksFetch([
+      { id: 12, status: "pending", is_requester: true, current_count: 0, longest_count: 0, partner_pet_name: "Goku" },
+    ]);
+    postResponse = { ok: true, json: async () => ({ ok: true }) };
+    const api = renderCard();
+    expect(await api.findByText("Waiting for Goku to accept…", {}, T)).toBeTruthy();
+    fireEvent.press(api.getByLabelText("Cancel"));
+    await waitFor(() => {
+      const post = global.fetch.mock.calls.find(([, o]) => o?.method === "POST");
+      expect(post).toBeTruthy();
+      expect(JSON.parse(post[1].body)).toEqual({ action: "end", pack_id: 12 });
+    }, T);
+    expect(await api.findByText("Invite to Goku cancelled.", {}, T)).toBeTruthy();
+  });
+});

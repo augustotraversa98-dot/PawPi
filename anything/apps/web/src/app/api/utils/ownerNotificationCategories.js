@@ -21,6 +21,9 @@ export const OWNER_NOTIFICATION_CATALOG = [
   // A document the owner uploaded or forwarded was read and is waiting for them to check it (0220). Transactional:
   // it only ever follows something they sent us themselves. Default ON.
   { key: "owner_records", channel: "push", promotional: false, defaultEnabled: true },
+  // Pack streaks (unit E7): a friend invited you, accepted your invite, or sent a boop. Transactional
+  // (a reply to something you or a friend did). Default ON.
+  { key: "owner_pack_streaks", channel: "push", promotional: false, defaultEnabled: true },
   // The answer to a report the owner filed: a moderator removed the content or kept it up (0207). Transactional.
   { key: "owner_reports", channel: "push", promotional: false, defaultEnabled: true },
   // PROMOTIONAL (opt-in, default OFF):

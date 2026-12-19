@@ -49,6 +49,10 @@ export const OWNER_PUSH_TYPES = {
   content_removed: { category: "owner_reports", promotional: false },
   // A document they uploaded (or forwarded) was read and is waiting to be checked (0220): transactional.
   record_import_ready: { category: "owner_records", promotional: false },
+  // Pack streaks (unit E7): a friend invited you, accepted your invite, or sent a boop. Transactional.
+  pack_invite: { category: "owner_pack_streaks", promotional: false },
+  pack_accepted: { category: "owner_pack_streaks", promotional: false },
+  boop: { category: "owner_pack_streaks", promotional: false },
 };
 
 export function ownerPushTypeInfo(type) {
@@ -163,6 +167,19 @@ const COPY = {
   record_import_ready: {
     en: () => ({ title: "A document is ready to check 📄", body: "We read it and wrote down what it says. Nothing is saved until you accept it." }),
     es: () => ({ title: "Un documento listo para revisar 📄", body: "Lo leímos y anotamos lo que dice. No se guarda nada hasta que lo aceptes." }),
+  },
+  // Pack streaks (unit E7): names the friend's pet, like the weekly digest/win-back copy above.
+  pack_invite: {
+    en: (n) => ({ title: `${n} wants a streak 🔥`, body: "Tap to accept and start a pack streak together." }),
+    es: (n) => ({ title: `${n} quiere una racha 🔥`, body: "Tocá para aceptar y arrancar una racha en manada." }),
+  },
+  pack_accepted: {
+    en: (n) => ({ title: `${n} accepted 🔥`, body: "Your pack streak has started." }),
+    es: (n) => ({ title: `¡${n} aceptó! 🔥`, body: "Arrancó tu racha en manada." }),
+  },
+  boop: {
+    en: (n) => ({ title: `${n} sent a boop 👉`, body: "Close today's ring to keep the streak alive." }),
+    es: (n) => ({ title: `${n} te mandó un boop 👉`, body: "Cerrá el anillo de hoy para mantener la racha." }),
   },
 };
 

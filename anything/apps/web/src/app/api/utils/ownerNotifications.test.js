@@ -70,12 +70,17 @@ describe("types + copy", () => {
       adoption_declined: "owner_adoption",
       walk_request_accepted: "owner_walk_requests",
       lost_alert: "owner_lost_alerts",
+      // Pack streaks (unit E7): a friend's invite/accept/boop is a reply to something you or they
+      // did, so it rings the phone like the rest of this transactional list (default ON).
+      pack_invite: "owner_pack_streaks",
+      pack_accepted: "owner_pack_streaks",
+      boop: "owner_pack_streaks",
     };
     for (const [type, category] of Object.entries(expected)) {
       expect(ownerPushTypeInfo(type), type).toEqual({ category, promotional: false });
     }
     // chatty / social types and "under review" never ring the phone
-    for (const type of ["paw", "bark", "follow", "adoption_under_review", "booking_requested", "welcome", "pack_invite", "boop"]) {
+    for (const type of ["paw", "bark", "follow", "adoption_under_review", "booking_requested", "welcome"]) {
       expect(ownerPushTypeInfo(type), type).toBeNull();
     }
   });

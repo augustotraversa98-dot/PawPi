@@ -4,6 +4,7 @@ import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContext";
 import { isPackFriend, findExistingPack } from "@/app/api/utils/packFriends";
 import { enforceRateLimit } from "@/app/api/utils/rateLimit";
+import { pushForOwnerNotification } from "@/app/api/utils/ownerNotifications";
 
 // /api/pets/[id]/pack-streaks — shared "pack" streaks between two dog friends (unit E7,
 // docs/pet-owner-engagement.md). A pack advances only when BOTH pets close their ring on the same
@@ -25,9 +26,25 @@ async function requireOwnedPet(session, petIdRaw) {
   const ownerUserId = await resolveUserId(session.user.id);
   if (ownerUserId === null) return { error: "User profile not found", status: 404 };
   const petId = parseInt(petIdRaw, 10);
-  const owned = await sql`SELECT 1 FROM pets WHERE id = ${petId} AND owner_user_id = ${ownerUserId} LIMIT 1`;
-  if (owned.length === 0) return { error: "Pet not found", status: 404 };
-  return { ownerUserId, petId };
+  const [owned] = await sql`SELECT name FROM pets WHERE id = ${petId} AND owner_user_id = ${ownerUserId} LIMIT 1`;
+  if (!owned) return { error: "Pet not found", status: 404 };
+  return { ownerUserId, petId, petName: owned.name };
+}
+
+// Best-effort: who to ring (and whose pet name to show) for the OTHER participant of a pack, given
+// the acting pet. Never throws — a failed lookup just means no push, the bell row already exists.
+async function packCounterpart(packId, petId) {
+  try {
+    const [row] = await sql`
+      SELECT pp.owner_user_id
+      FROM pet_pack_streaks s
+      JOIN pets pp ON pp.id = (CASE WHEN s.requester_pet_id = ${petId} THEN s.receiver_pet_id ELSE s.requester_pet_id END)
+      WHERE s.id = ${packId}
+    `;
+    return row ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function GET(request, { params }) {
@@ -146,6 +163,14 @@ async function POST(request, { params }) {
           { status: 409 },
         );
       }
+      if (partner.owner_user_id != null) {
+        await pushForOwnerNotification({
+          recipient: partner.owner_user_id,
+          type: "pack_invite",
+          subjectRef: packId,
+          petName: gate.petName,
+        });
+      }
       return Response.json({ ok: true, pack_id: packId });
     }
 
@@ -176,6 +201,15 @@ async function POST(request, { params }) {
           return Response.json({ error: "Pack streaks aren't available yet", degraded: true }, { status: 503 });
         }
         if (!ok) return Response.json({ error: "Couldn't accept this pack" }, { status: 409 });
+        const counterpart = await packCounterpart(packId, petId);
+        if (counterpart?.owner_user_id != null) {
+          await pushForOwnerNotification({
+            recipient: counterpart.owner_user_id,
+            type: "pack_accepted",
+            subjectRef: packId,
+            petName: gate.petName,
+          });
+        }
         return Response.json({ ok: true });
       }
 
@@ -195,6 +229,17 @@ async function POST(request, { params }) {
         } catch (e) {
           if (!isMissingSchema(e)) throw e;
           return Response.json({ error: "Pack streaks aren't available yet", degraded: true }, { status: 503 });
+        }
+        if (result === "sent") {
+          const counterpart = await packCounterpart(packId, petId);
+          if (counterpart?.owner_user_id != null) {
+            await pushForOwnerNotification({
+              recipient: counterpart.owner_user_id,
+              type: "boop",
+              subjectRef: packId,
+              petName: gate.petName,
+            });
+          }
         }
         return Response.json({ ok: result === "sent", result });
       }
