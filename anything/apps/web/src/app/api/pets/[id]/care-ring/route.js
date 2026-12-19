@@ -14,6 +14,11 @@ import { withRequestContext, withSavepoint } from "@/app/api/utils/requestContex
 // never copied. Rest/vacation mode: a per-day rest_day flag (POST set_rest) + a pause range
 // (pet_streaks.paused_until, POST set_pause) — a rest/paused day NEVER breaks the ring or the streak.
 //
+// STREAK vs. RING (0231): the flame (pet_streaks.current_count) advances on ANY of walk/moment/care OR
+// a like/comment that day (see engagedDone below) — it no longer requires the full 3-segment ring to
+// close. ring_closed itself still means all three, unchanged; only what triggers app_advance_care_streak
+// changed. Pack/household streaks (0097/0105) still require the full close — not touched.
+//
 // OWNER-TZ DAY: resolved server-side as COALESCE(user_profiles.timezone,'America/Buenos_Aires'); the
 // current day is (now() AT TIME ZONE tz)::date, and every source is matched with
 // (ts AT TIME ZONE tz)::date = day. A ?day=YYYY-MM-DD override keeps it deterministically testable.
@@ -85,16 +90,27 @@ async function requirePetAccess(session, petIdRaw) {
   return { ownerUserId, petId, tz: prof.tz, today: toDayStr(prof.today), role };
 }
 
-// Derive the three segment booleans for (pet, owner, day, tz). Prefers the SHARED derivation
-// (app_pet_ring_segments, E13/0102 — counts EVERY contributor's logs by pet_id so any caregiver's walk/
-// moment/care fills the shared segment); degrades to the owner-scoped inline derivation when the function
-// is absent (pre-0102). For a household of one the two are identical.
+// Derive the three ring segments + engagedDone for (pet, owner, day, tz). Prefers the SHARED derivation
+// (app_pet_ring_segments, E13/0102, broadened in 0231 with a 4th engaged_done column — counts EVERY
+// contributor's logs by pet_id so any caregiver's walk/moment/care fills the shared segment); degrades to
+// the owner-scoped inline derivation when the function is absent (pre-0102). For a household of one the
+// two are identical. engagedDone (0231): did the OWNER like/comment on anything today — post_paws/
+// post_barks have no pet_id, so it's owner-scoped like care_done's health-log checks, not pet-scoped.
+// It feeds ONLY the streak-advance decision in GET below, never ring_closed (the 3-segment visual is
+// unchanged — walk/moment/care still have to be logged to close the ring itself).
 async function deriveSegments(petId, ownerUserId, tz, day) {
   let shared = null;
   try {
     await withSavepoint(async () => {
       const [d] = await sql`SELECT * FROM app_pet_ring_segments(${petId}, ${tz}, ${day}::date)`;
-      if (d) shared = { walkDone: !!d.walk_done, momentDone: !!d.moment_done, careDone: !!d.care_done };
+      if (d) {
+        shared = {
+          walkDone: !!d.walk_done,
+          momentDone: !!d.moment_done,
+          careDone: !!d.care_done,
+          engagedDone: !!d.engaged_done,
+        };
+      }
     });
   } catch (e) {
     if (e?.code !== UNDEFINED_FUNCTION) throw e; // only a missing function degrades to owner-scoped
@@ -145,12 +161,19 @@ async function deriveSegmentsOwnerScoped(petId, ownerUserId, tz, day) {
               OR gc.mood IS NOT NULL OR gc.energy IS NOT NULL
               OR (gc.notes IS NOT NULL AND gc.notes <> '')
             ))
-      ) AS care_done
+      ) AS care_done,
+      (
+        EXISTS (SELECT 1 FROM post_paws pw
+          WHERE pw.user_id = ${ownerUserId} AND (pw.created_at AT TIME ZONE ${tz})::date = ${day}::date)
+        OR EXISTS (SELECT 1 FROM post_barks pb
+          WHERE pb.user_id = ${ownerUserId} AND (pb.created_at AT TIME ZONE ${tz})::date = ${day}::date)
+      ) AS engaged_done
   `;
   const walkDone = !!d.walk_done;
   const momentDone = !!d.moment_done;
   const careDone = !!d.care_done;
-  return { walkDone, momentDone, careDone, ringClosed: walkDone && momentDone && careDone };
+  const engagedDone = !!d.engaged_done;
+  return { walkDone, momentDone, careDone, engagedDone, ringClosed: walkDone && momentDone && careDone };
 }
 
 async function GET(request, { params }) {
@@ -165,6 +188,10 @@ async function GET(request, { params }) {
     const day = isDayStr(dayParam) ? dayParam : today;
 
     const seg = await deriveSegments(petId, ownerUserId, tz, day);
+    // The streak keeps its flame for ANY app action today, not only a fully closed ring (Tats,
+    // 2026-12-19) — walk/moment/care already cover posting + logging; engagedDone adds likes/comments
+    // (0231). Computed from the SAME round trip as the other segments — no extra query on this hot path.
+    const anyActionDone = seg.walkDone || seg.momentDone || seg.careDone || seg.engagedDone;
 
     // Persist the derived state + read rest/pause. Wrapped in a SAVEPOINT so a pre-migration
     // missing table degrades to "derived only" instead of poisoning the request transaction.
@@ -193,9 +220,10 @@ async function GET(request, { params }) {
           RETURNING rest_day
         `,
         ];
-        // On close, advance the streak (E2) — idempotent; freezes bridge missed days; rest/pause
-        // never counts as a miss. The helper is the single source of truth for streak math.
-        if (seg.ringClosed) {
+        // On any action (not just a closed ring), advance the streak (E2) — idempotent; freezes
+        // bridge missed days; rest/pause never counts as a miss. The helper is the single source
+        // of truth for streak math.
+        if (anyActionDone) {
           queued.push(sql`SELECT app_advance_care_streak(${petId}, ${ownerUserId}, ${day}::date)`);
         }
         queued.push(sql`
