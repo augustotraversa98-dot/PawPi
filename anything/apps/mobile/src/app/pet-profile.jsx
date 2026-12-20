@@ -268,9 +268,8 @@ export default function PetProfileScreen({ embedded = false }) {
     t,
   ]);
 
-  // Has the viewer pawed this moment? This screen's own taps win; otherwise the server's flag when the profile API
-  // sends one (B-09: GET /api/pets/[id]/profile does not return user_has_pawed yet, so until it does an already-pawed
-  // moment opened here starts unfilled).
+  // Has the viewer pawed this moment? This screen's own taps win over the server's flag (B-09 fixed:
+  // GET /api/pets/[id]/profile now returns user_has_pawed) until this screen's own tap settles.
   const isPawedHere = useCallback(
     (post) => (post ? likedPosts[post.id] ?? post.user_has_pawed === true : false),
     [likedPosts],
@@ -301,9 +300,20 @@ export default function PetProfileScreen({ embedded = false }) {
           setDetailPost(bump(!isPawed));
           Alert.alert(t("feed.errorSaveTitle"), t("feed.errorSaveBody"));
         },
-        // The grid's copy of the moment (paw_count) comes from the profile query: refresh it so reopening the
-        // moment shows the new count.
-        onSuccess: () => refetch(),
+        // Refresh the grid, then resync the OPEN post's count/flag with the server's real values —
+        // this screen's own optimistic bump is only a placeholder until the real count lands (a
+        // post already pawed elsewhere no-ops server-side and must not stay bumped here).
+        onSuccess: async () => {
+          const result = await refetch();
+          const fresh = result?.data?.posts?.find((p) => p.id === postId);
+          if (!fresh) return;
+          setDetailPost((prev) =>
+            prev && prev.id === postId
+              ? { ...prev, paw_count: fresh.paw_count, user_has_pawed: fresh.user_has_pawed }
+              : prev,
+          );
+          setLikedPosts((m) => ({ ...m, [postId]: fresh.user_has_pawed === true }));
+        },
       },
     );
   }, [detailPost, isPawedHere, togglePaw, refetch, t]);

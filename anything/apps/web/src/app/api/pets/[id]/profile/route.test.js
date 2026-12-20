@@ -395,6 +395,25 @@ describe('GET /api/pets/[id]/profile', () => {
     expect((await res.json()).posts[0]).toMatchObject({ paw_count: 5, bark_count: 1 });
   });
 
+  // Bug: the viewer's own paw didn't travel with a post opened from the pet's profile (it does on
+  // the main feed), so a post they'd already pawed showed an unfilled paw there, and tapping it
+  // again then drifted the on-screen count away from the server's real one.
+  it('tells the viewer whether THEY already pawed each post, like the feed does', async () => {
+    auth.mockResolvedValue(SESSION);
+    sql
+      .mockResolvedValueOnce([PET_ROW])
+      .mockResolvedValueOnce([HEAD_ROW])
+      .mockResolvedValueOnce([VIEWER_OWNS_PET])
+      .mockResolvedValueOnce([{ ...POST_ROWS[0], user_has_pawed: true }]);
+
+    const res = await GET(req(), { params: { id: '2' } });
+
+    const postsSql = queryText(3).toLowerCase().replace(/\s+/g, ' ');
+    expect(postsSql).toContain('user_has_pawed');
+    expect(postsSql).toContain('current_app_user_id()');
+    expect((await res.json()).posts[0]).toMatchObject({ user_has_pawed: true });
+  });
+
   // ── Daily-moments gate (server-enforced; a client-only hide can be bypassed) ──
   describe('daily-moments gate', () => {
     const seedHead = () =>

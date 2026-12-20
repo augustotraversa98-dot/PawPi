@@ -5,7 +5,7 @@
 // The data hooks are mocked, so this exercises the screen's wiring, not fetch.
 
 import React from "react";
-import { render, fireEvent } from "@testing-library/react-native";
+import { render, fireEvent, waitFor } from "@testing-library/react-native";
 
 // Per-test fixtures the mocked hooks read from (must be `mock*`-prefixed to be
 // referenceable inside the hoisted jest.mock factories).
@@ -50,10 +50,16 @@ jest.mock("@/components/RefreshableScrollView", () => {
 });
 // The detail modal reports what the screen lets the viewer do with the open post.
 jest.mock("@/components/Feed/PostDetailModal", () => {
-  const { Text } = require("react-native");
+  const { Text, Pressable } = require("react-native");
   return {
-    PostDetailModal: ({ visible, canDelete, canEdit }) =>
-      visible ? <Text testID="detail-flags">{`del=${canDelete}|edit=${canEdit}`}</Text> : null,
+    PostDetailModal: ({ visible, canDelete, canEdit, post, liked, onToggleLike }) =>
+      visible ? (
+        <>
+          <Text testID="detail-flags">{`del=${canDelete}|edit=${canEdit}`}</Text>
+          <Text testID="detail-paw-state">{`liked=${liked}|count=${post?.paw_count}`}</Text>
+          <Pressable testID="detail-paw" onPress={onToggleLike} />
+        </>
+      ) : null,
   };
 });
 let mockMyProfileId;
@@ -74,8 +80,9 @@ jest.mock("@/hooks/useFriendStreaks", () => ({
     return { streaks: mockFriendStreaks, refetch: jest.fn() };
   },
 }));
+const mockTogglePawMutate = jest.fn();
 jest.mock("@/hooks/useFeedPosts", () => ({
-  useTogglePaw: () => ({ mutate: jest.fn() }),
+  useTogglePaw: () => ({ mutate: mockTogglePawMutate, isPending: false }),
   useUpdatePostCaption: () => ({ mutateAsync: jest.fn() }),
   useDeletePost: () => ({ mutateAsync: jest.fn() }),
 }));
@@ -133,6 +140,8 @@ beforeEach(() => {
   mockNavigate.mockReset();
   mockFriendStreaks = {};
   mockFriendStreakAsks.mockReset();
+  mockTogglePawMutate.mockReset();
+  mockProfileRefetch.mockReset();
   mockParams = { petId: "7", dogName: "Buddy", ownerName: "Alice" };
   mockProfile = {
     pet: {
@@ -501,6 +510,34 @@ describe("removing a moment from the dog profile", () => {
   test("the owner is not offered a delete the server refuses (a member's moment)", () => {
     expect(openFirstMoment({ dog: own, me: 10, authors: new Map([[MOMENT.id, 20]]) })).toBe(
       "del=false|edit=false",
+    );
+  });
+});
+
+// Bug: opening a moment from the pet's OWN profile could show an unfilled paw even when the
+// viewer had already pawed it (the profile API didn't say), and tapping it then left the
+// on-screen count drifted away from the server's real one, since this screen's own optimistic
+// bump never got corrected once the real count came back.
+describe("pawing a moment opened from the pet profile", () => {
+  const MOMENT = { id: 10, image_url: "http://img/10.png", caption: "hi", post_date: "2026-06-10", paw_count: 5 };
+
+  test("tapping an unfilled paw resyncs to the server's real count once the toggle settles", async () => {
+    mockViewer = { id: 7 };
+    mockProfile = { ...mockProfile, posts: [MOMENT], momentsLocked: false };
+    // The server no-ops this add (the viewer already pawed it some other way): the real count
+    // never moves, and the refetch after the toggle says so.
+    mockProfileRefetch.mockResolvedValue({ data: { posts: [{ ...MOMENT, paw_count: 5, user_has_pawed: true }] } });
+    mockTogglePawMutate.mockImplementation((_vars, { onSuccess }) => onSuccess());
+
+    const screen = render(<PetProfileScreen />);
+    fireEvent.press(screen.getAllByTestId("pet-profile-moment-tile")[0]);
+    expect(screen.getByTestId("detail-paw-state").props.children).toBe("liked=false|count=5");
+
+    fireEvent.press(screen.getByTestId("detail-paw"));
+
+    // Not the client's optimistic 6 — the server's real, unchanged 5, paw now correctly filled.
+    await waitFor(() =>
+      expect(screen.getByTestId("detail-paw-state").props.children).toBe("liked=true|count=5"),
     );
   });
 });
