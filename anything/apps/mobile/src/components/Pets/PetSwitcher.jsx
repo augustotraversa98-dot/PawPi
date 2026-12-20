@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { ChevronDown, ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,13 @@ import { PetAvatar } from "./PetAvatar";
 import { PetPickerSheet } from "./PetPickerSheet";
 import { AddDogModal } from "./AddDogModal";
 import { SharedPetBadge } from "./SharedPetBadge";
+
+// The picker and the add-dog form are each their own native <Modal>. SheetModal's close is
+// animated (~220ms), so the picker's modal is still presented while it slides off; opening the
+// add-dog modal in the same tick raced it on iOS (TestFlight, 2026-12-19: "add new pet" did
+// nothing, and the pill then stopped responding — the picker's modal never finished dismissing
+// either). Give the picker's close animation time to finish before presenting the next modal.
+const MODAL_HANDOFF_MS = 260;
 
 // Single entry point for switching/adding dogs. Owns the picker + add-dog modal
 // state so it can be dropped anywhere. `pill` is the compact header element
@@ -20,11 +27,15 @@ export function PetSwitcher({ variant = "pill" }) {
   const { data: currentPet, hasNoPets } = useCurrentPet();
   const [pickerVisible, setPickerVisible] = useState(false);
   const [addVisible, setAddVisible] = useState(false);
+  const addTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(addTimerRef.current), []);
 
-  // Close the picker before opening the form so the two modals never overlap.
+  // Close the picker, then open the form once the picker's own close animation has finished —
+  // see MODAL_HANDOFF_MS above.
   const openAdd = () => {
     setPickerVisible(false);
-    setAddVisible(true);
+    clearTimeout(addTimerRef.current);
+    addTimerRef.current = setTimeout(() => setAddVisible(true), MODAL_HANDOFF_MS);
   };
 
   const trigger =
