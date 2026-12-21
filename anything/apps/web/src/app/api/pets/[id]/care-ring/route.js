@@ -255,25 +255,19 @@ async function GET(request, { params }) {
       if (!isMissingSchema(e) && e?.code !== INSUFFICIENT_PRIV) throw e;
     }
 
-    // E7 pack streaks: on close, advance any shared "pack" flames where the partner also closed today.
-    // Its OWN savepoint so a pre-migration (0097 absent) pack helper never degrades the personal ring.
+    // E7 pack streaks + E14 family streak: on close, advance any shared "pack" flames where the partner
+    // also closed today, and the household flame IF every one of the owner's dogs closed today (and they
+    // opted in; no-op for a single-dog / not-opted-in household). Neither result feeds the response, so
+    // both are queued on ONE savepoint (one round trip instead of two) the same way the persist step above
+    // queues its statements. They degrade together on a missing pre-migration helper (0097/0105 absent) —
+    // idempotent per (pet, day) / (owner, day), so a transient degrade is just caught up by the next close.
     if (seg.ringClosed) {
       try {
         await withSavepoint(async () => {
-          await sql`SELECT app_advance_pack_streaks(${petId}, ${ownerUserId}, ${day}::date)`;
-        });
-      } catch (e) {
-        if (!isMissingSchema(e)) throw e;
-      }
-    }
-
-    // E14 family streak: on close, advance the household flame IF every one of the owner's dogs closed
-    // today (and they opted in). Its OWN savepoint so a pre-migration (0105 absent) helper never degrades
-    // the personal ring. No-op for a single-dog / not-opted-in household.
-    if (seg.ringClosed) {
-      try {
-        await withSavepoint(async () => {
-          await sql`SELECT app_advance_household_streak(${ownerUserId}, ${day}::date)`;
+          await Promise.all([
+            sql`SELECT app_advance_pack_streaks(${petId}, ${ownerUserId}, ${day}::date)`,
+            sql`SELECT app_advance_household_streak(${ownerUserId}, ${day}::date)`,
+          ]);
         });
       } catch (e) {
         if (!isMissingSchema(e)) throw e;
