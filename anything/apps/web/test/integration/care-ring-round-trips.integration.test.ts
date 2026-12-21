@@ -68,11 +68,12 @@ beforeEach(async () => {
 });
 
 const OPEN_BUDGET = 14;
-const CLOSED_BUDGET = 22;
+const CLOSED_BUDGET = 21;
 
 describe("care ring round-trip budget (wire flights, real Postgres)", () => {
-  // Measured with this change: open ring 14 flights, closed ring 22 (before: 18 and 26). Budgets are those numbers,
-  // so any statement that goes back to being awaited on its own fails here.
+  // Measured with this change: open ring 14 flights, closed ring 21 (before: 18 and 26, then 22 once the pack and
+  // household streak advances were queued together on one savepoint instead of two). Budgets are those numbers, so
+  // any statement that goes back to being awaited on its own fails here.
   it("an open ring (nothing logged) stays within its flight budget", async () => {
     const { status, body, flights } = await flightsOfOneRing();
     expect(status).toBe(200);
