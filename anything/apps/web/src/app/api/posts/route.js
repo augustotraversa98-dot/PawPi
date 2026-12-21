@@ -171,8 +171,40 @@ async function GET(request) {
     //    no active pet — Suggested carries the feed.
     // PERF: following / suggested / business reads are independent, so they are created here and awaited
     // TOGETHER below (pipelined on the request transaction: one round trip instead of three).
+    // PERF: the paw/bark counts and the user_profiles/pets joins used to run for EVERY post that
+    // passes the WHERE filter (not just the page), because the ORDER BY sorts on feed_sort_at (a
+    // window function) and a window function's input must be fully materialized before it can be
+    // sorted and LIMITed — so those two per-row subqueries and two joins scaled with the pet's/
+    // global post count, not with groupLimit. The `candidates` CTE now does ONLY the filter +
+    // window + sort + limit (narrow columns), and the subqueries/joins run just on the resulting
+    // groupLimit rows.
     const followingQuery = viewerPetId
       ? sql`
+          WITH candidates AS (
+            SELECT
+              p.id,
+              -- Daily carousel bump (0181): all of a pet's daily moments of one day sort at the time of the
+              -- day's NEWEST moment, so adding the video in the afternoon lifts the whole day card (photo
+              -- included, as its second slide) back to the top instead of leaving the photo pages below.
+              CASE WHEN p.is_daily_update
+                THEN max(p.created_at) OVER (PARTITION BY p.pet_id, p.post_date, p.is_daily_update)
+                ELSE p.created_at
+              END AS feed_sort_at,
+              p.created_at
+            FROM posts p
+            WHERE (
+              p.pet_id = ${viewerPetId}
+              OR p.pet_id IN (
+                SELECT followed_pet_id FROM pet_follows
+                WHERE follower_pet_id = ${viewerPetId}
+              )
+            )
+            -- Moderation (T3): hide content removed by us + content from a blocked user.
+            AND p.hidden_at IS NULL
+            AND NOT app_user_is_blocked(current_app_user_id(), p.user_id)
+            ORDER BY feed_sort_at DESC, p.created_at DESC, p.id DESC
+            LIMIT ${groupLimit}
+          )
           SELECT
             p.*,
             NULLIF(BTRIM(up.full_name), '') AS username,
@@ -184,41 +216,58 @@ async function GET(request) {
             to_char(pet.birthday, 'MM-DD') as pet_birthday_md,
             to_char(pet.birthday, '"9996-"MM-DD') as pet_birthday,
             pet.adoption_date as pet_adoption_date,
-            -- Daily carousel bump (0181): all of a pet's daily moments of one day sort at the time of the
-            -- day's NEWEST moment, so adding the video in the afternoon lifts the whole day card (photo
-            -- included, as its second slide) back to the top instead of leaving the photo pages below.
-            CASE WHEN p.is_daily_update
-              THEN max(p.created_at) OVER (PARTITION BY p.pet_id, p.post_date, p.is_daily_update)
-              ELSE p.created_at
-            END AS feed_sort_at,
+            c.feed_sort_at,
             (SELECT COUNT(*) FROM post_paws pc WHERE pc.post_id = p.id)::int as paw_count,
             (SELECT COUNT(*) FROM post_barks bc WHERE bc.post_id = p.id)::int as bark_count,
             EXISTS (
               SELECT 1 FROM post_paws mine
               WHERE mine.post_id = p.id AND mine.user_id = current_app_user_id()
             ) as user_has_pawed
-          FROM posts p
+          FROM candidates c
+          JOIN posts p ON p.id = c.id
           INNER JOIN user_profiles up ON p.user_id = up.id
           INNER JOIN pets pet ON p.pet_id = pet.id
-          WHERE (
-            p.pet_id = ${viewerPetId}
-            OR p.pet_id IN (
-              SELECT followed_pet_id FROM pet_follows
-              WHERE follower_pet_id = ${viewerPetId}
-            )
-          )
-          -- Moderation (T3): hide content removed by us + content from a blocked user.
-          AND p.hidden_at IS NULL
-          AND NOT app_user_is_blocked(current_app_user_id(), p.user_id)
-          ORDER BY feed_sort_at DESC, p.created_at DESC, p.id DESC
-          LIMIT ${groupLimit}
+          ORDER BY c.feed_sort_at DESC, c.created_at DESC, p.id DESC
         `
       : [];
 
     // 2) Suggested: public pets globally, excluding pets the viewer already
     //    follows and the viewer's own pet (newest first). When there's no active
     //    pet the guards are no-ops and this returns the full global feed.
+    // PERF: same restructuring as the Following query above — filter/window/sort/limit on narrow
+    // columns in `candidates`, then join + count only the resulting groupLimit rows. is_demo lives on
+    // user_profiles, so the candidates CTE still needs that one join to apply the demo exclusion before
+    // the LIMIT (it stays cheap: an indexed PK join, not a per-row subquery).
     const suggestedQuery = sql`
+      WITH candidates AS (
+        SELECT
+          p.id,
+          -- Daily carousel bump (0181): see the Following query.
+          CASE WHEN p.is_daily_update
+            THEN max(p.created_at) OVER (PARTITION BY p.pet_id, p.post_date, p.is_daily_update)
+            ELSE p.created_at
+          END AS feed_sort_at,
+          p.created_at
+        FROM posts p
+        INNER JOIN user_profiles up ON p.user_id = up.id
+        WHERE (
+          ${viewerPetId}::int IS NULL
+          OR (
+            p.pet_id <> ${viewerPetId}
+            AND p.pet_id NOT IN (
+              SELECT followed_pet_id FROM pet_follows
+              WHERE follower_pet_id = ${viewerPetId}
+            )
+          )
+        )
+        -- Moderation (T3): hide content removed by us + content from a blocked user.
+        AND p.hidden_at IS NULL
+        AND NOT app_user_is_blocked(current_app_user_id(), p.user_id)
+        -- Exclude demo/seed posts (0111) from the Suggested feed of real users.
+        AND up.is_demo IS NOT TRUE
+        ORDER BY feed_sort_at DESC, p.created_at DESC, p.id DESC
+        LIMIT ${groupLimit}
+      )
       SELECT
         p.*,
         NULLIF(BTRIM(up.full_name), '') AS username,
@@ -230,37 +279,18 @@ async function GET(request) {
         to_char(pet.birthday, 'MM-DD') as pet_birthday_md,
         to_char(pet.birthday, '"9996-"MM-DD') as pet_birthday,
         pet.adoption_date as pet_adoption_date,
-        -- Daily carousel bump (0181): see the Following query.
-        CASE WHEN p.is_daily_update
-          THEN max(p.created_at) OVER (PARTITION BY p.pet_id, p.post_date, p.is_daily_update)
-          ELSE p.created_at
-        END AS feed_sort_at,
+        c.feed_sort_at,
         (SELECT COUNT(*) FROM post_paws pc WHERE pc.post_id = p.id)::int as paw_count,
         (SELECT COUNT(*) FROM post_barks bc WHERE bc.post_id = p.id)::int as bark_count,
         EXISTS (
           SELECT 1 FROM post_paws mine
           WHERE mine.post_id = p.id AND mine.user_id = current_app_user_id()
         ) as user_has_pawed
-      FROM posts p
+      FROM candidates c
+      JOIN posts p ON p.id = c.id
       INNER JOIN user_profiles up ON p.user_id = up.id
       INNER JOIN pets pet ON p.pet_id = pet.id
-      WHERE (
-        ${viewerPetId}::int IS NULL
-        OR (
-          p.pet_id <> ${viewerPetId}
-          AND p.pet_id NOT IN (
-            SELECT followed_pet_id FROM pet_follows
-            WHERE follower_pet_id = ${viewerPetId}
-          )
-        )
-      )
-      -- Moderation (T3): hide content removed by us + content from a blocked user.
-      AND p.hidden_at IS NULL
-      AND NOT app_user_is_blocked(current_app_user_id(), p.user_id)
-      -- Exclude demo/seed posts (0111) from the Suggested feed of real users.
-      AND up.is_demo IS NOT TRUE
-      ORDER BY feed_sort_at DESC, p.created_at DESC, p.id DESC
-      LIMIT ${groupLimit}
+      ORDER BY c.feed_sort_at DESC, c.created_at DESC, p.id DESC
     `;
 
     // 3) Business "daily moments": posts from PROVIDERS the current user FOLLOWS
