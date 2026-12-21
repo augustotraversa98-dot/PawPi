@@ -29,3 +29,16 @@ describe("api ghost-session guard", () => {
     expect(g).not.toMatch(/sub != null && typeof iat === 'number'/);
   });
 });
+
+// Regression guard: a thrown AuthError (UnknownAction, InvalidProvider, InvalidCheck — a stale
+// callback, an unsupported action, a scanner probing a disabled provider) used to fall through to
+// the generic onError and answer 500, making /api/auth/* the top 5xx route in production health
+// digests (see authErrorGuard.js). authErrorGuard.test.js covers the guard function in isolation;
+// this keeps it wired around the real handler mounted on /api/auth/*.
+describe("auth error guard wiring", () => {
+  it("wraps authHandler() with authErrorGuard() on the /api/auth/* mount", () => {
+    const src = readFileSync(resolve(__dirname, "../../../../__create/index.ts"), "utf8");
+    const mount = src.slice(src.indexOf("app.use('/api/auth/*'"), src.indexOf("stampSessionExpired()"));
+    expect(mount).toMatch(/return authErrorGuard\(authHandler\(\)\)\(c, next\);/);
+  });
+});
