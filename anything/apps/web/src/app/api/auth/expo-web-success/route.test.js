@@ -14,6 +14,7 @@ const req = () => new Request("https://app.pawpi.test/api/auth/expo-web-success"
 beforeEach(() => {
   process.env.AUTH_URL = "https://app.pawpi.test";
   delete process.env.APP_WEB_ORIGIN;
+  delete process.env.APP_BASE_URL;
   process.env.NODE_ENV = "production";
   vi.restoreAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -57,12 +58,25 @@ describe("GET /api/auth/expo-web-success", () => {
   it("in production with no configured origin, refuses to broadcast the token", async () => {
     delete process.env.AUTH_URL;
     delete process.env.APP_WEB_ORIGIN;
+    delete process.env.APP_BASE_URL;
     getToken.mockResolvedValueOnce("raw.jwt.token").mockResolvedValueOnce({ sub: "u1" });
     const res = await GET(req());
     expect(res.status).toBe(500);
     const html = await res.text();
     expect(html).not.toContain("raw.jwt.token");
     expect(html).not.toContain(", '*')");
+  });
+
+  it("falls back to APP_BASE_URL when AUTH_URL/APP_WEB_ORIGIN are unset", async () => {
+    delete process.env.AUTH_URL;
+    delete process.env.APP_WEB_ORIGIN;
+    process.env.APP_BASE_URL = "https://www.pawpi.info";
+    getToken
+      .mockResolvedValueOnce("raw.jwt.token")
+      .mockResolvedValueOnce({ sub: "u1", email: "a@b.com", name: "Rex" });
+    const html = await (await GET(req())).text();
+    expect(html).toContain('"https://www.pawpi.info"');
+    expect(html).toContain("AUTH_SUCCESS");
   });
 
   it("allows the '*' fallback only in development", async () => {

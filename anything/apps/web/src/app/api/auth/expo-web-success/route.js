@@ -11,7 +11,10 @@ import { cspNonce } from '@/app/api/utils/securityHeaders';
 // HELD FOR REVIEW (auth-core-adjacent): confirm on-device login still works and that the production
 // AUTH_URL / APP_WEB_ORIGIN origin matches EXPO_PUBLIC_PROXY_BASE_URL before shipping.
 function resolveTargetOrigin() {
-	const configured = process.env.APP_WEB_ORIGIN || process.env.AUTH_URL;
+	// APP_BASE_URL (the app's own public origin, also used to build absolute links in outgoing
+	// email — see .env.example) is the last fallback: production has it set even when
+	// APP_WEB_ORIGIN/AUTH_URL are intentionally left unset (see the trustHost note below).
+	const configured = process.env.APP_WEB_ORIGIN || process.env.AUTH_URL || process.env.APP_BASE_URL;
 	if (configured) {
 		try {
 			return new URL(configured).origin;
