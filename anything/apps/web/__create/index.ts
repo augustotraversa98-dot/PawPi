@@ -344,6 +344,11 @@ if (process.env.AUTH_SECRET) {
       pages: {
         signIn: '/account/signin',
         signOut: '/account/logout',
+        // Without this, @auth/core answers GET /api/auth/error with its own built-in error
+        // page, which 500s off-platform and was the only route in production 5xx digests
+        // (health sweep, 2026-12-22). The sign-in page already reads ?error= and shows the
+        // matching copy (see account/signin/page.jsx), so send users there instead.
+        error: '/account/signin',
       },
       // NOTE: do NOT set `skipCSRFCheck` off-platform. The Anything platform
       // served /api/auth/csrf at its edge, so the client always got a token even

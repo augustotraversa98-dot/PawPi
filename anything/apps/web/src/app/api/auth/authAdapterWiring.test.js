@@ -42,3 +42,17 @@ describe("auth error guard wiring", () => {
     expect(mount).toMatch(/return authErrorGuard\(authHandler\(\)\)\(c, next\);/);
   });
 });
+
+// Regression guard: with no `pages.error`, @auth/core answers GET /api/auth/error (its own
+// action, see is-auth-action.ts) with its built-in error page, which 500s off-platform — this
+// was the only route in production 5xx digests (health sweep, 2026-12-22), driven by scanners
+// and stale callbacks hitting /api/auth/* and getting redirected to the error action. Point it
+// at the existing sign-in page instead, which already reads ?error= (account/signin/page.jsx).
+describe("auth error page wiring", () => {
+  it("points pages.error at the sign-in page", () => {
+    const src = readFileSync(resolve(__dirname, "../../../../__create/index.ts"), "utf8");
+    const start = src.indexOf("pages: {");
+    const cfg = src.slice(start, src.indexOf("},", start) + 2);
+    expect(cfg).toMatch(/error:\s*'\/account\/signin'/);
+  });
+});
