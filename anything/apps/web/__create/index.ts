@@ -344,6 +344,14 @@ if (process.env.AUTH_SECRET) {
       pages: {
         signIn: '/account/signin',
         signOut: '/account/logout',
+        // Without this, @auth/core answers a config-assertion failure (UntrustedHost,
+        // MissingSecret, InvalidCallbackUrl — e.g. a scanner sending a garbage callbackUrl)
+        // by rendering its own built-in error page inline, and that page is a real HTTP 500
+        // for error=Configuration — which made /api/auth/* the top 5xx route in production
+        // even with authErrorGuard.js in place, since nothing is thrown here for the guard to
+        // catch. Pointing pages.error at the sign-in page (it already reads ?error=) turns
+        // that into a 302 instead; @auth/core still logs the real error server-side either way.
+        error: '/account/signin',
       },
       // NOTE: do NOT set `skipCSRFCheck` off-platform. The Anything platform
       // served /api/auth/csrf at its edge, so the client always got a token even

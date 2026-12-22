@@ -42,3 +42,17 @@ describe("auth error guard wiring", () => {
     expect(mount).toMatch(/return authErrorGuard\(authHandler\(\)\)\(c, next\);/);
   });
 });
+
+// Regression guard: without pages.error, @auth/core answers a config-assertion failure
+// (UntrustedHost, MissingSecret, InvalidCallbackUrl — e.g. a scanner sending a garbage
+// callbackUrl) by rendering its own built-in error page inline, which is a real HTTP 500 for
+// error=Configuration. That happens before authErrorGuard.js ever runs (nothing is thrown), so
+// it was still the top 5xx route in production digests with the guard in place. Setting
+// pages.error makes @auth/core redirect (302) instead of answering 500 directly.
+describe("auth error page wiring", () => {
+  it("configures pages.error so @auth/core redirects instead of answering 500 inline", () => {
+    const src = readFileSync(resolve(__dirname, "../../../../__create/index.ts"), "utf8");
+    const cfg = src.slice(src.indexOf("pages: {"), src.indexOf("pages: {") + src.slice(src.indexOf("pages: {")).indexOf("},"));
+    expect(cfg).toMatch(/error:\s*['"][^'"]+['"]/);
+  });
+});
