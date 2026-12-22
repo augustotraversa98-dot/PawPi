@@ -35,36 +35,46 @@ async function GET(request, { params }) {
     }
     const petId = parseInt(params.id, 10);
 
-    const petRows = await sql`
-      SELECT id, name, handle, avatar_url FROM pets
-      WHERE id = ${petId} AND owner_user_id = ${ownerUserId} LIMIT 1
-    `;
+    const { searchParams } = new URL(request.url);
+    const dayParam = searchParams.get("day");
+
+    // `pet` and `prof` don't depend on each other — pipeline them into one round trip instead
+    // of two (same pattern as care-ring's owner-check batching; see docs/perf-audit-2026-10-23.md).
+    const [petRows, [prof]] = await Promise.all([
+      sql`
+        SELECT id, name, handle, avatar_url FROM pets
+        WHERE id = ${petId} AND owner_user_id = ${ownerUserId} LIMIT 1
+      `,
+      sql`
+        SELECT COALESCE(timezone, 'America/Buenos_Aires') AS tz,
+               (now() AT TIME ZONE COALESCE(timezone, 'America/Buenos_Aires'))::date AS today
+        FROM user_profiles WHERE id = ${ownerUserId}
+      `,
+    ]);
     if (petRows.length === 0) {
       return Response.json({ error: "Pet not found" }, { status: 404 });
     }
     const pet = petRows[0];
-
-    const { searchParams } = new URL(request.url);
-    const dayParam = searchParams.get("day");
-    const [prof] = await sql`
-      SELECT COALESCE(timezone, 'America/Buenos_Aires') AS tz,
-             (now() AT TIME ZONE COALESCE(timezone, 'America/Buenos_Aires'))::date AS today
-      FROM user_profiles WHERE id = ${ownerUserId}
-    `;
     const tz = prof.tz;
     const day = isDayStr(dayParam) ? dayParam : toDayStr(prof.today);
 
-    // Walks in the last 7 owner-tz days (inclusive of `day`).
-    const [walkRow] = await sql`
-      SELECT count(*)::int AS n FROM health_walk_logs
-      WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId}
-        AND (start_time AT TIME ZONE ${tz})::date > ${day}::date - 7
-        AND (start_time AT TIME ZONE ${tz})::date <= ${day}::date
-    `;
-    const [momentRow] = await sql`
-      SELECT count(*)::int AS n FROM posts
-      WHERE pet_id = ${petId} AND is_daily_update = true
-    `;
+    // The two plain counts don't depend on each other — pipeline them into one round trip.
+    // (The streak and care-recap reads below each need their own SAVEPOINT, and the codebase
+    // has no precedent for running two SAVEPOINTs concurrently on one transaction, so those stay
+    // sequential rather than guessing at an unproven interleaving.)
+    const [[walkRow], [momentRow]] = await Promise.all([
+      // Walks in the last 7 owner-tz days (inclusive of `day`).
+      sql`
+        SELECT count(*)::int AS n FROM health_walk_logs
+        WHERE pet_id = ${petId} AND owner_user_id = ${ownerUserId}
+          AND (start_time AT TIME ZONE ${tz})::date > ${day}::date - 7
+          AND (start_time AT TIME ZONE ${tz})::date <= ${day}::date
+      `,
+      sql`
+        SELECT count(*)::int AS n FROM posts
+        WHERE pet_id = ${petId} AND is_daily_update = true
+      `,
+    ]);
 
     // Streak (E0/E2) — degrade cleanly if the table isn't applied yet.
     let streak = null;
