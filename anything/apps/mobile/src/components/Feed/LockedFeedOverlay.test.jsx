@@ -59,6 +59,15 @@ describe("LockedFeedOverlay — scrollable blurred FOMO feed", () => {
     expect(getByText(/what Pet1/)).toBeTruthy();
   });
 
+  it("asks about the viewer's own pet in the headline, not the poster's", () => {
+    const { getAllByText } = render(
+      <LockedFeedOverlay posts={[post(1), post(2)]} petName="Rex" onPostPress={() => {}} />,
+    );
+    // The headline names the viewer's own active pet (petName="Rex"), never the
+    // posting pet (Pet1/Pet2) — those stay in the CTA sub-line below it.
+    expect(getAllByText("What did Rex do today?")).toHaveLength(2);
+  });
+
   it("keeps each card's identity visible but obscures the caption", () => {
     const { getByText, getAllByTestId, queryByText } = render(
       <LockedFeedOverlay posts={[post(1)]} petName="Rex" onPostPress={() => {}} />,
