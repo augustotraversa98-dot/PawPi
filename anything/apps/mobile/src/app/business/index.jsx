@@ -337,12 +337,28 @@ export default function BusinessHome() {
   // capability the providers list already carries — no extra fetch. (The workspace itself
   // empty-states cleanly if the account isn't active walker staff.)
   const hasWalker = (activeProvider?.capabilities ?? []).includes("walker");
-  const { data: bookings = [], refetch: refetchBookings } = useProviderBookings(providerId);
-  const { data: unreadCount = 0, refetch: refetchUnread } = useProviderUnreadCount(providerId);
-  const { data: adoptionApps = [], refetch: refetchAdoptionApps } =
-    useProviderAdoptionApplications(providerId, {
-      enabled: hasAdoption,
-    });
+  const {
+    data: bookings = [],
+    isLoading: loadingBookings,
+    refetch: refetchBookings,
+  } = useProviderBookings(providerId);
+  const {
+    data: unreadCount = 0,
+    isLoading: loadingUnread,
+    refetch: refetchUnread,
+  } = useProviderUnreadCount(providerId);
+  const {
+    data: adoptionApps = [],
+    isLoading: loadingAdoptionApps,
+    refetch: refetchAdoptionApps,
+  } = useProviderAdoptionApplications(providerId, {
+    enabled: hasAdoption,
+  });
+  // (AUDIT_2026-12 A-41) The glance card below has no gate of its own, so without this flag it
+  // renders "0 bookings / 0 unread" the instant loadingProviders flips false, then pops to the
+  // real numbers as each of these 3 independent reads finishes on its own clock.
+  const loadingGlance =
+    loadingBookings || loadingUnread || (hasAdoption && loadingAdoptionApps);
   // Only vet businesses can be invited to see a record.
   const hasVet = (activeProvider?.capabilities ?? []).includes("vet");
   const { data: shareOffers, refetch: refetchShareOffers } = useProviderShareOffers(
@@ -639,48 +655,56 @@ export default function BusinessHome() {
             {t("business.today.glanceTitle")}
           </Text>
 
-          {/* Bookings today → Bookings tab */}
-          <GlanceRow
-            testID="glance-bookings"
-            icon={<CalendarClock size={20} color={COLORS.coral} />}
-            label={t("business.today.bookingsLabel")}
-            value={todayBookingCount}
-            detail={
-              nextBooking
-                ? `${t("business.today.nextUp")}: ${[
-                    nextBooking.appointment_time
-                      ? formatDisplayTime(nextBooking.appointment_time)
-                      : null,
-                    nextBooking.service_name || nextBooking.pet_name,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}`
-                : t("business.today.noBookingsToday")
-            }
-            onPress={() => router.push("/business/bookings")}
-          />
+          {loadingGlance ? (
+            <View style={{ paddingVertical: SPACING.md, alignItems: "center" }}>
+              <ActivityIndicator color={COLORS.coral} />
+            </View>
+          ) : (
+            <>
+              {/* Bookings today → Bookings tab */}
+              <GlanceRow
+                testID="glance-bookings"
+                icon={<CalendarClock size={20} color={COLORS.coral} />}
+                label={t("business.today.bookingsLabel")}
+                value={todayBookingCount}
+                detail={
+                  nextBooking
+                    ? `${t("business.today.nextUp")}: ${[
+                        nextBooking.appointment_time
+                          ? formatDisplayTime(nextBooking.appointment_time)
+                          : null,
+                        nextBooking.service_name || nextBooking.pet_name,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}`
+                    : t("business.today.noBookingsToday")
+                }
+                onPress={() => router.push("/business/bookings")}
+              />
 
-          {/* Unread messages → Messages tab */}
-          <GlanceRow
-            testID="glance-messages"
-            icon={<MessageCircle size={20} color={COLORS.coral} />}
-            label={t("business.today.unreadLabel")}
-            value={Number(unreadCount) || 0}
-            onPress={() => router.push("/business/messages")}
-          />
+              {/* Unread messages → Messages tab */}
+              <GlanceRow
+                testID="glance-messages"
+                icon={<MessageCircle size={20} color={COLORS.coral} />}
+                label={t("business.today.unreadLabel")}
+                value={Number(unreadCount) || 0}
+                onPress={() => router.push("/business/messages")}
+              />
 
-          {/* Pending adoption applications (adoption capability only) — taps through to the
-              adoption review inbox (A2), where staff approve/decline/mark-under-review. */}
-          {hasAdoption ? (
-            <GlanceRow
-              testID="glance-applications"
-              icon={<PawPrint size={20} color={COLORS.coral} />}
-              label={t("business.today.applicationsLabel")}
-              value={pendingAppCount}
-              onPress={() => router.push("/business-adoption")}
-              last
-            />
-          ) : null}
+              {/* Pending adoption applications (adoption capability only) — taps through to the
+                  adoption review inbox (A2), where staff approve/decline/mark-under-review. */}
+              {hasAdoption ? (
+                <GlanceRow
+                  testID="glance-applications"
+                  icon={<PawPrint size={20} color={COLORS.coral} />}
+                  label={t("business.today.applicationsLabel")}
+                  value={pendingAppCount}
+                  onPress={() => router.push("/business-adoption")}
+                  last
+                />
+              ) : null}
+            </>
+          )}
         </View>
 
         {/* Owners' invitations to see a record, while any waits for an answer. */}

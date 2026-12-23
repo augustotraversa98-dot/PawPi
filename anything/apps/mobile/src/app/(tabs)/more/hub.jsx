@@ -160,8 +160,6 @@ export default function MyHubScreen() {
       <ActivityIndicator color={COLORS.coral} />
     );
 
-  const loading = access.isLoading && favorites.isLoading;
-
   const refetch = () => {
     access.refetch();
     favorites.refetch();
@@ -190,12 +188,11 @@ export default function MyHubScreen() {
         </Text>
       </View>
 
-      {loading ? (
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <ActivityIndicator color={COLORS.coral} />
-        </View>
-      ) : (
-        <RefreshableScrollView
+      {/* (AUDIT_2026-12 A-41) No top-level loading gate — each section below already has its
+          own (SectionCard's `!entries`/`!favList`/`!followedList` checks), and a combined
+          `access.isLoading && favorites.isLoading` gate let the slower section's content pop
+          in below the faster one once it alone flipped the page past "loading". */}
+      <RefreshableScrollView
           refetch={refetch}
           contentContainerStyle={{ padding: 16, paddingBottom: bottomClearance + 32 }}
         >
@@ -285,7 +282,6 @@ export default function MyHubScreen() {
             )}
           </SectionCard>
         </RefreshableScrollView>
-      )}
     </View>
   );
 }

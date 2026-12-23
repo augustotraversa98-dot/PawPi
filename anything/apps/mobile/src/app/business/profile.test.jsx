@@ -41,11 +41,11 @@ jest.mock("@/hooks/useActiveProvider", () => ({
   default: () => mockActive,
 }));
 
-// Public profile read (storefront-by-slug) + the follow query BusinessStatRow reads live.
+// Public profile read (storefront-by-slug) — BusinessStatRow now reads followersCount from its
+// `stats` payload instead of a separate follow query (AUDIT_2026-12 A-41).
 const mockProfile = { data: undefined, isLoading: false, isError: false, refetch: jest.fn() };
 jest.mock("@/hooks/useProviders", () => ({
   useProviderProfile: () => mockProfile,
-  useProviderFollow: () => ({ data: { following: false, followersCount: 12 } }),
 }));
 
 const mockStash = jest.fn();
@@ -66,17 +66,17 @@ beforeEach(() => {
 test("renders the stat row (real counts) + recent moments", () => {
   mockProfile.data = {
     provider: { id: 7, slug: "city-vets", name: "City Vets", logo_url: null, bio: "We love pets" },
-    stats: { postsCount: 4, pawsCount: 9, barksCount: 3 },
+    stats: { postsCount: 4, pawsCount: 9, barksCount: 3, followersCount: 12 },
     posts: [
       { id: 11, image_urls: ["https://cdn/a.jpg"], comment_count: 2 },
     ],
   };
 
   const { getByText, getByTestId } = render(<BusinessProfile />);
-  // Stat strip values from the public profile read + live follower count.
+  // Stat strip values, all from the public profile read.
   expect(getByText("4")).toBeTruthy(); // posts
   expect(getByText("9")).toBeTruthy(); // paws
-  expect(getByText("12")).toBeTruthy(); // followers (live)
+  expect(getByText("12")).toBeTruthy(); // followers
   expect(getByTestId("business-profile-moment")).toBeTruthy();
 });
 

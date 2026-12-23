@@ -323,6 +323,8 @@ export function useTodayReminders({ now } = {}) {
     wellnessQuery.isLoading ||
     weightQuery.isLoading ||
     medicalQuery.isLoading ||
+    foodQuery.isLoading ||
+    walkQuery.isLoading ||
     photoQuery.isLoading;
 
   return {

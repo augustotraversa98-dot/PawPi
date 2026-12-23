@@ -118,7 +118,10 @@ async function GET(request, { params }) {
             (SELECT count(*)::int FROM vp) AS posts_count,
             (SELECT count(*)::int FROM provider_post_paws pw JOIN vp ON vp.id = pw.post_id) AS paws_count,
             (SELECT count(*)::int FROM provider_post_comments c JOIN vp ON vp.id = c.post_id
-              WHERE c.deleted_at IS NULL AND c.hidden_at IS NULL) AS barks_count
+              WHERE c.deleted_at IS NULL AND c.hidden_at IS NULL) AS barks_count,
+            -- (AUDIT_2026-12 A-41) Carried here too so BusinessStatRow doesn't need its own
+            -- /follow round trip just to show the count (same GET /follow computes this).
+            (SELECT count(*)::int FROM provider_follows WHERE provider_id = (SELECT id FROM prov)) AS followers_count
         ) x) AS stats,
         -- Walk packages (ticket B2) - this walker's ACTIVE prepaid packs (public offerings).
         (SELECT COALESCE(jsonb_agg(x ORDER BY x._ord), '[]'::jsonb) FROM (
@@ -169,6 +172,7 @@ async function GET(request, { params }) {
     const postsCount = statsRow.posts_count ?? 0;
     const pawsCount = statsRow.paws_count ?? 0;
     const barksCount = statsRow.barks_count ?? 0;
+    const followersCount = statsRow.followers_count ?? 0;
     const postsWithCounts = (posts ?? []).map((p) => ({
       ...p,
       comment_count: p.comment_count ?? 0,
@@ -183,7 +187,7 @@ async function GET(request, { params }) {
       walk_packages: walkPackages ?? [],
       reviews: reviews ?? [],
       posts: postsWithCounts,
-      stats: { postsCount, pawsCount, barksCount },
+      stats: { postsCount, pawsCount, barksCount, followersCount },
     });
   } catch (error) {
     console.error("[GET /api/providers/public/[slug]] Error:", error.message);

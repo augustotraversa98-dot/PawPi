@@ -681,7 +681,7 @@ function GroupHeader({ label }) {
 
 // One category row. `onToggle` present → a Switch (push categories); absent → an info row with a
 // "bell only" tag (in-app-only categories are shown for transparency but can't be turned off).
-function BusinessNotifRow({ row, enabled, onToggle, isLast, t }) {
+function BusinessNotifRow({ row, enabled, onToggle, isLast, t, disabled }) {
   const Icon = BUSINESS_NOTIF_ICON[row.key] || Bell;
   return (
     <View
@@ -722,6 +722,7 @@ function BusinessNotifRow({ row, enabled, onToggle, isLast, t }) {
           accessibilityLabel={t(row.labelKey)}
           value={enabled}
           onValueChange={(v) => onToggle(row.key, v)}
+          disabled={disabled}
           trackColor={{ false: C.peach, true: C.coral }}
           thumbColor="#FFF"
         />
@@ -760,6 +761,9 @@ function BusinessNotificationToggles({ onTurnOn }) {
   };
 
   // The enabled state to display: the loaded pref, else the category's catalog default.
+  // (AUDIT_2026-12 A-41) The catalog default is only a guess until prefs load, so the toggle
+  // is disabled (not just rendered) until then — otherwise a push category the owner actually
+  // turned off briefly shows as ON for one round trip.
   const isEnabled = (key) =>
     prefs && prefs[key] !== undefined ? prefs[key] : categoryDefaultEnabled(key);
 
@@ -777,6 +781,7 @@ function BusinessNotificationToggles({ onTurnOn }) {
           t={t}
           enabled={isEnabled(row.key)}
           onToggle={toggle}
+          disabled={!prefs}
           isLast={i === pushRows.length - 1}
         />
       ))}
@@ -792,6 +797,7 @@ function BusinessNotificationToggles({ onTurnOn }) {
               t={t}
               enabled={isEnabled(row.key)}
               onToggle={toggle}
+              disabled={!prefs}
               isLast={i === optionalRows.length - 1}
             />
           ))}

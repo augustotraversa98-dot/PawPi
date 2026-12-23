@@ -67,8 +67,12 @@ export default function PlaceScreen() {
   const { id } = useLocalSearchParams();
   const idStr = Array.isArray(id) ? id[0] : id;
 
-  const { data: place, isLoading, isError, refetch } = usePlaceDetail(idStr);
-  const { data: reviewData } = usePlaceReviews(idStr);
+  const { data: place, isLoading: loadingPlace, isError, refetch } = usePlaceDetail(idStr);
+  const { data: reviewData, isLoading: loadingReviews } = usePlaceReviews(idStr);
+  // (AUDIT_2026-12 A-41) usePlaceDetail and usePlaceReviews are two independent round trips;
+  // without waiting on both, the rating badge, the Overview rating card and the Reviews tab
+  // render empty/zero the instant the place loads, then visibly fill in once reviews land.
+  const isLoading = loadingPlace || loadingReviews;
   const { data: myProfileId } = useMyProfileId();
   const { data: saved = [] } = useSavedPlaces();
   const save = useSavePlace();

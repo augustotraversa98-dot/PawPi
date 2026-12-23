@@ -56,7 +56,7 @@ import {
 import calendarCopy from "../i18n/calendar";
 import bookingsCopy from "../i18n/bookings";
 import { useProviderCopy } from "../i18n/lib/useProviderCopy";
-import { fill, formatDate, formatMoney } from "../i18n/lib/format";
+import { fill, formatDate, formatMoney, PANEL_TIME_ZONE } from "../i18n/lib/format";
 import { bookingStatusName, providerTypeName } from "../i18n/lib/labels";
 import { serverErrorMessage } from "../i18n/lib/serverError";
 
@@ -127,7 +127,11 @@ export default function ProviderCalendar({ providerId, initialAnchor, openBookin
   // The provider's IANA zone (providers.time_zone) so the popover renders in the
   // provider's own wall-clock — same source the inbox / ProviderAvailability use.
   const { data: providerData } = useProvider(providerId);
-  const timeZone = providerData?.provider?.time_zone;
+  // (AUDIT_2026-12 A-41) Default to the panel's fallback zone instead of undefined while this
+  // query is in flight — "Omitted/invalid zone -> local" in lib/calendar.js means bookings
+  // would otherwise briefly render in the browser's local time zone, then visibly jump once
+  // the real one loads.
+  const timeZone = providerData?.provider?.time_zone || PANEL_TIME_ZONE;
   // Business hours (Horario de atención): what's outside them is greyed, and anything placed there is flagged.
   const { data: windowsData } = useAvailabilityWindows(providerId);
   const openRanges = useMemo(

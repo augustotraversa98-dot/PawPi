@@ -362,7 +362,10 @@ export default function DataAccessScreen() {
     <View style={{ flex: 1, backgroundColor: COLORS.cream }}>
       {header}
 
-      {isLoading ? (
+      {/* (AUDIT_2026-12 A-41) Gate on every section's source, not just `grants` — otherwise the
+          spinner disappears once grants resolves while "Who has access" and "Invitations
+          waiting" (access / offers, below) are still mid-flight and pop in a beat later. */}
+      {isLoading || access.isLoading || (isOwner && offers.isLoading) ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={COLORS.coral} />
         </View>
