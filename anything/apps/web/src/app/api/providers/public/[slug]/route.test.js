@@ -106,7 +106,7 @@ describe('GET /api/providers/public/[slug]', () => {
       walk_packages: [{ id: 1, walks_count: 10, price_cents: 9000, currency: 'ARS' }],
       reviews: [{ ...REVIEWS[0], created_at: '2026-12-02T10:00:00.000Z' }],
       posts: [{ ...POSTS[0], created_at: '2026-12-01T10:00:00.000Z', comment_count: 0 }],
-      stats: { postsCount: 1, pawsCount: 2, barksCount: 3 },
+      stats: { postsCount: 1, pawsCount: 2, barksCount: 3, followersCount: 0 },
     });
 
     // Services are scoped to the published provider and active=true only.
@@ -181,18 +181,22 @@ describe('GET /api/providers/public/[slug]', () => {
     expect(text).toContain('jsonb_agg(x ORDER BY x._ord)');
   });
 
-  it('ticket 2.93: returns social stats { postsCount, pawsCount, barksCount } from one aggregate read', async () => {
+  it('ticket 2.93: returns social stats { postsCount, pawsCount, barksCount, followersCount } from one aggregate read', async () => {
     auth.mockResolvedValue(SESSION);
-    sql.mockResolvedValueOnce(ROW({ ...PUBLISHED, stats: { posts_count: 4, paws_count: 0, barks_count: 7 } }));
+    sql.mockResolvedValueOnce(ROW({
+      ...PUBLISHED,
+      stats: { posts_count: 4, paws_count: 0, barks_count: 7, followers_count: 9 },
+    }));
 
     const res = await GET(req(), PARAMS);
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.stats).toEqual({ postsCount: 4, pawsCount: 0, barksCount: 7 });
+    expect(body.stats).toEqual({ postsCount: 4, pawsCount: 0, barksCount: 7, followersCount: 9 });
 
     const text = queryText();
     expect(text).toContain('provider_post_paws');
     expect(text).toContain('provider_post_comments');
+    expect(text).toContain('provider_follows');
     expect(text).toContain('hidden_at IS NULL');
   });
 
@@ -203,7 +207,7 @@ describe('GET /api/providers/public/[slug]', () => {
     expect(body).toEqual({
       provider: PUBLISHED.provider,
       locations: [], services: [], capabilities: [], products: [], walk_packages: [], reviews: [], posts: [],
-      stats: { postsCount: 0, pawsCount: 0, barksCount: 0 },
+      stats: { postsCount: 0, pawsCount: 0, barksCount: 0, followersCount: 0 },
     });
   });
 

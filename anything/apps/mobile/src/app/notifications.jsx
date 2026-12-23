@@ -796,7 +796,7 @@ export default function NotificationsScreen() {
   } = useNotifications();
   const markRead = useMarkNotificationsRead();
   const deleteNotifications = useDeleteNotifications();
-  const { data: followRequests } = useFollowRequests();
+  const { data: followRequests, isLoading: followRequestsLoading } = useFollowRequests();
   const answerFollowRequest = useAnswerFollowRequest();
   const pendingFollowRequests = followRequests || [];
   const setActiveProvider = useActiveProviderStore((s) => s.setActiveProviderId);
@@ -805,14 +805,14 @@ export default function NotificationsScreen() {
   // are owner-scoped grants, not social notifications — they'd otherwise only be
   // visible if the owner manually opened More → Data Access. Surface them in the
   // bell so a request the owner would want to approve/deny is impossible to miss.
-  const { data: careGrants } = useAllCareAccessGrants();
+  const { data: careGrants, isLoading: careGrantsLoading } = useAllCareAccessGrants();
 
   // Vet-note awareness (Flow A): when a vet adds a note to the current pet's
   // record, surface it in the bell so the owner isn't left to discover it inside a
   // collapsed Vet Record section. Scoped to the current pet (the notes API is
   // per-pet) and bounded by recency so it ages out without a read-state store.
   const { data: currentPet } = useCurrentPet();
-  const { data: vetNotes } = useRecentVetNotes(currentPet?.id);
+  const { data: vetNotes, isLoading: vetNotesLoading } = useRecentVetNotes(currentPet?.id);
 
   // Merge: local reminder notifications (those with a reminderId) + the real social
   // notifications from the API + pending care-access requests + recent vet notes,
@@ -1190,8 +1190,13 @@ export default function NotificationsScreen() {
           </View>
         ) : null}
         {/* Loading / error gates (AUDIT_2026-09 A-09): the list used to render "all caught
-            up" while the fetch was in flight and stayed that way on failure. */}
-        {dbLoading && filteredNotifications.length === 0 ? (
+            up" while the fetch was in flight and stayed that way on failure.
+            (AUDIT_2026-12 A-41): gate on every source the merged list depends on, not
+            just dbNotifications — otherwise access/follow-request/vet-note rows pop in
+            a beat after the list already looks finished loading. */}
+        {(dbLoading || followRequestsLoading || careGrantsLoading ||
+          (currentPet?.id != null && vetNotesLoading)) &&
+        filteredNotifications.length === 0 ? (
           <View style={{ alignItems: "center", paddingVertical: 80 }} testID="notifications-loading">
             <ActivityIndicator color={COLORS.coral} />
           </View>

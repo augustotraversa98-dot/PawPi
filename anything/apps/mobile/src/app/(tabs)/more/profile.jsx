@@ -358,6 +358,10 @@ export default function ProfileScreen() {
 // (no fake data); the coat/skin notes also appear in the pet's Health timeline.
 function GroomingSection({ sessions }) {
   const { t } = useTranslation();
+  // (AUDIT_2026-12 A-41) `sessions` is undefined while its own fetch is still in flight (it's
+  // not covered by the screen's `loadingPet` gate) — don't flash the empty state for that
+  // window, only once we actually know there are no sessions.
+  if (sessions === undefined) return null;
   const list = Array.isArray(sessions) ? sessions : [];
 
   if (list.length === 0) {

@@ -141,6 +141,7 @@ export default function HealthToday() {
     medicalLogs = [],
     foodLogs = [],
     walkLogs = [],
+    isLoading: remindersLoading,
   } = useTodayReminders();
 
   // After a log/photo/wellness save, refetch the resolver sources so the acted-on
@@ -1294,8 +1295,11 @@ export default function HealthToday() {
           </View>
         )}
 
-        {/* Empty State for Next Up */}
-        {nextUpReminders.length === 0 &&
+        {/* Empty State for Next Up — don't show "All clear" while the reminder
+            sources are still loading, since that would misreport overdue items
+            that just haven't arrived yet. */}
+        {!remindersLoading &&
+          nextUpReminders.length === 0 &&
           timeSensitiveReminders.length === 0 &&
           overdueReminders.length === 0 &&
           snoozedReminders.length === 0 &&
