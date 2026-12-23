@@ -42,3 +42,17 @@ describe("auth error guard wiring", () => {
     expect(mount).toMatch(/return authErrorGuard\(authHandler\(\)\)\(c, next\);/);
   });
 });
+
+// Regression guard: a non-client-safe AuthError (Configuration, and anything @auth/core doesn't
+// recognize as client-safe) redirects to its OWN built-in error page when no `pages.error` is
+// configured, and that built-in page answers HTTP 500 by design (@auth/core lib/pages/error.js).
+// That redirect throws nothing, so authErrorGuard never sees it -- this is why /api/auth/error
+// kept showing up as 500s in production (issues #1380/#1381) even with the guard wired in.
+// Pointing pages.error at our own sign-in page (which already reads ?error=) stops the 500s.
+describe("auth error page config", () => {
+  it("configures pages.error so AuthError redirects never hit @auth/core's built-in 500 page", () => {
+    const src = readFileSync(resolve(__dirname, "../../../../__create/index.ts"), "utf8");
+    const cfg = src.slice(src.indexOf("initAuthConfig("), src.indexOf("providers: ["));
+    expect(cfg).toMatch(/error:\s*'\/account\/signin',/);
+  });
+});
