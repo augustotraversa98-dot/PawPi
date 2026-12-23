@@ -28,7 +28,7 @@
 //   { note: "text" }                      small muted text
 //   { divider: true }                     a hairline
 
-import { BRAND, SITE_URL, SUPPORT_EMAIL } from "@/lib/brand/tokens";
+import { BRAND, SITE_URL, SUPPORT_EMAIL, MAILING_ADDRESS } from "@/lib/brand/tokens";
 
 export const EMAIL_MARK_URL = `${SITE_URL}/email/pawpi-mark-coral.png`;
 
@@ -228,8 +228,11 @@ export function renderBrandedEmail({ lang = "es", preheader = "", kicker = "", h
 <meta name="supported-color-schemes" content="light dark">
 <title>${escapeHtml(heading || "PawPi")}</title>
 <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><style>*{font-family:Arial,sans-serif!important}</style><![endif]-->
-<!--[if !mso]><!--><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"><!--<![endif]-->
 <style>
+/* Self-hosted (SITE_URL/fonts), never Google's servers: opening the email makes no request to Google. */
+@font-face{font-family:'Nunito';font-style:normal;font-weight:400 800;font-display:swap;src:url('${SITE_URL}/fonts/nunito-latin-wght-normal.woff2') format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:500;font-display:swap;src:url('${SITE_URL}/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:700;font-display:swap;src:url('${SITE_URL}/fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2')}
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 body{margin:0!important;padding:0!important;width:100%!important;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}
 table,td{mso-table-lspace:0pt;mso-table-rspace:0pt}
@@ -276,6 +279,7 @@ ${sign ? `<p class="pp-text" style="margin:8px 0 12px;font-family:${FONT};font-s
 <p class="pp-muted" style="margin:0 0 6px;color:${BRAND.muted}">${escapeHtml(F.help)} <a class="pp-link" href="mailto:${SUPPORT_EMAIL}" style="color:${BRAND.brown};text-decoration:underline">${SUPPORT_EMAIL}</a></p>
 ${footer.reason ? `<p class="pp-muted" style="margin:0 0 6px;color:${BRAND.muted}">${escapeHtml(footer.reason)}</p>` : ""}
 ${unsubscribeUrl ? `<p style="margin:0 0 6px"><a class="pp-link" href="${escapeHtml(unsubscribeUrl)}" style="color:${BRAND.brown};text-decoration:underline">${escapeHtml(F.unsubscribe)}</a></p>` : ""}
+<p class="pp-muted" style="margin:0 0 6px;color:${BRAND.muted}">${escapeHtml(MAILING_ADDRESS)}</p>
 <p class="pp-muted" style="margin:0;color:${BRAND.muted}"><a class="pp-link" href="${SITE_URL}" style="color:${BRAND.brown};text-decoration:underline">pawpi.info</a></p>
 </td></tr>
 </table>
@@ -297,6 +301,7 @@ ${unsubscribeUrl ? `<p style="margin:0 0 6px"><a class="pp-link" href="${escapeH
     `${F.help} ${SUPPORT_EMAIL}`,
     footer.reason || null,
     unsubscribeUrl ? `${F.unsubscribe}: ${unsubscribeUrl}` : null,
+    MAILING_ADDRESS,
   ].filter(Boolean);
   const text = [...textParts, footerText.join("\n")].join("\n\n");
 

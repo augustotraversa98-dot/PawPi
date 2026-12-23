@@ -133,7 +133,7 @@
     "headings": "Nunito ExtraBold 800, letter-spacing -0.02em",
     "body": "Nunito 400/600, line-height 1.55",
     "mono_labels": "JetBrains Mono 400/500, 10-12px, letter-spacing 0.18em, uppercase",
-    "google_fonts": "https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap"
+    "fonts": "Self-host Nunito + JetBrains Mono (SIL OFL 1.1) from your own origin — never fonts.googleapis.com/fonts.gstatic.com, which leaks the visitor's IP to Google. See anything/apps/web/public/fonts/README.md."
   },
   "radius": {
     "chip": 8,
