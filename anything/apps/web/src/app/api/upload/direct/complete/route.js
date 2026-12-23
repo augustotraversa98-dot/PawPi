@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
 import { maxBytesFor } from "@/app/api/utils/uploadValidation";
-import { checkFileBytes } from "@/app/api/utils/fileSafety";
+import { checkFileBytes, SIGNATURES } from "@/app/api/utils/fileSafety";
 import { privateUploadAccess, providerUploadAccess, refuseVideoBytes } from "@/app/api/utils/uploadGuards";
 import { PRIVATE_BUCKET, buildPrivateMediaKey, buildProviderMediaKey } from "@/app/api/utils/mediaAccess";
 import {
@@ -89,9 +89,12 @@ async function POST(request) {
       await deleteIncoming(config, key);
       return Response.json({ error: "File too large" }, { status: 413 });
     }
-    // Same byte checks as POST /api/upload (utils/fileSafety): a private file must be the type it claims, and no PDF
-    // may carry scripts or other active content.
-    if (isPrivate || type.mime === "application/pdf") {
+    // Same byte checks as POST /api/upload (utils/fileSafety): the file must be the type it claims,
+    // and no PDF may carry scripts or other active content. (AUDIT_2026-12 CTO-pass) This used to
+    // only run for private uploads + PDFs, so a public image's declared MIME was never checked
+    // against its actual bytes. Gated on SIGNATURES having an entry (never video/csv — checkFileBytes
+    // would no-op for those anyway, but this also skips downloading a large video twice).
+    if (SIGNATURES[type.mime]) {
       const bytes = await downloadIncoming(config, key);
       if (!bytes) return Response.json({ error: "Upload failed" }, { status: 502 });
       const unsafe = checkFileBytes(new Uint8Array(bytes), type.mime);

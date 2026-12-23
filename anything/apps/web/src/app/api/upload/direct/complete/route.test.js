@@ -70,7 +70,9 @@ beforeEach(() => {
   process.env.SUPABASE_URL = "https://sb.example.co";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
   auth.mockResolvedValue({ user: { id: 42 } });
-  stored = { size: 5000, type: "image/jpeg" };
+  // (AUDIT_2026-12 CTO-pass) checkFileBytes now runs for every image, not just private/PDF — real
+  // JPEG magic bytes by default, so tests that don't care about byte-checking still pass.
+  stored = { size: 5000, type: "image/jpeg", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]) };
   storage();
 });
 afterEach(() => {

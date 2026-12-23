@@ -29,7 +29,6 @@ import fetch from '@/__create/fetch';
 // @ts-expect-error -- generated auth module, no type declarations available
 import { SessionProvider } from '@auth/create/react';
 import RecordSocialConsent from '@/components/auth/RecordSocialConsent';
-import { toPng } from 'html-to-image';
 import { useNavigate } from 'react-router';
 import { serializeError } from 'serialize-error';
 import { Toaster, toast } from 'sonner';
@@ -380,6 +379,10 @@ export const useHandleScreenshotRequest = () => {
           const aspectRatio = 16 / 9;
           const height = Math.floor(width / aspectRatio);
 
+          // (AUDIT_2026-12 CTO-pass) This is a preview/dev-sandbox message, never sent by a real
+          // user's browser — load html-to-image only when it actually arrives instead of shipping
+          // it in every real user's bundle.
+          const { toPng } = await import('html-to-image');
           // html-to-image already handles CORS, fonts, and CSS inlining
           const dataUrl = await toPng(document.body, {
             cacheBust: true,
@@ -457,6 +460,11 @@ export function Layout({ children }: { children: ReactNode }) {
         <Meta />
         <Links />
         <link rel="icon" href="/favicon.png" />
+        {/* (AUDIT_2026-12 CTO-pass) Open the connection to the font hosts before the stylesheet
+            link below is even parsed, so the cross-origin DNS/TLS handshake isn't on the critical
+            path for first text paint. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <PublicHead pathname={pathname} search={search} />
         {LoadFontsSSR ? <LoadFontsSSR /> : null}
       </head>
