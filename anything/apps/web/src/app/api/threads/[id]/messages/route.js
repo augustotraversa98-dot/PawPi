@@ -187,6 +187,6 @@ async function POST(request, { params }) {
 }
 
 // RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md).
-const wrappedGET = withRequestContext(GET);
+const wrappedGET = withRequestContext(GET, { deferCommit: true });
 const wrappedPOST = withRequestContext(POST);
 export { wrappedGET as GET, wrappedPOST as POST };

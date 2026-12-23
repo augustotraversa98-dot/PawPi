@@ -137,6 +137,6 @@ async function POST(request) {
   }
 }
 
-const wrappedGET = withRequestContext(GET);
+const wrappedGET = withRequestContext(GET, { deferCommit: true });
 const wrappedPOST = withRequestContext(POST);
 export { wrappedGET as GET, wrappedPOST as POST };

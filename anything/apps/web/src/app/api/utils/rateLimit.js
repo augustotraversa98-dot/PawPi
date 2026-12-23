@@ -267,6 +267,13 @@ export const RATE_LIMITS = {
   // Emailing a visit summary to the owner: per account, so a business cannot turn it into a mass mailer.
   visit_email: { limit: 20, windowSeconds: 600 },
   visit_email_daily: { limit: 120, windowSeconds: 86400 },
+  // Reviews, adoption applications and forum posts had no throttle at all — a scripted account could flood a
+  // provider with fake reviews, a shelter with fake applications, or the forum with spam. Generous: a real
+  // person never trips these.
+  review_create: { limit: 10, windowSeconds: 3600 },
+  adoption_application_create: { limit: 10, windowSeconds: 3600 },
+  forum_thread_create: { limit: 20, windowSeconds: 3600 },
+  forum_comment_create: { limit: 60, windowSeconds: 3600 },
 };
 
 /**

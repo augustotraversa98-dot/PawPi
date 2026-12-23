@@ -2,6 +2,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { isBlockedBetween } from "@/app/api/utils/moderation";
 import { moderationResponse } from "@/app/api/utils/moderateText";
 
@@ -64,5 +65,5 @@ async function POST(request, { params }) {
   }
 }
 
-const wrappedPOST = withRequestContext(POST);
+const wrappedPOST = withRequestContext(withRateLimit("forum_comment_create", POST));
 export { wrappedPOST as POST };

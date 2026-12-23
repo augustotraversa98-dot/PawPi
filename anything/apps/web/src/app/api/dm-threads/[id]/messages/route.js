@@ -166,7 +166,7 @@ async function POST(request, { params }) {
   }
 }
 
-const wrappedGET = withRequestContext(GET);
+const wrappedGET = withRequestContext(GET, { deferCommit: true });
 // #6: rate limit the message WRITE only (never the GET) — caps DM spam.
 const wrappedPOST = withRequestContext(withRateLimit("dm_message_create", POST));
 export { wrappedGET as GET, wrappedPOST as POST };

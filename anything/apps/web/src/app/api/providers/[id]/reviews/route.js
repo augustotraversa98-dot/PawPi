@@ -2,6 +2,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { moderationResponse } from "@/app/api/utils/moderateText";
 
 // Reviews & ratings surfacing — Phase 2 ticket 2.2 (docs/phase2-tickets/2.2-reviews-surfacing.md,
@@ -347,6 +348,6 @@ async function PATCH(request, { params }) {
 // RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md). Handler
 // bodies are unchanged — only their DB connection is now request-scoped.
 const wrappedGET = withRequestContext(GET);
-const wrappedPOST = withRequestContext(POST);
+const wrappedPOST = withRequestContext(withRateLimit("review_create", POST));
 const wrappedPATCH = withRequestContext(PATCH);
 export { wrappedGET as GET, wrappedPOST as POST, wrappedPATCH as PATCH };

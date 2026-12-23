@@ -57,10 +57,15 @@ async function GET(request) {
           AND m.read_at IS NULL
       `;
     } else {
+      // Same scoping as the owner/provider branches above (RLS still applies as
+      // defense-in-depth) — without it Postgres has to run app_is_thread_participant()
+      // per candidate row over every thread's messages, not just the caller's own.
       rows = await sql`
         SELECT COUNT(*)::int AS unread_count
         FROM messages m
-        WHERE m.sender_user_id <> ${userId}
+        JOIN message_threads t ON t.id = m.thread_id
+        WHERE (t.owner_user_id = ${userId} OR app_is_active_staff_of(t.provider_id))
+          AND m.sender_user_id <> ${userId}
           AND m.read_at IS NULL
       `;
     }
