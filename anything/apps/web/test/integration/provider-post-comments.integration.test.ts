@@ -216,16 +216,16 @@ describe('comment_count on the public storefront read', () => {
 });
 
 describe('social stats on the public storefront read (ticket 2.93)', () => {
-  it('returns { postsCount, pawsCount, barksCount } — Barks tracks visible comments; Paws is 0 with no paws', async () => {
+  it('returns { postsCount, pawsCount, barksCount, followersCount } — Barks tracks visible comments; Paws/Followers are 0 with neither seeded', async () => {
     const id = await seedComment('barked');
 
     authState.session = sessionFor(OTHER.authUserId);
     let res = await apiReq(`/providers/public/${SLUG}`, 'GET');
     expect(res.status).toBe(200);
     let stats = (await res.json()).stats;
-    // One provider_post seeded; one visible comment; no paws seeded → Paws 0 (real paws are
-    // covered in provider-post-paws.integration.test.ts).
-    expect(stats).toEqual({ postsCount: 1, pawsCount: 0, barksCount: 1 });
+    // One provider_post seeded; one visible comment; no paws/follows seeded → Paws/Followers 0
+    // (real paws are covered in provider-post-paws.integration.test.ts).
+    expect(stats).toEqual({ postsCount: 1, pawsCount: 0, barksCount: 1, followersCount: 0 });
 
     // Deleting the comment drops Barks back to 0; Posts is unchanged.
     authState.session = sessionFor(USER.authUserId);
@@ -233,7 +233,7 @@ describe('social stats on the public storefront read (ticket 2.93)', () => {
     authState.session = sessionFor(OTHER.authUserId);
     res = await apiReq(`/providers/public/${SLUG}`, 'GET');
     stats = (await res.json()).stats;
-    expect(stats).toEqual({ postsCount: 1, pawsCount: 0, barksCount: 0 });
+    expect(stats).toEqual({ postsCount: 1, pawsCount: 0, barksCount: 0, followersCount: 0 });
   });
 });
 
