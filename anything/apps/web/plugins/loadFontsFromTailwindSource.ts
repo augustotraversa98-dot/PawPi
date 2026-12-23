@@ -1590,7 +1590,10 @@ const styleString =
   '0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900';
 
 const getFontURL = (font: string) => {
-  return `https://fonts.googleapis.com/css2?${`family=${font.replaceAll(' ', '+')}:ital,wght@${styleString}`}&display=block`;
+  // (AUDIT_2026-12 CTO-pass) display=block hid text for up to ~3s on every page while this
+  // cross-origin stylesheet+font loaded, with no preconnect hint; display=swap shows a fallback
+  // font immediately and swaps in the webfont once ready, instead of a blank-text flash.
+  return `https://fonts.googleapis.com/css2?${`family=${font.replaceAll(' ', '+')}:ital,wght@${styleString}`}&display=swap`;
 };
 
 const fontBlacklist = new Set([
@@ -1691,10 +1694,17 @@ export function loadFontsFromTailwindSource(): PluginOption {
       },
       load(id) {
         if (id === 'virtual:load-fonts.jsx') {
+          // (AUDIT_2026-12 CTO-pass) Open the connection to the font host before the stylesheet
+          // links below are even parsed, so the cross-origin DNS/TLS handshake isn't on the
+          // critical path for first text paint. Only emitted when there's a stylesheet to fetch.
+          const preconnect = collectedFonts.size
+            ? `<link rel="preconnect" href="https://fonts.googleapis.com" />\n            <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />`
+            : '';
           const code = `
       export function LoadFonts() {
         return (
           <>
+            ${preconnect}
             ${[...collectedFonts]
               .map((font) => {
                 return `<link rel="stylesheet" href="${getFontURL(font)}" />`;

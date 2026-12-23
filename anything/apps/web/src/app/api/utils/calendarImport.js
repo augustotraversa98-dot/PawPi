@@ -11,6 +11,8 @@
 // every timed event this way, so 09:00 in Buenos Aires blocks 12:00 UTC, not 09:00 UTC); a floating value or an
 // unknown zone is treated as UTC.
 
+import { isIpLiteral, isPrivateIpLiteral } from "./enrichment/safeFetch.js";
+
 // RFC 5545 line unfolding: a CRLF followed by a space/tab continues the previous line.
 function unfold(text) {
   return String(text || "").replace(/\r\n/g, "\n").replace(/\n[ \t]/g, "");
@@ -136,22 +138,52 @@ export function parseIcsBusy(icsText) {
   return out;
 }
 
+// (AUDIT_2026-12 CTO-pass) `url` is attacker-reachable: a provider owner sets it via
+// POST /api/providers/[id]/calendar-feeds, and sync fetches it server-side. Without this check, a
+// crafted ics_url (an IP literal, localhost, or a private/link-local/CGNAT range — including a cloud
+// metadata endpoint) turns the server into a blind SSRF proxy. https-only, no IP literals, and every
+// redirect hop re-validated the same way (never auto-follow) — same posture as enrichment/safeFetch.js,
+// which this reuses, minus its storage-host allowlist (a real ICS feed is Google/Outlook/Apple, not
+// one of our own storage hosts).
+function assertSafeIcsUrl(rawUrl) {
+  const url = new URL(String(rawUrl));
+  if (url.protocol !== "https:") throw new Error("protocol not allowed");
+  const host = url.hostname.toLowerCase();
+  if (isIpLiteral(host) || isPrivateIpLiteral(host)) throw new Error("ip-literal host not allowed");
+  return url;
+}
+
 /**
  * fetchIcsFeed(url, { fetchImpl, timeoutMs }) → ics text | null.
- * Best-effort network read with a timeout; returns null on any failure (an unreachable/invalid URL
- * fails soft so one bad feed never fails the sync run). Never throws.
+ * Best-effort network read with a timeout; returns null on any failure (an unreachable/invalid URL,
+ * a blocked target, or a redirect into a blocked target — one bad/malicious feed never fails the
+ * sync run or reaches an internal address). Never throws.
  */
-export async function fetchIcsFeed(url, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
-  if (!url || typeof url !== "string" || !/^https?:\/\//i.test(url)) return null;
+export async function fetchIcsFeed(url, { fetchImpl = fetch, timeoutMs = 10000, maxRedirects = 3 } = {}) {
+  let target;
+  try {
+    target = assertSafeIcsUrl(url);
+  } catch {
+    return null;
+  }
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    const res = await fetchImpl(url, {
-      redirect: "follow",
-      signal: controller?.signal,
-    });
-    if (!res?.ok) return null;
-    return await res.text();
+    for (let hop = 0; hop <= maxRedirects; hop++) {
+      const res = await fetchImpl(target.toString(), {
+        redirect: "manual",
+        signal: controller?.signal,
+      });
+      if (res?.status >= 300 && res?.status < 400) {
+        const location = res.headers.get("location");
+        if (!location) return null;
+        target = assertSafeIcsUrl(new URL(location, target));
+        continue;
+      }
+      if (!res?.ok) return null;
+      return await res.text();
+    }
+    return null; // too many redirects
   } catch {
     return null;
   } finally {

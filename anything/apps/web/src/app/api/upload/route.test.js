@@ -87,7 +87,17 @@ describe("POST /api/upload", () => {
   it("valid image → 200, stores the validated content-type", async () => {
     auth.mockResolvedValue({ user: { id: "a" } });
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, text: async () => "" });
-    const res = await POST(upload(fileLike({ type: "image/png", name: "photo.png" })));
+    // (AUDIT_2026-12 CTO-pass) checkFileBytes now runs for every image, not just private/PDF — real
+    // PNG magic bytes, not the generic [1,2,3] placeholder.
+    const res = await POST(
+      upload(
+        fileLike({
+          type: "image/png",
+          name: "photo.png",
+          bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        }),
+      ),
+    );
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.mimeType).toBe("image/png");

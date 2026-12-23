@@ -29,7 +29,6 @@ import fetch from '@/__create/fetch';
 // @ts-expect-error -- generated auth module, no type declarations available
 import { SessionProvider } from '@auth/create/react';
 import RecordSocialConsent from '@/components/auth/RecordSocialConsent';
-import { toPng } from 'html-to-image';
 import { useNavigate } from 'react-router';
 import { serializeError } from 'serialize-error';
 import { Toaster, toast } from 'sonner';
@@ -380,6 +379,10 @@ export const useHandleScreenshotRequest = () => {
           const aspectRatio = 16 / 9;
           const height = Math.floor(width / aspectRatio);
 
+          // (AUDIT_2026-12 CTO-pass) This is a preview/dev-sandbox message, never sent by a real
+          // user's browser — load html-to-image only when it actually arrives instead of shipping
+          // it in every real user's bundle.
+          const { toPng } = await import('html-to-image');
           // html-to-image already handles CORS, fonts, and CSS inlining
           const dataUrl = await toPng(document.body, {
             cacheBust: true,

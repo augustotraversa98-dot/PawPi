@@ -37,7 +37,7 @@ export function allowedFetchHosts() {
 // Is `hostname` a bare IP literal? Storage is always a domain, so an IP literal is never legitimate
 // here — we reject them all (this also stops `http://169.254.169.254/...` etc. before the DNS-range
 // check even matters).
-function isIpLiteral(hostname) {
+export function isIpLiteral(hostname) {
   const h = hostname.replace(/^\[|\]$/g, ""); // strip IPv6 brackets
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return true; // IPv4 dotted-quad
   return h.includes(":"); // IPv6
@@ -45,7 +45,7 @@ function isIpLiteral(hostname) {
 
 // Belt-and-suspenders: even if an IP literal somehow slipped past the allowlist, refuse the private,
 // loopback, link-local, and CGNAT ranges explicitly.
-function isPrivateIpLiteral(hostname) {
+export function isPrivateIpLiteral(hostname) {
   const h = hostname.replace(/^\[|\]$/g, "");
   const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (m) {

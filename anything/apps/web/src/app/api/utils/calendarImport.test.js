@@ -72,6 +72,40 @@ describe("fetchIcsFeed", () => {
       }),
     ).toBeNull();
   });
+
+  // (AUDIT_2026-12 CTO-pass) ics_url is attacker-reachable (a provider owner sets it); block SSRF
+  // targets before any network call, and never auto-follow a redirect into one either.
+  it("blocks SSRF targets: non-https, IP literals, and private/link-local ranges", async () => {
+    const fetchImpl = vi.fn();
+    expect(await fetchIcsFeed("http://example.com/feed.ics", { fetchImpl })).toBeNull();
+    expect(await fetchIcsFeed("https://169.254.169.254/latest/meta-data/", { fetchImpl })).toBeNull();
+    expect(await fetchIcsFeed("https://127.0.0.1/feed.ics", { fetchImpl })).toBeNull();
+    expect(await fetchIcsFeed("https://192.168.1.1/feed.ics", { fetchImpl })).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("re-validates a redirect hop and blocks it if it points at an SSRF target", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce({
+      status: 302,
+      headers: { get: () => "https://169.254.169.254/latest/meta-data/" },
+    });
+    expect(await fetchIcsFeed("https://calendar.example.com/feed.ics", { fetchImpl })).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows a safe redirect hop to its target", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: 302,
+        headers: { get: () => "https://redirected.example.com/feed.ics" },
+      })
+      .mockResolvedValueOnce({ ok: true, text: async () => ICS });
+    expect(
+      await fetchIcsFeed("https://calendar.example.com/feed.ics", { fetchImpl }),
+    ).toBe(ICS);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("parseIcsBusy time zones", () => {

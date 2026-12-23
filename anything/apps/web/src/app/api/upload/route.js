@@ -119,12 +119,12 @@ async function POST(request) {
       return Response.json({ error: "File too large" }, { status: 413 });
     }
 
-    // What was really received: a private file must be the type it claims, and no PDF may carry scripts or other
-    // active content (utils/fileSafety).
-    if (isPrivate || mimeType === "application/pdf") {
-      const unsafe = checkFileBytes(new Uint8Array(bytes), mimeType);
-      if (unsafe) return Response.json({ error: unsafe.error, code: unsafe.code }, { status: unsafe.status });
-    }
+    // What was really received: the file must be the type it claims (checkFileBytes no-ops for a
+    // mime with no signature, e.g. video/csv), and no PDF may carry scripts or other active content
+    // (utils/fileSafety). (AUDIT_2026-12 CTO-pass) This used to only run for private uploads + PDFs,
+    // so a public image's declared MIME was never checked against its actual bytes.
+    const unsafe = checkFileBytes(new Uint8Array(bytes), mimeType);
+    if (unsafe) return Response.json({ error: unsafe.error, code: unsafe.code }, { status: unsafe.status });
 
     if (validation.isVideo) {
       const refusedVideo = refuseVideoBytes(Buffer.from(bytes));
