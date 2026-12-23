@@ -460,11 +460,6 @@ export function Layout({ children }: { children: ReactNode }) {
         <Meta />
         <Links />
         <link rel="icon" href="/favicon.png" />
-        {/* (AUDIT_2026-12 CTO-pass) Open the connection to the font hosts before the stylesheet
-            link below is even parsed, so the cross-origin DNS/TLS handshake isn't on the critical
-            path for first text paint. */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <PublicHead pathname={pathname} search={search} />
         {LoadFontsSSR ? <LoadFontsSSR /> : null}
       </head>

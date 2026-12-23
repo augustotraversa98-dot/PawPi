@@ -1694,10 +1694,17 @@ export function loadFontsFromTailwindSource(): PluginOption {
       },
       load(id) {
         if (id === 'virtual:load-fonts.jsx') {
+          // (AUDIT_2026-12 CTO-pass) Open the connection to the font host before the stylesheet
+          // links below are even parsed, so the cross-origin DNS/TLS handshake isn't on the
+          // critical path for first text paint. Only emitted when there's a stylesheet to fetch.
+          const preconnect = collectedFonts.size
+            ? `<link rel="preconnect" href="https://fonts.googleapis.com" />\n            <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />`
+            : '';
           const code = `
       export function LoadFonts() {
         return (
           <>
+            ${preconnect}
             ${[...collectedFonts]
               .map((font) => {
                 return `<link rel="stylesheet" href="${getFontURL(font)}" />`;
