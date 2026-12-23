@@ -1,22 +1,35 @@
 // ownerNotificationPrefs — SERVER-backed pet-owner notification preferences (notifications v2).
 //
-// GET/PUT /api/notification-prefs also carries the owner categories (today: the win-back EMAIL consent). The
-// server only includes `owner_prefs` while its NOTIF_V2_ENABLED flag is on, so the absence of that key is how
-// this app knows to hide the controls (no fake switch against a backend that ignores it). Never throws.
+// GET/PUT /api/notification-prefs also carries the owner categories (today: the win-back EMAIL consent) AND
+// quiet_hours in the SAME response. The server only includes those keys while its NOTIF_V2_ENABLED flag is
+// on, so their absence is how this app knows to hide the controls (no fake switch against a backend that
+// ignores it). Never throws.
+//
+// getOwnerNotificationPrefs and getQuietHours both read this one response — AppSettings calls them together
+// on mount, so they share the in-flight request instead of firing two round trips for data the server already
+// sends in one. (Two separate requests used to mean the owner rows and the quiet-hours row could pop in at
+// different moments instead of together.)
+let inFlightPrefsFetch = null;
+
+function fetchNotificationPrefsPayload() {
+  if (!inFlightPrefsFetch) {
+    inFlightPrefsFetch = fetch("/api/notification-prefs")
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)
+      .finally(() => {
+        inFlightPrefsFetch = null;
+      });
+  }
+  return inFlightPrefsFetch;
+}
 
 /**
  * @returns {Promise<Record<string, boolean> | null>} the owner prefs, or null when the server does not offer them
  */
 export async function getOwnerNotificationPrefs() {
-  try {
-    const res = await fetch("/api/notification-prefs");
-    if (!res.ok) return null;
-    const data = await res.json();
-    const owner = data && typeof data.owner_prefs === "object" ? data.owner_prefs : null;
-    return owner && Object.keys(owner).length > 0 ? owner : null;
-  } catch {
-    return null;
-  }
+  const data = await fetchNotificationPrefsPayload();
+  const owner = data && typeof data.owner_prefs === "object" ? data.owner_prefs : null;
+  return owner && Object.keys(owner).length > 0 ? owner : null;
 }
 
 /**
@@ -39,20 +52,15 @@ export async function setOwnerCategoryEnabled(category, enabled) {
 
 // ── Quiet hours (notifications v2, PR 3c) ──────────────────────────────────────────────────────────────────
 // While the owner's local clock is inside the window the SERVER does not ring their phone (the in-app inbox is
-// unaffected). Default 22:00-08:00, on. The endpoint answers {skipped:"disabled"} while the server flag is off,
-// which is how the app knows to hide the control (null here).
+// unaffected). Default 22:00-08:00, on. GET /api/notification-prefs omits `quiet_hours` while the server flag
+// is off, which is how the app knows to hide the control (null here). The dedicated /quiet-hours GET is unused
+// now (PUT still goes there, below) — read from the shared payload instead of a second round trip.
 
 /** @returns {Promise<{enabled:boolean,start:number,end:number}|null>} */
 export async function getQuietHours() {
-  try {
-    const res = await fetch("/api/notification-prefs/quiet-hours");
-    if (!res.ok) return null;
-    const d = await res.json();
-    if (typeof d?.enabled !== "boolean" || !Number.isInteger(d.start) || !Number.isInteger(d.end)) return null;
-    return { enabled: d.enabled, start: d.start, end: d.end };
-  } catch {
-    return null;
-  }
+  const d = (await fetchNotificationPrefsPayload())?.quiet_hours;
+  if (typeof d?.enabled !== "boolean" || !Number.isInteger(d.start) || !Number.isInteger(d.end)) return null;
+  return { enabled: d.enabled, start: d.start, end: d.end };
 }
 
 /**
