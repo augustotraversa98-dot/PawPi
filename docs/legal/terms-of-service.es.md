@@ -86,6 +86,20 @@ Al usar PawPi aceptás esta política y aceptás que:
 No publicarás contenido objetable ni te comportarás de forma abusiva, y aceptás que hacerlo es motivo
 de eliminación inmediata del contenido y cierre de la cuenta.
 
+### Infracción de derechos de autor (DMCA)
+
+Si creés que un contenido de PawPi (una publicación, foto, video, listado u otro material generado por
+una persona usuaria) infringe tus derechos de autor, enviá una notificación a nuestro agente designado
+con: (1) tu firma (física o electrónica), (2) la identificación de la obra protegida, (3) la
+identificación del material infractor y su ubicación en PawPi, (4) tus datos de contacto, (5) una
+declaración de que creés de buena fe que el uso no está autorizado, y (6) una declaración, bajo pena de
+perjurio, de que la notificación es precisa y que estás autorizado/a a actuar en nombre del titular de
+los derechos. Enviá las notificaciones a nuestro agente designado: **support@pawpi.info**, Tanquetats
+2022, Calle Torrente 18 26, 46014 Valencia, Spain. Eliminamos o bloqueamos el acceso al material
+infractor que nos notifiquen y, ante infractores reincidentes, cerramos las cuentas, en ambos casos
+según se describe en nuestra política DMCA. Quien haya tenido contenido eliminado puede enviar una
+contranotificación oportuna a la misma dirección; ver 17 U.S.C. § 512 sobre su contenido.
+
 ## 6. Mercado, proveedores y reservas
 
 PawPi te conecta con **proveedores externos independientes** (veterinarios, peluqueros, paseadores,

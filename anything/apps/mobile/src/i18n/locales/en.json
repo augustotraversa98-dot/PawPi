@@ -3869,7 +3869,7 @@
       "terms": "Terms of Service",
       "and": "and",
       "privacy": "Privacy Policy",
-      "agreeSuffix": ", including PawPi's zero-tolerance policy for objectionable content and abusive behavior."
+      "agreeSuffix": ", including PawPi's zero-tolerance policy for objectionable content and abusive behavior, and confirm that you are at least 16 years old."
     }
   },
   "trackers": {
@@ -4400,7 +4400,7 @@
     "termsOfService": "Terms of Service",
     "and": "and",
     "privacyPolicy": "Privacy Policy",
-    "zeroToleranceSuffix": ", including PawPi's zero-tolerance policy for objectionable content and abusive behavior.",
+    "zeroToleranceSuffix": ", including PawPi's zero-tolerance policy for objectionable content and abusive behavior, and confirm that you are at least 16 years old.",
     "createAccount": "Create account",
     "logIn": "Log in",
     "uploadFailed": "Couldn't upload that document.",

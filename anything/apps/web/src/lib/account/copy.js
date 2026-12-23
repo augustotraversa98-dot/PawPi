@@ -73,7 +73,7 @@ export const ACCOUNT_COPY = {
       terms: "Terms of Service",
       and: "and",
       privacy: "Privacy Policy",
-      agreeSuffix: ", including PawPi's zero-tolerance policy for objectionable content and abusive behavior.",
+      agreeSuffix: ", including PawPi's zero-tolerance policy for objectionable content and abusive behavior, and confirm that you are at least 16 years old.",
       errors: {
         CredentialsSignin: "This email is already registered. Try logging in instead.",
         EmailCreateAccount: "This email is already registered.",
@@ -186,7 +186,7 @@ export const ACCOUNT_COPY = {
       terms: "Términos del servicio",
       and: "y la",
       privacy: "Política de privacidad",
-      agreeSuffix: ", incluida la política de tolerancia cero de PawPi frente al contenido objetable y el comportamiento abusivo.",
+      agreeSuffix: ", incluida la política de tolerancia cero de PawPi frente al contenido objetable y el comportamiento abusivo, y confirmás que tenés al menos 16 años.",
       errors: {
         CredentialsSignin: "Ese email ya está registrado. Probá iniciar sesión.",
         EmailCreateAccount: "Ese email ya está registrado.",
