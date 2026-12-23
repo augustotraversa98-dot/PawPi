@@ -344,6 +344,18 @@ if (process.env.AUTH_SECRET) {
       pages: {
         signIn: '/account/signin',
         signOut: '/account/logout',
+        // Without this, @auth/core's AuthError path (InvalidProvider, UnknownAction, and any
+        // other error type it doesn't consider client-safe -- bots/scanners hitting /api/auth/*
+        // with a bad action or disabled provider) redirects to its OWN built-in error page at
+        // /api/auth/error, which answers HTTP 500 by design for that case (lib/pages/error.js:
+        // the "Configuration" entry is `status: 500`). authErrorGuard only catches a *thrown*
+        // AuthError; this redirect+200-rendered-page path throws nothing, so nothing was ever
+        // caught -- this is why /api/auth/error kept showing up as 500s in production health
+        // digests (Grafana P1-Http5xxRate / HighServerErrorRate, issues #1380/#1381) even with
+        // the guard in place. Point it at our own sign-in page instead: it already reads
+        // ?error= (see the render.signin() redirect above) and falls back to a generic message
+        // for any code it doesn't recognize, so this never 500s.
+        error: '/account/signin',
       },
       // NOTE: do NOT set `skipCSRFCheck` off-platform. The Anything platform
       // served /api/auth/csrf at its edge, so the client always got a token even
