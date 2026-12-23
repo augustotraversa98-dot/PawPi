@@ -32,5 +32,5 @@ async function GET(request) {
   }
 }
 
-const wrappedGET = withRequestContext(GET);
+const wrappedGET = withRequestContext(GET, { deferCommit: true });
 export { wrappedGET as GET };

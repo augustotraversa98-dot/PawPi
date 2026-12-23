@@ -2,6 +2,7 @@ import sql from "@/app/api/utils/sql";
 import { auth } from "@/auth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { withRateLimit } from "@/app/api/utils/rateLimit";
 import { moderationResponse } from "@/app/api/utils/moderateText";
 import { forumCategorySpellings, normalizeForumCategory } from "@/lib/forumCategory";
 
@@ -112,5 +113,5 @@ async function POST(request) {
 }
 
 const wrappedGET = withRequestContext(GET);
-const wrappedPOST = withRequestContext(POST);
+const wrappedPOST = withRequestContext(withRateLimit("forum_thread_create", POST));
 export { wrappedGET as GET, wrappedPOST as POST };

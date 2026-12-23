@@ -208,6 +208,6 @@ async function POST(request) {
 
 // RLS R1-rollout: identity-scoped wrappers (docs/rls-hardening.md). Handler bodies
 // are unchanged — only their DB connection is now request-scoped.
-const wrappedGET = withRequestContext(GET);
+const wrappedGET = withRequestContext(GET, { deferCommit: true });
 const wrappedPOST = withRequestContext(POST);
 export { wrappedGET as GET, wrappedPOST as POST };

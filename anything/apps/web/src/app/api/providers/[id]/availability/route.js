@@ -83,13 +83,18 @@ async function GET(request, { params }) {
       return Response.json({ error: "to must be on or after from" }, { status: 400 });
     }
 
-    // Load the active windows for this provider. Filter to the requested staff member
-    // (or provider-wide windows, staff_user_id NULL) and capability (or all-capability
-    // windows, capability NULL) — the two tagged-template variants keep us off the
-    // sql(string,array) gotcha.
-    const windows =
+    // The four reads below are independent of each other (each depends only on
+    // providerId/timeZone/from/to/staffUserId/capability/serviceParam, all already
+    // resolved) — run them concurrently instead of one round trip at a time.
+    const serviceId = serviceParam != null ? parseInt(serviceParam, 10) : null;
+
+    const [windows, svc, takenRaw, externalBusy] = await Promise.all([
+      // Load the active windows for this provider. Filter to the requested staff member
+      // (or provider-wide windows, staff_user_id NULL) and capability (or all-capability
+      // windows, capability NULL) — the two tagged-template variants keep us off the
+      // sql(string,array) gotcha.
       staffUserId != null
-        ? await sql`
+        ? sql`
             SELECT weekday, start_time, end_time, slot_minutes, staff_user_id, capability
             FROM provider_availability
             WHERE provider_id = ${providerId}
@@ -97,13 +102,34 @@ async function GET(request, { params }) {
               AND (staff_user_id = ${staffUserId} OR staff_user_id IS NULL)
               AND (${capability}::text IS NULL OR capability = ${capability} OR capability IS NULL)
           `
-        : await sql`
+        : sql`
             SELECT weekday, start_time, end_time, slot_minutes, staff_user_id, capability
             FROM provider_availability
             WHERE provider_id = ${providerId}
               AND active = true
               AND (${capability}::text IS NULL OR capability = ${capability} OR capability IS NULL)
-          `;
+          `,
+      Number.isFinite(serviceId)
+        ? sql`
+            SELECT duration_min FROM provider_services
+            WHERE id = ${serviceId} AND provider_id = ${providerId}
+          `
+        : Promise.resolve([]),
+      // Every taken range in the window: ALL owners' live bookings (as time only: a slot someone else
+      // booked shows as taken, never who booked it), the business's hand-added entries and imported
+      // calendar blocks. With a staff filter, bookings only block that staff member (utils/providerBusy).
+      loadProviderBusy([providerId], addDays(from, -1), addDays(to, 2), { staffUserId }),
+      // 2-way sync (inbound, live API) — external busy windows to also subtract. Stub returns [].
+      getCalendarSync()
+        .pullBusy({ providerId, staffUserId, from, to })
+        .catch((syncErr) => {
+          console.error(
+            "[GET /api/providers/[id]/availability] calendar pull (non-fatal):",
+            syncErr.message,
+          );
+          return [];
+        }),
+    ]);
 
     // SERVICE-DURATION SLOTS. When a service_id (preferred) or a raw `duration` is given, slots
     // are generated at the SERVICE's own duration (COALESCE(duration_min, 30)) instead of each
@@ -111,17 +137,8 @@ async function GET(request, { params }) {
     // Neither given → stepMinutes stays null and generation keeps the per-window slot_minutes
     // behavior (backward-compatible before the mobile picker/enforcement pass it).
     let stepMinutes = null;
-    if (serviceParam != null) {
-      const serviceId = parseInt(serviceParam, 10);
-      if (Number.isFinite(serviceId)) {
-        const svc = await sql`
-          SELECT duration_min FROM provider_services
-          WHERE id = ${serviceId} AND provider_id = ${providerId}
-        `;
-        if (svc.length > 0) {
-          stepMinutes = Number(svc[0].duration_min) > 0 ? Number(svc[0].duration_min) : 30;
-        }
-      }
+    if (svc.length > 0) {
+      stepMinutes = Number(svc[0].duration_min) > 0 ? Number(svc[0].duration_min) : 30;
     }
     if (stepMinutes == null && durationParam != null) {
       const d = parseInt(durationParam, 10);
@@ -129,28 +146,7 @@ async function GET(request, { params }) {
     }
     const slotOptions = stepMinutes != null ? { stepMinutes } : {};
 
-    // Every taken range in the window: ALL owners' live bookings (as time only: a slot someone else
-    // booked shows as taken, never who booked it), the business's hand-added entries and imported
-    // calendar blocks. With a staff filter, bookings only block that staff member (utils/providerBusy).
-    const takenSlots = (
-      await loadProviderBusy([providerId], addDays(from, -1), addDays(to, 2), { staffUserId })
-    ).map(({ start, end }) => ({ start, end }));
-
-    // 2-way sync (inbound, live API) — external busy windows to also subtract. Stub returns [].
-    let externalBusy = [];
-    try {
-      externalBusy = await getCalendarSync().pullBusy({
-        providerId,
-        staffUserId,
-        from,
-        to,
-      });
-    } catch (syncErr) {
-      console.error(
-        "[GET /api/providers/[id]/availability] calendar pull (non-fatal):",
-        syncErr.message,
-      );
-    }
+    const takenSlots = takenRaw.map(({ start, end }) => ({ start, end }));
 
     // Walk each date in the (capped) range, generate slots, subtract taken + busy, and drop
     // anything that already started: past days come back empty (greyed out on the calendar)

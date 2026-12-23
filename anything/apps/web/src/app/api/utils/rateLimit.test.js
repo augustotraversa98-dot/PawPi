@@ -324,6 +324,7 @@ describe('the limit catalog', () => {
       expect(cfg.windowSeconds, bucket).toBeGreaterThan(0);
     }
     expect(Object.keys(RATE_LIMITS).sort()).toEqual([
+      'adoption_application_create',
       'bark_create',
       'behaviour_report',
       'booking_create',
@@ -355,6 +356,8 @@ describe('the limit catalog', () => {
       'emergency_relay_daily',
       'emergency_relay_urgent',
       'follow_toggle',
+      'forum_comment_create',
+      'forum_thread_create',
       'geocode',
       'handle_check',
       'inbound_email',
@@ -383,6 +386,7 @@ describe('the limit catalog', () => {
       'record_link_open',
       'record_link_upload',
       'report_create',
+      'review_create',
       'search_query',
       'share_offer_create',
       'site_assistant',

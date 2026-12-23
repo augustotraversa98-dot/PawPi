@@ -155,6 +155,11 @@ async function GET(request) {
             )
           )
         ORDER BY al.is_featured DESC, al.created_at DESC
+        -- Safety cap: this still returns every available listing nationwide (no pagination
+        -- yet — the client's own nearest-first sort runs in JS over the whole result, which
+        -- real pagination would break), but a cap stops an unbounded full-table fetch as
+        -- listing volume grows. Far above anything the current shelter count produces.
+        LIMIT 500
       `;
     } catch (e) {
       if (!isMissingColumn(e)) throw e;
@@ -208,6 +213,11 @@ async function GET(request) {
             )
           )
         ORDER BY al.is_featured DESC, al.created_at DESC
+        -- Safety cap: this still returns every available listing nationwide (no pagination
+        -- yet — the client's own nearest-first sort runs in JS over the whole result, which
+        -- real pagination would break), but a cap stops an unbounded full-table fetch as
+        -- listing volume grows. Far above anything the current shelter count produces.
+        LIMIT 500
       `;
     }
 
