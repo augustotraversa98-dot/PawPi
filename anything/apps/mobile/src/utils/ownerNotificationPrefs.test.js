@@ -48,9 +48,11 @@ describe("setOwnerCategoryEnabled", () => {
 
 describe("quiet hours", () => {
   it("getQuietHours: the saved window, or null while the server flag is off / on error", async () => {
-    global.fetch = json({ enabled: true, start: 22, end: 8 });
+    // Read from the same GET /api/notification-prefs response as getOwnerNotificationPrefs: quiet_hours is
+    // nested in that payload, not a separate endpoint's response.
+    global.fetch = json({ prefs: {}, quiet_hours: { enabled: true, start: 22, end: 8 } });
     expect(await getQuietHours()).toEqual({ enabled: true, start: 22, end: 8 });
-    global.fetch = json({ skipped: "disabled" });
+    global.fetch = json({ prefs: {} }); // flag off: key absent
     expect(await getQuietHours()).toBeNull();
     global.fetch = json({}, false);
     expect(await getQuietHours()).toBeNull();
