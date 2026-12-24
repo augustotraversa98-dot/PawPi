@@ -84,6 +84,27 @@ describe('releaseExpiredBookingHolds', () => {
     sql.mockRejectedValue(new Error('db down'));
     await expect(releaseExpiredBookingHolds()).resolves.toEqual({ released: 0 });
   });
+
+  it('tells every owner in parallel, not one at a time (was a serial loop; multi-second p95 on callers with several released holds)', async () => {
+    const rows = [
+      { ...released, appointment_id: 1, owner_user_id: 10 },
+      { ...released, appointment_id: 2, owner_user_id: 11 },
+      { ...released, appointment_id: 3, owner_user_id: 12 },
+    ];
+    db({ rows });
+    let inFlight = 0;
+    let maxInFlight = 0;
+    safeNotifyIsolated.mockImplementation(async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight -= 1;
+      return 1;
+    });
+    await releaseExpiredBookingHolds();
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(safeNotifyIsolated).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe('unpaidBookingEmail', () => {
