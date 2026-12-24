@@ -156,6 +156,11 @@ describe('every admin action writes one row', () => {
       { actor_user_id: ADMIN, action: 'report_dismiss', target_type: 'report', target_id: '72', metadata: { ban: false, decision: 'dismiss' } },
       { actor_user_id: ADMIN, action: 'report_ban', target_type: 'report', target_id: '71', metadata: { ban: true, decision: 'hide' } },
     ]);
+
+    // A ban kills the banned author's already-issued session too (post 51's author = OWNER), not
+    // just future sign-ins — otherwise a banned user's existing token keeps working for weeks.
+    const [banned] = await raw`select token_invalidated_at from auth_users where id = ${OWNER}`;
+    expect(banned.token_invalidated_at).not.toBeNull();
   });
 
   it('business request approve and reject (the note itself is never logged)', async () => {

@@ -285,6 +285,24 @@ describe('adoption v2 — applicant notification on status change (real router)'
     expect(n.type).toBe('adoption_approved');
     expect(n.subject_ref).toBe(String(APP));
   });
+
+  it('an already-approved application cannot be re-decided here (the pet already transferred) — 409, status and the transfer are untouched', async () => {
+    authState.session = sessionFor(SOWN.authUserId);
+    const approve = await apiReq(`/providers/${SHELTER}/adoption-applications/${APP}`, 'PATCH', {
+      status: 'approved',
+    });
+    expect(approve.status).toBe(200);
+    const { transferred_pet_id: petId } = await approve.json();
+    expect(petId).toBeTruthy();
+
+    for (const status of ['declined', 'under_review']) {
+      const res = await apiReq(`/providers/${SHELTER}/adoption-applications/${APP}`, 'PATCH', { status });
+      expect(res.status).toBe(409);
+    }
+    const [appRow] = await raw`select status, transferred_pet_id from adoption_applications where id = ${APP}`;
+    expect(appRow.status).toBe('approved');
+    expect(appRow.transferred_pet_id).toBe(petId);
+  });
 });
 
 describe('adoption v2 — re-list (undo a mistaken accept) (real router)', () => {
@@ -330,5 +348,26 @@ describe('adoption v2 — re-list (undo a mistaken accept) (real router)', () =>
     authState.session = null;
     const res = await apiReq(`/providers/${SHELTER}/adoptable-listings/200/relist`, 'POST');
     expect(res.status).toBe(401);
+  });
+
+  it('DELETE refuses an adopted listing (409 listing_adopted) — undo that mistake through relist, not delete', async () => {
+    authState.session = sessionFor(SOWN.authUserId);
+    const res = await apiReq(`/providers/${SHELTER}/adoptable-listings/200`, 'DELETE');
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('listing_adopted');
+    // Nothing was touched: the listing, its application and the transferred pet record survive.
+    const [listing] = await raw`select status from adoptable_listings where id = 200`;
+    expect(listing.status).toBe('adopted');
+    const [appRow] = await raw`select status from adoption_applications where id = ${APP}`;
+    expect(appRow.status).toBe('approved');
+  });
+});
+
+describe('adoption v2 — DELETE withdraws a never-adopted listing (unchanged happy path)', () => {
+  it('a never-adopted listing still deletes cleanly', async () => {
+    authState.session = sessionFor(SOWN.authUserId);
+    const res = await apiReq(`/providers/${SHELTER}/adoptable-listings/${LISTING}`, 'DELETE');
+    expect(res.status).toBe(200);
+    expect(await raw`select 1 from adoptable_listings where id = ${LISTING}`).toHaveLength(0);
   });
 });

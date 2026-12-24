@@ -480,6 +480,35 @@ async function DELETE(request) {
 
     const ownerUserId = userProfileResult[0].id;
 
+    // A provider booking goes through the same cancel-allowed check PUT already applies (0201): otherwise
+    // this route would let a client cancel a service the business has configured as non-cancellable.
+    const current = await sql`
+      SELECT provider_id, service_id, status
+      FROM vet_appointments
+      WHERE id = ${id}
+        AND (owner_user_id = ${ownerUserId} OR app_user_has_pet_family(pet_id))
+        AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (current.length === 0) {
+      return Response.json(
+        { error: "Appointment not found or unauthorized" },
+        { status: 404 },
+      );
+    }
+    if (current[0].provider_id != null && current[0].status !== "cancelled") {
+      const rules = await loadServiceRules(current[0].service_id);
+      if (!rules.client_can_cancel) {
+        return Response.json(
+          {
+            error: "This business doesn't allow cancelling this service from the app. Message them to change it.",
+            code: "cancel_not_allowed",
+          },
+          { status: 409 },
+        );
+      }
+    }
+
     // Soft delete by setting deleted_at and status
     const result = await sql`
       UPDATE vet_appointments

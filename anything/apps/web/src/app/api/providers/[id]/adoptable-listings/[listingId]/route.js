@@ -277,6 +277,28 @@ async function DELETE(request, { params }) {
 
     // Remove the listing (its applications + favorites CASCADE). RLS (admin_all) + provider_id
     // scope the row to THIS place's admin — a non-admin deletes ZERO rows (404 below).
+    //
+    // Never an 'adopted' listing: that one already has a real transferred pet behind it (an
+    // approved application), and this hard DELETE would cascade-destroy the whole adoption's
+    // record (who applied, their answers, the approval) while the pet itself survives — the
+    // documented happy path for undoing a mistaken approval is the audited relist route
+    // (POST /adoptable-listings/[id]/relist), never this one.
+    const current = await sql`
+      SELECT status FROM adoptable_listings WHERE id = ${listingId} AND provider_id = ${providerId}
+    `;
+    if (current.length === 0) {
+      return Response.json({ error: "Listing not found" }, { status: 404 });
+    }
+    if (current[0].status === "adopted") {
+      return Response.json(
+        {
+          error: "This dog has already been adopted. Use relist to undo a mistaken approval instead of deleting.",
+          code: "listing_adopted",
+        },
+        { status: 409 },
+      );
+    }
+
     const deleted = await sql`
       DELETE FROM adoptable_listings
       WHERE id = ${listingId} AND provider_id = ${providerId}
