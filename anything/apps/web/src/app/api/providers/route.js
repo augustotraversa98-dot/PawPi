@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { resolveUserId, ensureUserProfile } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
 import { ALLOWED_CAPABILITIES } from "@/app/api/utils/providerAuth";
+import { isPawpiImpersonation } from "@/app/api/utils/providerNameGuard";
 
 // RLS R1 pilot route: handlers are wrapped at the bottom with withRequestContext
 // (DB work runs in a transaction carrying the caller's identity). Bodies unchanged.
@@ -69,6 +70,13 @@ async function POST(request) {
     if (!name || !provider_type) {
       return Response.json(
         { error: "name and provider_type are required" },
+        { status: 400 },
+      );
+    }
+
+    if (isPawpiImpersonation(name)) {
+      return Response.json(
+        { error: "That name isn't available", code: "name_not_available" },
         { status: 400 },
       );
     }
