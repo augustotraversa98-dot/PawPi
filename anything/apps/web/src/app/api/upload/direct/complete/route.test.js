@@ -86,10 +86,20 @@ describe("POST /api/upload/direct/complete", () => {
     const body = await res.json();
     expect(body.mimeType).toBe("image/jpeg");
     expect(body.url).toMatch(/^https:\/\/sb\.example\.co\/storage\/v1\/object\/public\/media\/uploads\/[0-9a-f-]{36}\.jpg$/);
+    // A public JPEG is EXIF-stripped, so it's uploaded straight to its destination (never a storage-side "move"
+    // of the original bytes) and the staged object is deleted afterwards.
+    expect(did("POST", "/object/media/uploads/")).toBe(true);
+    expect(did("DELETE", "/object/media-incoming")).toBe(true);
+    expect(calls.some((c) => c.url.endsWith("/object/move"))).toBe(false);
+  });
+
+  it("a private photo still moves storage-side (no EXIF stripping outside the public bucket)", async () => {
+    const res = await POST(done({ key: KEY, visibility: "private", petId: 9 }));
+    expect(res.status).toBe(200);
     const move = calls.find((c) => c.url.endsWith("/object/move"));
+    expect(move).toBeTruthy();
     const moved = JSON.parse(move.body);
-    expect(moved).toMatchObject({ bucketId: "media-incoming", sourceKey: KEY, destinationBucket: "media" });
-    expect(body.url.endsWith(moved.destinationKey)).toBe(true);
+    expect(moved).toMatchObject({ bucketId: "media-incoming", sourceKey: KEY });
   });
 
   it("another account's key is unknown, and nothing is touched", async () => {

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
 import { maxBytesFor } from "@/app/api/utils/uploadValidation";
 import { checkFileBytes, SIGNATURES } from "@/app/api/utils/fileSafety";
+import { canStripExif, stripExif } from "@/app/api/utils/stripExif";
 import { privateUploadAccess, providerUploadAccess, refuseVideoBytes } from "@/app/api/utils/uploadGuards";
 import { PRIVATE_BUCKET, buildPrivateMediaKey, buildProviderMediaKey } from "@/app/api/utils/mediaAccess";
 import {
@@ -14,6 +15,7 @@ import {
   parseIncomingKey,
   storageConfig,
   typeForIncomingKey,
+  uploadBytes,
 } from "@/app/api/utils/directUpload";
 
 // POST /api/upload/direct/complete { key, visibility?, petId? } — step 3 of a direct-to-storage upload
@@ -94,6 +96,8 @@ async function POST(request) {
     // only run for private uploads + PDFs, so a public image's declared MIME was never checked
     // against its actual bytes. Gated on SIGNATURES having an entry (never video/csv — checkFileBytes
     // would no-op for those anyway, but this also skips downloading a large video twice).
+    // Public photos (feed, avatar, pet) are visible to anyone; a camera's embedded GPS would otherwise leak.
+    let strippedBytes = null;
     if (SIGNATURES[type.mime]) {
       const bytes = await downloadIncoming(config, key);
       if (!bytes) return Response.json({ error: "Upload failed" }, { status: 502 });
@@ -101,6 +105,9 @@ async function POST(request) {
       if (unsafe) {
         await deleteIncoming(config, key);
         return Response.json({ error: unsafe.error, code: unsafe.code }, { status: unsafe.status });
+      }
+      if (!isPrivate && canStripExif(type.mime)) {
+        strippedBytes = await stripExif(bytes);
       }
     }
     if (type.isVideo) {
@@ -112,7 +119,20 @@ async function POST(request) {
       }
     }
 
-    if (!(await moveIncoming(config, key, destination))) {
+    let moved;
+    if (strippedBytes) {
+      moved = await uploadBytes(config, {
+        bucket: destination.bucket,
+        path: destination.path,
+        bytes: strippedBytes,
+        mimeType: type.mime,
+        cacheControl: "max-age=31536000",
+      });
+      if (moved) await deleteIncoming(config, key);
+    } else {
+      moved = await moveIncoming(config, key, destination);
+    }
+    if (!moved) {
       return Response.json({ error: "Upload failed" }, { status: 502 });
     }
     if (isPrivate) return Response.json({ key: destination.path, mimeType: type.mime });

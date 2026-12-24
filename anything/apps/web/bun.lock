@@ -39,6 +39,7 @@
         "color2k": "^2.0.3",
         "date-fns": "^4.1.0",
         "downshift": "^9.0.9",
+        "exif-be-gone": "^1.5.1",
         "expo-server-sdk": "^3.15.0",
         "html-to-image": "^1.11.13",
         "isbot": "^5.1.27",
@@ -1380,6 +1381,8 @@
     "etag": ["etag@1.8.1", "", {}, "sha512-aIL5Fx7mawVa300al2BnEE4iNvo1qETxLrPI/o05L7z6go7fCw1J6EQmbK4FmJ2AS7kgVF/KEZWufBfdClMcPg=="],
 
     "eventemitter3": ["eventemitter3@4.0.7", "", {}, "sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw=="],
+
+    "exif-be-gone": ["exif-be-gone@1.5.1", "", { "bin": { "exif-be-gone": "cli.js" } }, "sha512-+fV9PoomNVR5Hmp0n1c0ZVl78/GaFrpnC0t7q4F9Aey8NcL+7Lutcez8KY2Ni30NWpvgLXawqiRFFwtdo4QgFg=="],
 
     "exit-hook": ["exit-hook@2.2.1", "", {}, "sha512-eNTPlAD67BmP31LDINZ3U7HSF8l57TxOY2PmBJ1shpCvpnxBF93mWCE8YHBnXs8qiUZJc9WDcWIeC3a2HIAMfw=="],
 
