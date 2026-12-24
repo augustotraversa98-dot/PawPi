@@ -11,6 +11,7 @@ import {
   cleanResolutionPreset,
   reportTargetAuthor,
 } from "@/app/api/utils/reportOutcome";
+import { invalidateUserTokens } from "@/app/api/utils/tokenRevocation";
 
 // POST /api/admin/reports/[id]/action — act on a report (Guideline 1.2, T2). Admin-only.
 //   body { action: 'hide'|'remove'|'dismiss', ban?: boolean, preset?: string, note?: string }
@@ -67,6 +68,19 @@ async function POST(request, { params }) {
       }
       throw e;
     }
+    // A ban only stamps banned_at (0065) — it does nothing to a session already issued, which would
+    // otherwise keep working for up to AUTH_JWT_MAX_AGE_SECONDS (default 30 days). Kill it now, same
+    // primitive as a password reset / sign-out-everywhere (utils/tokenRevocation.js). Best-effort: a
+    // banned_at stamp that outlives this must never undo the ban itself.
+    if (ban && authorId != null) {
+      try {
+        const [row] = await sql`SELECT auth_user_id FROM user_profiles WHERE id = ${authorId}`;
+        if (row?.auth_user_id != null) await invalidateUserTokens(row.auth_user_id);
+      } catch (e) {
+        console.error("[POST /api/admin/reports/[id]/action] token revocation failed:", e?.message);
+      }
+    }
+
     // Audit log (0166): one row per action; a ban is recorded as report_ban with the content action as its decision.
     await recordAdminAction(ban ? "report_ban" : `report_${action}`, {
       targetType: "report",
