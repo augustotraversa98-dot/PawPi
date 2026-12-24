@@ -115,6 +115,21 @@ describe('probeGuard middleware', () => {
     warn.mockRestore();
   });
 
+  it('includes the Cloudflare-seen country on an alert, but never invents one for a direct caller', async () => {
+    const notify = vi.fn(async () => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const app = build(notify);
+    const cfFrom = (ip, country) => ({ headers: { 'x-real-ip': '172.64.10.20', 'cf-connecting-ip': ip, 'cf-ipcountry': country } });
+    for (let i = 2; i < BLOCK_4XX + 2; i += 1) await app.request(`/api/pets/${i}`, cfFrom('198.51.100.20', 'hk'));
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ country: 'HK' }));
+    expect(warn.mock.calls.flat().join(' ')).toContain('"country":"HK"');
+
+    notify.mockClear();
+    for (let i = 2; i < BLOCK_4XX + 2; i += 1) await app.request(`/api/pets/${i}`, from('198.51.100.21'));
+    expect(notify).toHaveBeenCalledWith(expect.not.objectContaining({ country: expect.anything() }));
+    warn.mockRestore();
+  });
+
   it('never counts or blocks health checks', async () => {
     const notify = vi.fn();
     const app = build(notify);

@@ -561,6 +561,30 @@ These are read by the code but are not credentials. They are listed so the inven
 5. **Accepted known fixtures:** the shared demo/QA seed password in `anything/apps/web/scripts/demo-seed/spec.mjs` is
    allow-listed in `.gitleaks.toml` by owner decision. It must never be a password used anywhere else.
 
+## 14 · Persistence check (do this first if rotating because of a suspected compromise)
+
+Rotating a credential closes the door an attacker came through; it does not undo anything they already did while
+inside. Before (or alongside) rotating, check for things an attacker could have planted to keep access after the
+rotation:
+
+- **New or changed admin accounts.** Query the admin audit log (`select * from app_admin_audit_record() order by
+  created_at desc limit 200;` — see `anything/apps/web/src/app/api/utils/adminAudit.js`) for any `admin_created`,
+  `admin_role_changed` or sign-in event you don't recognize. Every admin account must map to a real person on the
+  team; remove any that don't.
+- **Admin second factor.** If the audit log shows anything suspicious, also reset the admin TOTP (section 4.5) —
+  a rotated password alone does not invalidate an attacker's already-enrolled 2FA device.
+- **Payment webhooks.** Check the MercadoPago and Binance Pay dashboards for a webhook URL or callback that isn't
+  `https://www.pawpi.info/api/payments/webhooks/...` — a changed webhook destination is a classic way to keep
+  receiving data (or redirecting payouts) after a credential is rotated.
+- **API keys and PATs.** Check the GitHub PAT's (`pawpi-autofix`, section 10.1) scopes and expiry haven't changed,
+  and that no new fine-grained PAT or GitHub App installation exists that the team didn't create. Same for Resend,
+  Expo, Supabase, Anthropic, Grafana — a new key the attacker created survives your rotation of the old one.
+- **Outbound integrations.** Check `ENRICHMENT_FETCH_ALLOWED_HOSTS` (section 8.5) and any Railway environment
+  variable that names a URL for anything added that the team didn't put there.
+
+None of this needs new tooling — it's five dashboard/log checks, in the five minutes it takes secrets to propagate
+after rotation anyway. Note anything found in the rotation log below, even if it turned out to be nothing.
+
 ## Post-rotation checklist
 
 - [ ] Every changed Railway variable was **deployed** (no staged changes left in the service).

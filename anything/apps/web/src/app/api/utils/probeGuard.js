@@ -17,7 +17,7 @@
 // internal (secret-protected) cron routes. 429 answers (from any limiter) are not counted, so a block cannot feed itself.
 
 import { createHash } from 'node:crypto';
-import { senderNetwork } from './senderAddress.js';
+import { senderNetwork, visitorCountry } from './senderAddress.js';
 
 export const WINDOW_MS = 60 * 1000;
 export const ALERT_4XX = 100;
@@ -144,6 +144,7 @@ async function defaultNotifyAdmins(summary, { now = Date.now } = {}) {
       `Kind:     ${summary.kind === '5xx' ? 'server errors (5xx)' : 'client errors (4xx: not found / forbidden / invalid)'}`,
       `Count:    ${summary.count} in the last minute`,
       `Sender:   #${summary.sender} (hashed; the address is not stored)`,
+      ...(summary.country ? [`Country:  ${summary.country} (as Cloudflare saw it)`] : []),
       summary.blockedMs ? `Action:   blocked for ${Math.round(summary.blockedMs / 1000)} s (grows on repeat)` : 'Action:   watching (not blocked yet)',
       '',
       'Nothing is needed if this stops. Search the server logs for "security.probe_burst" for the routes involved.',
@@ -178,6 +179,9 @@ export function probeGuard({ tracker = createProbeTracker(), notifyAdmins = defa
       if (alert || blockedMs) {
         const kind = alert ?? '4xx';
         const count = kind === '5xx' ? count5 : Math.max(count4, blockedMs ? BLOCK_4XX : 0);
+        // Alerting only, never a reason to block on its own: VPNs, travelers and real growth into a new
+        // market all look like "unexpected country" without being an attack.
+        const country = visitorCountry(c.req.raw);
         console.warn(
           JSON.stringify({
             evt: 'security.probe_burst',
@@ -187,9 +191,10 @@ export function probeGuard({ tracker = createProbeTracker(), notifyAdmins = defa
             blocked_ms: blockedMs,
             route: c.req.routePath || 'unmatched',
             method: c.req.method,
+            ...(country ? { country } : {}),
           }),
         );
-        Promise.resolve(notifyAdmins({ kind, count, sender: key, blockedMs })).catch(() => {});
+        Promise.resolve(notifyAdmins({ kind, count, sender: key, blockedMs, country })).catch(() => {});
       }
     } catch {
       // Never let the guard break a response.
