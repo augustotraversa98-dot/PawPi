@@ -108,15 +108,23 @@ async function PATCH(request, { params }) {
 
     // under_review / declined — a plain status update under the RLS update policy (this
     // place's staff). RLS + provider_id scope the row; a non-staff update touches ZERO rows.
+    // Also only from submitted/under_review: an already-approved application already
+    // transferred a real pet (app_approve_adoption above), so it can't be walked back here —
+    // without this guard a staffer could flip it to declined/under_review afterwards and leave
+    // a misleading status next to a transfer that already happened.
     const updated = await sql`
       UPDATE adoption_applications
       SET status = ${status}, updated_at = now()
       WHERE id = ${applicationId} AND provider_id = ${providerId}
+        AND status IN ('submitted', 'under_review')
       RETURNING id, listing_id, provider_id, applicant_owner_user_id, status,
                 transferred_pet_id, created_at, updated_at
     `;
     if (updated.length === 0) {
-      return Response.json({ error: "Application not found" }, { status: 404 });
+      return Response.json(
+        { error: "Application not found, or already decided" },
+        { status: 409 },
+      );
     }
 
     await notifyApplicant();

@@ -121,6 +121,18 @@ describe('owner edits on a PROVIDER booking', () => {
     expect(r.deleted_at).not.toBeNull();
   });
 
+  it('DELETE cannot bypass a business that disabled client cancellation for this service (the same check PUT already has)', async () => {
+    await raw`insert into provider_services (id, provider_id, name, active, client_can_cancel) values (500, ${PROVIDER_ID}, 'no-cancel-service', true, false)`;
+    await raw`update vet_appointments set service_id = 500 where id = 100`;
+    as(OWNER.authUserId);
+    const res = await req('/vet-appointments?id=100', 'DELETE');
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe('cancel_not_allowed');
+    const r = await row(100);
+    expect(r.status).toBe('scheduled');
+    expect(r.deleted_at).toBeNull();
+  });
+
   it('a LEGACY row (customer cancelled but booking_status still requested) cannot be confirmed or completed', async () => {
     await raw`update vet_appointments set status = 'cancelled' where id = 100`; // the old PUT behaviour
     as(STAFF.authUserId);
