@@ -79,6 +79,21 @@ function ipv6Network(address) {
     .join(":");
 }
 
+/**
+ * The visitor's country as Cloudflare's edge saw it (ISO 3166-1 alpha-2, e.g. "AR"), or null when the caller did not
+ * come through Cloudflare (CF-IPCountry is trustworthy only when the peer that connected to Railway is Cloudflare's
+ * — the same gate visitorAddress() uses for CF-Connecting-IP) or Cloudflare sent no country ("XX", "T1" = Tor, etc).
+ * For ALERTING only: a request with no country is normal (direct-to-Railway traffic), never a reason to block.
+ */
+export function visitorCountry(request) {
+  const header = (name) => request?.headers?.get?.(name) ?? "";
+  const peer = parseAddress(header("x-real-ip")) ?? parseAddress(header("x-forwarded-for").split(",").pop());
+  if (!peer || !isCloudflare(peer)) return null;
+  const country = header("cf-ipcountry").trim().toUpperCase();
+  // "XX" = Cloudflare could not determine one; "T1" = Tor (caught by the regex, not a letter code).
+  return /^[A-Z]{2}$/.test(country) && country !== "XX" ? country : null;
+}
+
 const hash = (value) => createHash("sha256").update(value).digest("hex").slice(0, 32);
 
 /**

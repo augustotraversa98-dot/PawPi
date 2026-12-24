@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { anonymousSender, senderForToken, visitorAddress } from "./senderAddress";
+import { anonymousSender, senderForToken, visitorAddress, visitorCountry } from "./senderAddress";
 
 // The finder limits are only as good as this: a sender must not be able to pick the address they are counted under.
 
@@ -40,6 +40,24 @@ describe("visitorAddress", () => {
       expect(anonymousSender(from(headers))).toBeNull();
     },
   );
+});
+
+describe("visitorCountry", () => {
+  it("reads CF-IPCountry when Cloudflare connected to Railway", () => {
+    expect(visitorCountry(from({ "x-real-ip": CLOUDFLARE, "cf-ipcountry": "ar" }))).toBe("AR");
+  });
+
+  it("ignores CF-IPCountry when the caller reached us directly (it is not Cloudflare's to set)", () => {
+    expect(visitorCountry(from({ "x-real-ip": "203.0.113.9", "cf-ipcountry": "hk" }))).toBeNull();
+  });
+
+  it.each(["XX", "T1", "", "US1", "a"])("is null for a non-country code (%s)", (code) => {
+    expect(visitorCountry(from({ "x-real-ip": CLOUDFLARE, "cf-ipcountry": code }))).toBeNull();
+  });
+
+  it("is null with no CF-IPCountry header at all", () => {
+    expect(visitorCountry(from({ "x-real-ip": CLOUDFLARE }))).toBeNull();
+  });
 });
 
 describe("anonymousSender", () => {
