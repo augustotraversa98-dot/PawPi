@@ -6,6 +6,7 @@ import {
 } from "@/app/api/utils/providerAuth";
 import { resolveUserId } from "@/app/api/utils/currentUser";
 import { withRequestContext } from "@/app/api/utils/requestContext";
+import { isPawpiImpersonation } from "@/app/api/utils/providerNameGuard";
 
 // One provider: read (any active staff) and profile update (owner|admin).
 // Every path resolves identity -> user_profiles.id then authorizes via
@@ -138,6 +139,13 @@ async function PATCH(request, { params }) {
     await requireProviderRole(providerId, userId);
 
     const body = (await request.json()) ?? {};
+
+    if (body.name !== undefined && isPawpiImpersonation(body.name)) {
+      return Response.json(
+        { error: "That name isn't available", code: "name_not_available" },
+        { status: 400 },
+      );
+    }
 
     // auto_confirm_bookings (0079) is a boolean column — reject any non-boolean so a stray
     // value can't be bound into it (the other whitelist fields are free-text).
