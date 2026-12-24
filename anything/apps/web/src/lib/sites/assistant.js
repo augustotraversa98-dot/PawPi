@@ -14,6 +14,7 @@ import { SITE_THEMES } from "./render.js";
 import { readSitePatch } from "./patch.js";
 import { FONT_PAIR_KEYS, fontPairLabel } from "./fonts.js";
 import { anthropicFetch } from "@/lib/telemetry/anthropicFetch";
+import { containsPromptLeak } from "../../app/api/utils/aiOutputGuard.js";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const TIMEOUT_MS = 45000;
@@ -304,6 +305,9 @@ export async function proposeSiteChanges(context, { apiKey, modelId, callModel =
     });
     const answer = normalizeAnswer(raw, context.model);
     if (answer.invalid) return degraded("bad_output");
+    if (containsPromptLeak(answer.reply, SYSTEM_PROMPT) || answer.notes.some((note) => containsPromptLeak(note, SYSTEM_PROMPT))) {
+      return degraded("prompt_leak");
+    }
     return { reply: answer.reply, changes: answer.changes, notes: answer.notes, degraded: false };
   } catch (error) {
     return degraded(error?.status ? `model_${error.status}` : "model_error");
