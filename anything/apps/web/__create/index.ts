@@ -115,7 +115,20 @@ async function verifyEmailPassword(email: unknown, password: unknown) {
     await verify(await timingEqualizerHash, password).catch(() => false);
     return null;
   }
-  return (await verify(accountPassword, password)) ? user : null;
+  if (!(await verify(accountPassword, password))) return null;
+  // A moderation ban (0065 app_ban_user) was always meant to eject the account — the original
+  // plan's own note ("Sign-in block enforced in T5/auth") — but nothing ever implemented it: the
+  // password still worked, so a banned user could sign straight back in for a fresh, unrevoked
+  // token right after their existing session was killed. Fail open on a DB hiccup (never lock out
+  // a real sign-in over a transient error); a banned user stays banned on the next attempt either way.
+  try {
+    const { rows } = await pool.query(
+      'select banned_at is not null as banned from user_profiles where auth_user_id = $1 limit 1',
+      [user.id],
+    );
+    if (rows[0]?.banned) return null;
+  } catch {}
+  return user;
 }
 
 const app = new Hono();
