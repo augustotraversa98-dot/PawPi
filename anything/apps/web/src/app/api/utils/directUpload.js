@@ -88,6 +88,23 @@ export async function downloadIncoming({ supabaseUrl, serviceKey }, key) {
   return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
 }
 
+/** Uploads bytes straight to their final bucket/path (used instead of moveIncoming when the bytes were
+ * modified server-side, e.g. EXIF-stripped, so a storage-side copy of the original object won't do). */
+export async function uploadBytes({ supabaseUrl, serviceKey }, { bucket, path, bytes, mimeType, cacheControl }) {
+  const res = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${path}`, {
+    method: "POST",
+    headers: {
+      ...authHeaders(serviceKey),
+      "Content-Type": mimeType,
+      "x-upsert": "true",
+      ...(cacheControl ? { "cache-control": cacheControl } : {}),
+    },
+    body: bytes,
+  });
+  if (!res.ok) console.error("[directUpload] upload failed:", res.status, await res.text().catch(() => ""));
+  return res.ok;
+}
+
 export async function moveIncoming({ supabaseUrl, serviceKey }, key, { bucket, path }) {
   const res = await fetch(`${supabaseUrl}/storage/v1/object/move`, {
     method: "POST",

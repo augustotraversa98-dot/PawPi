@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
 import { validateUpload, maxBytesFor } from "@/app/api/utils/uploadValidation";
 import { checkFileBytes } from "@/app/api/utils/fileSafety";
+import { canStripExif, stripExif } from "@/app/api/utils/stripExif";
 import {
   countUpload,
   privateUploadAccess,
@@ -131,6 +132,9 @@ async function POST(request) {
       if (refusedVideo) return refusedVideo;
     }
 
+    // Public photos (feed, avatar, pet) are visible to anyone; a camera's embedded GPS would otherwise leak.
+    const uploadBody = !isPrivate && canStripExif(mimeType) ? await stripExif(bytes) : bytes;
+
     const uploadResponse = await fetch(
       `${supabaseUrl}/storage/v1/object/${bucket}/${objectPath}`,
       {
@@ -146,7 +150,7 @@ async function POST(request) {
           // signed URLs.
           ...(isPrivate ? {} : { "cache-control": "max-age=31536000" }),
         },
-        body: bytes,
+        body: uploadBody,
       },
     );
 
