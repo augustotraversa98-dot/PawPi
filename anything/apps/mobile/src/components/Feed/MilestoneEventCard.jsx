@@ -10,6 +10,7 @@ import Image from "@/components/ui/RemoteImage";
 import { useTranslation } from "react-i18next";
 import { useGuardedRouter } from "@/hooks/useGuardedRouter";
 import { Card } from "@/components/ui/Card";
+import { PawMark } from "@/components/ui";
 import { useFollowedMilestones } from "@/hooks/useFollowedMilestones";
 import { useTogglePaw } from "@/hooks/useFeedPosts";
 import { COLORS } from "@/constants/colors";
@@ -44,7 +45,7 @@ function MilestoneEventCard({ milestone: m }) {
           <Image source={{ uri: m.pet_avatar }} style={styles.avatar} />
         ) : (
           <View style={[styles.avatar, styles.avatarFallback]}>
-            <Text style={{ fontSize: 20 }}>🐾</Text>
+            <PawMark size={20} color={COLORS.coral} />
           </View>
         )}
         <View style={{ flex: 1 }}>
