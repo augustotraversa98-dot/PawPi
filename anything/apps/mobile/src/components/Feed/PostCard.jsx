@@ -85,6 +85,9 @@ export const PostCard = memo(function PostCard({
   // The viewer cannot post for their dog (a caregiver): the dog's name. The locked card then says what opens the feed
   // instead of asking them to post, and offers no post button.
   waitingFor = null,
+  // The viewer's own active pet's name — the locked headline asks what THIS pet did today, distinct from
+  // dogName (the post's pet, used by the CTA sub-line below it). Falls back to dogName if not supplied.
+  viewerPetName = null,
 }) {
   const togglePawMutation = useTogglePaw(post.id);
   // Long press on the patitas count opens who pawed (Tats, 2026-12-12). Mounted only while open (one per card).
@@ -168,10 +171,11 @@ export const PostCard = memo(function PostCard({
       : tag === "Moment"
         ? t("feed.momentTag")
         : tag;
-  // Name-aware copy for the locked variant. The headline names the pet; the
-  // subline rotates the FOMO/reciprocity line by card position (feed polish #4)
+  // Name-aware copy for the locked variant. The headline asks about the VIEWER's
+  // own pet (viewerPetName); the subline below it rotates the FOMO/reciprocity
+  // line by card position (feed polish #4), naming THIS post's pet (dogName) —
   // so a wall of teases never reads as one repeated line.
-  const lockedHeadline = t("feed.lockedHeadline", { petName: dogName });
+  const lockedHeadline = t("feed.lockedHeadline", { petName: viewerPetName || dogName });
   const lockedCtaMessage = waitingFor
     ? t("feed.lockedWaiting", { petName: waitingFor })
     : t(LOCKED_CTA_KEYS[(lockedCtaIndex || 0) % LOCKED_CTA_KEYS.length], {

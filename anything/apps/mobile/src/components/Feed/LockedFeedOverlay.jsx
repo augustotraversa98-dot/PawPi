@@ -126,6 +126,7 @@ const LockedPostRow = memo(function LockedPostRow({
   onOpenProfile,
   waitingFor,
   streak,
+  viewerPetName,
 }) {
   return (
     <PostCard
@@ -137,6 +138,7 @@ const LockedPostRow = memo(function LockedPostRow({
       onLockedPress={onPostPress}
       onOpenProfile={() => onOpenProfile?.(post)}
       waitingFor={waitingFor}
+      viewerPetName={viewerPetName}
     />
   );
 });
@@ -230,6 +232,7 @@ export function LockedFeedOverlay({
             onOpenProfile={onOpenProfile}
             waitingFor={waitingFor}
             streak={streakByPetId[post.pet_id] || 0}
+            viewerPetName={petName}
           />
         );
       })}

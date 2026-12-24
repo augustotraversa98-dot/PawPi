@@ -121,7 +121,13 @@ export default function DeleteAccountModal({
           <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 18, gap: 10 }}>
             <TouchableOpacity
               testID="delete-account-cancel"
-              onPress={onCancel}
+              onPress={() => {
+                // Reset here too, synchronously: if Cancel's visible=false and the next
+                // Open's visible=true land in the same React batch, the [visible] effect
+                // above never observes the false in between and the switch stays ON.
+                setDeleteContributions(false);
+                onCancel?.();
+              }}
               disabled={busy}
               accessibilityRole="button"
               style={{ paddingVertical: 12, paddingHorizontal: 16 }}
@@ -130,7 +136,10 @@ export default function DeleteAccountModal({
             </TouchableOpacity>
             <TouchableOpacity
               testID="delete-account-confirm"
-              onPress={() => onConfirm(deleteContributions)}
+              onPress={() => {
+                onConfirm(deleteContributions);
+                setDeleteContributions(false);
+              }}
               disabled={busy}
               accessibilityRole="button"
               style={{

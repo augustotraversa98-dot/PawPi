@@ -80,6 +80,19 @@ By using PawPi you agree to this policy, and you agree that:
 You will not post objectionable content or behave abusively, and you accept that doing so is grounds
 for immediate content removal and account termination.
 
+### Copyright infringement (DMCA)
+
+If you believe content on PawPi (a post, photo, video, listing, or other user-generated material)
+infringes your copyright, send a notice to our designated agent with: (1) your signature (physical or
+electronic), (2) identification of the copyrighted work, (3) identification of the infringing material
+and its location on PawPi, (4) your contact information, (5) a statement that you have a good-faith
+belief the use is not authorized, and (6) a statement, under penalty of perjury, that the notice is
+accurate and you are authorized to act for the copyright owner. Send notices to our designated agent:
+**support@pawpi.info**, Tanquetats 2022, Calle Torrente 18 26, 46014 Valencia, Spain. We remove or
+disable access to infringing material we are notified of and, for repeat infringers, terminate accounts,
+in each case as described in our DMCA policy. Someone whose content was removed may send a timely
+counter-notice to the same address; see 17 U.S.C. § 512 for what it must contain.
+
 ## 6. Marketplace, providers, and bookings
 
 PawPi connects you with **independent third-party providers** (vets, groomers, walkers, daycare and

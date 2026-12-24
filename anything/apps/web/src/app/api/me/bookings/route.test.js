@@ -9,6 +9,7 @@ import { GET } from './route';
 import { auth } from '@/auth';
 import sql from '@/app/api/utils/sql';
 import { resolveOrCreateUserId } from '@/app/api/utils/currentUser';
+import { releaseExpiredBookingHolds } from '@/app/api/utils/payments/bookingHolds';
 
 vi.mock('@/app/api/utils/payments/bookingHolds', () => ({
   releaseExpiredBookingHolds: vi.fn(async () => ({ released: 0 })),
@@ -41,6 +42,27 @@ describe('GET /api/me/bookings', () => {
     resolveOrCreateUserId.mockResolvedValueOnce(null);
     const res = await GET(req());
     expect(res.status).toBe(404);
+  });
+
+  it('does not wait on releasing expired holds (background, non-blocking; was multi-second p95 on this route)', async () => {
+    auth.mockResolvedValue(SESSION);
+    let resolveRelease;
+    releaseExpiredBookingHolds.mockReturnValueOnce(new Promise((r) => { resolveRelease = r; }));
+    sql.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const res = await GET(req());
+    expect(res.status).toBe(200);
+    expect(releaseExpiredBookingHolds).toHaveBeenCalledTimes(1);
+    resolveRelease({ released: 0 }); // avoid an unhandled-rejection warning leaking into other tests
+  });
+
+  it('a failed background release never fails the request (releaseExpiredBookingHolds never throws, but belt + suspenders)', async () => {
+    auth.mockResolvedValue(SESSION);
+    releaseExpiredBookingHolds.mockRejectedValueOnce(new Error('db down'));
+    sql.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const res = await GET(req());
+    expect(res.status).toBe(200);
   });
 
   it('returns split upcoming/past, both scoped to owner_user_id', async () => {

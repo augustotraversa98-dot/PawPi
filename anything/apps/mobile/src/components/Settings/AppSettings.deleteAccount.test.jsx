@@ -7,7 +7,7 @@
 //   • a failed deletion shows the friendly sentence, nothing technical.
 
 import React from "react";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import { Alert } from "react-native";
 
 const mockReplace = jest.fn();
@@ -170,6 +170,21 @@ describe("the request that is sent", () => {
     fireEvent(u.getByTestId("delete-contributions-switch"), "valueChange", true);
     fireEvent.press(u.getByTestId("delete-account-cancel"));
     await openConfirm(u);
+    expect(u.getByTestId("delete-contributions-switch").props.value).toBe(false);
+  });
+
+  it("reopening right after Cancel, with both state updates in the same React batch, still starts from OFF", async () => {
+    mockNetwork({ pets: [shared(2, "Luna")] });
+    const u = render(<AppSettings />);
+    await openConfirm(u);
+    fireEvent(u.getByTestId("delete-contributions-switch"), "valueChange", true);
+    // Cancel and the next Open batched together: the [visible] effect never commits
+    // an intermediate `false`, so only a reset on Cancel itself (not the effect alone) saves this.
+    await act(async () => {
+      fireEvent.press(u.getByTestId("delete-account-cancel"));
+      fireEvent.press(u.getByTestId("delete-account"));
+    });
+    await waitFor(() => expect(u.getByTestId("delete-account-modal")).toBeTruthy());
     expect(u.getByTestId("delete-contributions-switch").props.value).toBe(false);
   });
 

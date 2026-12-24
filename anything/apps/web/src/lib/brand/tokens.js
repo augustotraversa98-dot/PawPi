@@ -28,6 +28,11 @@ export const FONT_MONO =
 // augusto@pawpi.info inbox — WEB2 unifies every surface on this single address.
 export const SUPPORT_EMAIL = "support@pawpi.info";
 
+// The registered business address (same one published in Terms/Privacy/child-safety, see
+// src/content/legal/*). CAN-SPAM requires a valid physical postal address in every commercial
+// email; renderBrandedEmail (email/layout.js) prints this in the footer of every email it sends.
+export const MAILING_ADDRESS = "Tanquetats 2022, Calle Torrente 18 26, 46014 Valencia, Spain";
+
 // The live App Store listing (Argentine storefront). Single source of truth: never hardcode this URL
 // anywhere else — call appStoreUrl(lang).
 export const APP_STORE_ID = "6785949610";

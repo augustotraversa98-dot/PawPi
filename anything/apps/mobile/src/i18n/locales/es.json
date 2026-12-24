@@ -3869,7 +3869,7 @@
       "terms": "Términos del servicio",
       "and": "y la",
       "privacy": "Política de privacidad",
-      "agreeSuffix": ", incluida la política de tolerancia cero de PawPi frente al contenido objetable y el comportamiento abusivo."
+      "agreeSuffix": ", incluida la política de tolerancia cero de PawPi frente al contenido objetable y el comportamiento abusivo, y confirmás que tenés al menos 16 años."
     }
   },
   "trackers": {
@@ -4400,7 +4400,7 @@
     "termsOfService": "Términos del servicio",
     "and": "y la",
     "privacyPolicy": "Política de privacidad",
-    "zeroToleranceSuffix": ", incluida la política de tolerancia cero de PawPi frente al contenido objetable y el comportamiento abusivo.",
+    "zeroToleranceSuffix": ", incluida la política de tolerancia cero de PawPi frente al contenido objetable y el comportamiento abusivo, y confirmás que tenés al menos 16 años.",
     "createAccount": "Crear cuenta",
     "logIn": "Iniciar sesión",
     "uploadFailed": "No se pudo subir ese documento.",

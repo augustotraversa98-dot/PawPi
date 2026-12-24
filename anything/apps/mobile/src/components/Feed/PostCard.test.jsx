@@ -306,7 +306,7 @@ describe("PostCard — locked variant (BeReal tease, 2.77)", () => {
     expect(getByTestId("feed-post-locked-cta")).toBeTruthy();
     expect(getByText("Post today's moment")).toBeTruthy();
     // Name-aware headline + rotating FOMO subline (real name, never fabricated).
-    expect(getByText("See Phoebe's day")).toBeTruthy();
+    expect(getByText("What did Phoebe do today?")).toBeTruthy();
     expect(getByText(/Post today's moment to see what Phoebe/)).toBeTruthy();
     expect(mockMutateAsync).not.toHaveBeenCalled();
   });
