@@ -62,9 +62,16 @@ async function GET(request) {
       return Response.json({ error: "User profile not found" }, { status: 404 });
     }
 
-    // An unpaid booking whose 30-minute payment hold is over is cancelled (and its owner told) before we read, so the
-    // list shows "Not paid · slot released" from the database, not only from the clock (0200).
-    await releaseExpiredBookingHolds();
+    // An unpaid booking whose 30-minute payment hold is over is cancelled (and its owner told) in the background.
+    // This is un-scoped (every provider's expired holds, not just this owner's), and used to block this GET on a
+    // real DB write plus per-owner notify/email I/O for every hold that happened to be expired anywhere in the app
+    // — seen in production as multi-second p95 on this route. releaseExpiredBookingHolds() never throws, and the
+    // same release already runs (scoped to one provider) whenever that provider opens their booking inbox, plus
+    // daily via cron as a backstop, so a reader here can afford to not wait for this one: a hold released a moment
+    // after this read just shows up as "Not paid" next time, same as it does before the backstop cron runs today.
+    releaseExpiredBookingHolds().catch((error) => {
+      console.error('[me/bookings] background hold release failed (non-fatal):', error?.message);
+    });
 
     const { searchParams } = new URL(request.url);
     const clientToday = parseCanonicalDateParam(searchParams.get("today"));

@@ -36,9 +36,11 @@ export async function releaseExpiredBookingHolds({ providerId = null } = {}) {
   try {
     if (!(await holdsReleaseSupported())) return { released: 0 };
     const rows = await sql`SELECT * FROM app_release_unpaid_booking_holds(${providerId ?? null}::int)`;
-    for (const row of rows) {
-      await tellOwner(row);
-    }
+    // Tell every owner in parallel, not one at a time: each tellOwner does a notify write, a
+    // locale lookup and an outbound email, so a serial loop over N released holds made whichever
+    // caller triggered this wait N times longer than it needed to (seen as multi-second p95 on
+    // /api/me/bookings, which calls this un-scoped — across ALL providers — before every read).
+    await Promise.all(rows.map(tellOwner));
     return { released: rows.length };
   } catch (error) {
     console.error('[bookingHolds] release failed (non-fatal):', error?.message);
