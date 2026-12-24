@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { View, Text, ScrollView, ActivityIndicator, Alert, Linking } from "react-native";
 // Network photos: cached, downsampled, retried (see RemoteImage).
 import Image from "@/components/ui/RemoteImage";
@@ -818,12 +818,23 @@ export default function NotificationsScreen() {
   // notifications from the API + pending care-access requests + recent vet notes,
   // newest first. No mock data.
   // A row captured on iOS before the seconds fix (utils/epochMs) shows its real time, not 1970.
-  const reminderNotifs = (storeNotifications || [])
-    .filter((n) => n.reminderId)
-    .map((n) => ({ ...n, timestamp: repairEpochIso(n.timestamp) }));
-  const socialNotifs = groupLikeNotifications(dbNotifications || [])
-    .filter((n) => n.type !== FOLLOW_REQUEST_TYPE)
-    .map((n) => mapDbNotification(n, t));
+  // Memoized: dbNotifications/storeNotifications keep the same array reference across a poll that found
+  // nothing new (react-query's structural sharing), so this skips groupLikeNotifications' grouping pass
+  // (the heaviest step here) on every unchanged poll tick instead of only on an actual data change.
+  const reminderNotifs = useMemo(
+    () =>
+      (storeNotifications || [])
+        .filter((n) => n.reminderId)
+        .map((n) => ({ ...n, timestamp: repairEpochIso(n.timestamp) })),
+    [storeNotifications],
+  );
+  const socialNotifs = useMemo(
+    () =>
+      groupLikeNotifications(dbNotifications || [])
+        .filter((n) => n.type !== FOLLOW_REQUEST_TYPE)
+        .map((n) => mapDbNotification(n, t)),
+    [dbNotifications, t],
+  );
   // An "asked to follow" row whose request is no longer pending (answered here, elsewhere, or withdrawn) is marked read,
   // so the bell badge never counts a row this screen does not list.
   const staleFollowRequestIds = followRequests
