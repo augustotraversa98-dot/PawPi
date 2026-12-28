@@ -74,10 +74,39 @@ async function POST(request) {
   }
 
   let sent = 0;
+  let emails = 0;
   const skipped = [];
   const failed = [];
-  // owner_user_id → { to, locale, pets[] }: one grouped email per account, sent after the loop.
+  // owner_user_id → { to, locale, pets[] }: one grouped email per account, flushed as soon as
+  // every due pet for that owner in THIS run has been processed (see emailDueCount below), with
+  // a final sweep after the loop as a safety net.
   const emailsByOwner = new Map();
+
+  // Counted up front from the already-fetched due set, so each owner's email can go out the
+  // moment their own last due pet is done, not only once the whole batch finishes. At p95 ≈ 9s
+  // and climbing with the due count, a mid-run cut-off (platform timeout, a deploy) would
+  // otherwise lose every owner's email that hadn't been flushed yet — even owners whose pets
+  // were already fully processed earlier in the same loop.
+  const emailDueCount = new Map();
+  for (const row of due) {
+    if (row.email_enabled === true && row.email) {
+      emailDueCount.set(row.owner_user_id, (emailDueCount.get(row.owner_user_id) ?? 0) + 1);
+    }
+  }
+  const emailSeenCount = new Map();
+
+  async function flushOwnerEmail(ownerUserId) {
+    const bucket = emailsByOwner.get(ownerUserId);
+    if (!bucket || !bucket.pets.length) return;
+    emailsByOwner.delete(ownerUserId);
+    try {
+      const { subject, text, html } = digestEmailForOwner({ locale: bucket.locale, pets: bucket.pets });
+      await sendEmail({ to: bucket.to, subject, text, html, noReply: true });
+      emails += 1;
+    } catch (error) {
+      failed.push({ ownerUserId, reason: error?.message ?? "error" });
+    }
+  }
 
   for (const row of due) {
     const petId = row.pet_id;
@@ -162,55 +191,57 @@ async function POST(request) {
 
       if (outcome?.skip) {
         skipped.push({ petId, reason: outcome.skip });
-        continue;
-      }
+      } else {
+        // Phone push (opt-in only), OUTSIDE the transaction: the bell row above is already committed.
+        if (outcome.notified) {
+          await pushForOwnerNotification({
+            recipient: ownerUserId,
+            type: "weekly_digest",
+            subjectRef: String(petId),
+            petName: row.pet_name,
+          });
+        }
 
-      // Phone push (opt-in only), OUTSIDE the transaction: the bell row above is already committed.
-      if (outcome.notified) {
-        await pushForOwnerNotification({
-          recipient: ownerUserId,
-          type: "weekly_digest",
-          subjectRef: String(petId),
-          petName: row.pet_name,
-        });
+        // Email is COLLECTED here and flushed once per owner (see flushOwnerEmail) — an owner
+        // with 4 pets gets ONE "tus mascotas" email, not 4 (the bell/phone push above stays per pet).
+        if (wantEmail && row.email) {
+          const bucket = emailsByOwner.get(ownerUserId) ?? {
+            // FF1: render in the recipient's stored locale ('en'|'es'); es-AR when null/absent
+            // (pre-0107 the enumerator omits preferred_locale → undefined → the es fallback).
+            to: row.email,
+            locale: row.preferred_locale === "en" ? "en" : "es",
+            pets: [],
+          };
+          bucket.pets.push({
+            petName: row.pet_name,
+            walks: outcome.walks,
+            ringDays: outcome.ringDays,
+            streak: outcome.streak,
+            state: outcome.state,
+          });
+          emailsByOwner.set(ownerUserId, bucket);
+        }
+        sent += 1;
       }
-
-      // Email is COLLECTED here and sent once per owner after the loop — an owner with 4 pets gets
-      // ONE "tus mascotas" email, not 4 (the bell/phone push above stays per pet).
-      if (wantEmail && row.email) {
-        const bucket = emailsByOwner.get(ownerUserId) ?? {
-          // FF1: render in the recipient's stored locale ('en'|'es'); es-AR when null/absent
-          // (pre-0107 the enumerator omits preferred_locale → undefined → the es fallback).
-          to: row.email,
-          locale: row.preferred_locale === "en" ? "en" : "es",
-          pets: [],
-        };
-        bucket.pets.push({
-          petName: row.pet_name,
-          walks: outcome.walks,
-          ringDays: outcome.ringDays,
-          streak: outcome.streak,
-          state: outcome.state,
-        });
-        emailsByOwner.set(ownerUserId, bucket);
-      }
-      sent += 1;
     } catch (error) {
       failed.push({ petId, reason: error?.message ?? "error" });
+    } finally {
+      // Whether this pet was sent, skipped or failed, it is done — once every due pet of this
+      // owner is done, their grouped email can go out now instead of waiting for the whole batch.
+      if (emailDueCount.has(ownerUserId)) {
+        const seen = (emailSeenCount.get(ownerUserId) ?? 0) + 1;
+        emailSeenCount.set(ownerUserId, seen);
+        if (seen >= emailDueCount.get(ownerUserId)) {
+          await flushOwnerEmail(ownerUserId);
+        }
+      }
     }
   }
 
-  // ONE email per owner, covering every pet digested in this run (sendEmail never throws).
-  let emails = 0;
-  for (const [ownerUserId, { to, locale, pets }] of emailsByOwner) {
-    if (!pets.length) continue;
-    try {
-      const { subject, text, html } = digestEmailForOwner({ locale, pets });
-      await sendEmail({ to, subject, text, html, noReply: true });
-      emails += 1;
-    } catch (error) {
-      failed.push({ ownerUserId, reason: error?.message ?? "error" });
-    }
+  // Safety net: flush any owner's email the per-row count above didn't catch (it never should,
+  // but never lose an already-collected email over a bookkeeping edge case).
+  for (const ownerUserId of [...emailsByOwner.keys()]) {
+    await flushOwnerEmail(ownerUserId);
   }
 
   return Response.json({ processed: due.length, sent, emails, skipped, failed });
