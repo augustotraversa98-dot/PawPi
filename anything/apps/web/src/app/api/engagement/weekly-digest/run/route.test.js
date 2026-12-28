@@ -172,4 +172,61 @@ describe("ONE email per account (not one per pet)", () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(sendEmail.mock.calls[0][0].subject).toBe("Rex's week 🐾");
   });
+
+  it("an owner's email goes out as soon as THEIR OWN due pets are done, not only after the whole batch", async () => {
+    // Owner 7 has one pet and finishes first in iteration order; owner 8's pet is processed after.
+    // If owner 7's email waited for the entire run, sendEmail would still show 0 calls at this point.
+    let sendEmailCallsWhenSecondPetStarts = null;
+    let claimCalls = 0;
+    sql.mockImplementation(async (strings) => {
+      const q = strings.join("?");
+      if (q.includes("app_weekly_digest_due")) {
+        return [petRow(1, "Rex"), petRow(2, "Luna", { owner_user_id: 8, email: "other@example.com" })];
+      }
+      if (q.includes("INSERT INTO weekly_digest_state")) {
+        claimCalls += 1;
+        if (claimCalls === 2) sendEmailCallsWhenSecondPetStarts = sendEmail.mock.calls.length;
+        return [{ id: 1 }];
+      }
+      if (q.includes("FROM health_walk_logs")) return [{ n: 3 }];
+      if (q.includes("FROM posts")) return [{ n: 1 }];
+      if (q.includes("FROM pet_care_days")) return [{ n: 4 }];
+      if (q.includes("FROM pet_streaks")) return [{ current_count: 5 }];
+      if (q.includes("app_notify")) return [{ id: 99 }];
+      throw new Error(`unexpected sql: ${q}`);
+    });
+    const body = await (await POST(run())).json();
+    expect(body).toMatchObject({ processed: 2, sent: 2, emails: 2, failed: [] });
+    // By the time the second pet (a different owner) claims its week, the first owner's
+    // single-pet email was already flushed — proof it did not wait for the whole run.
+    expect(sendEmailCallsWhenSecondPetStarts).toBe(1);
+  });
+
+  it("one pet's per-row failure still flushes the rest of that owner's already-collected email", async () => {
+    let postsCalls = 0;
+    sql.mockImplementation(async (strings) => {
+      const q = strings.join("?");
+      if (q.includes("app_weekly_digest_due")) {
+        return [petRow(1, "Rex"), petRow(2, "Luna")];
+      }
+      if (q.includes("INSERT INTO weekly_digest_state")) return [{ id: 1 }];
+      if (q.includes("FROM health_walk_logs")) return [{ n: 3 }];
+      if (q.includes("FROM posts")) {
+        postsCalls += 1;
+        // Luna (the second pet) fails after Rex's bucket entry was already collected.
+        if (postsCalls === 2) throw new Error("posts unavailable");
+        return [{ n: 1 }];
+      }
+      if (q.includes("FROM pet_care_days")) return [{ n: 4 }];
+      if (q.includes("FROM pet_streaks")) return [{ current_count: 5 }];
+      if (q.includes("app_notify")) return [{ id: 99 }];
+      throw new Error(`unexpected sql: ${q}`);
+    });
+    const body = await (await POST(run())).json();
+    expect(body.sent).toBe(1);
+    expect(body.failed).toEqual([{ petId: 2, reason: "posts unavailable" }]);
+    // Rex's half of the grouped email is not lost just because Luna's row errored.
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail.mock.calls[0][0].text).toContain("Rex");
+  });
 });
