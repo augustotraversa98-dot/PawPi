@@ -62,8 +62,16 @@ async function GET(request) {
 
     // 1) Provider suggestions — published only, public business fields + aggregate rating (2.2).
     //    Highest-rated first so the most relevant businesses surface; capped.
-    const providerRows = type
-      ? await sql`
+    // 2) Adoption suggestions — AVAILABLE listings of PUBLISHED places, public dog-profile
+    //    fields only. The status='available' + published-place filter mirrors the RLS read
+    //    policy (0038) so this is exactly the discovery-visible set. Newest first; capped.
+    //
+    // These two reads are independent (see "Interleaving" note above), so they are issued
+    // together via Promise.all instead of two sequential awaits — saves one DB round trip
+    // off this route's p95 (same pattern already used in /api/posts and /api/me/bookings).
+    const [providerRows, adoptionRows] = await Promise.all([
+      type
+        ? sql`
           SELECT DISTINCT
             p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url,
             (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id) AS avg_rating,
@@ -75,7 +83,7 @@ async function GET(request) {
           ORDER BY avg_rating DESC NULLS LAST, p.name ASC
           LIMIT ${providerLimit}
         `
-      : await sql`
+        : sql`
           SELECT
             p.id, p.slug, p.name, p.provider_type, p.bio, p.logo_url,
             (SELECT ROUND(AVG(r.rating)::numeric, 1) FROM provider_reviews r WHERE r.provider_id = p.id) AS avg_rating,
@@ -85,23 +93,20 @@ async function GET(request) {
             AND p.is_demo IS NOT TRUE
           ORDER BY avg_rating DESC NULLS LAST, p.name ASC
           LIMIT ${providerLimit}
-        `;
-
-    // 2) Adoption suggestions — AVAILABLE listings of PUBLISHED places, public dog-profile
-    //    fields only. The status='available' + published-place filter mirrors the RLS read
-    //    policy (0038) so this is exactly the discovery-visible set. Newest first; capped.
-    const adoptionRows = await sql`
-      SELECT
-        l.id, l.provider_id, l.name, l.breed, l.age_years, l.age_months, l.gender,
-        l.size, l.photo_urls, l.energy_level, l.adoption_fee_cents, l.currency,
-        pr.slug AS provider_slug, pr.name AS provider_name
-      FROM adoptable_listings l
-      JOIN providers pr ON pr.id = l.provider_id
-      WHERE l.status = 'available' AND pr.status = 'published'
-        AND pr.is_demo IS NOT TRUE
-      ORDER BY l.created_at DESC, l.id DESC
-      LIMIT ${adoptionLimit}
-    `;
+        `,
+      sql`
+        SELECT
+          l.id, l.provider_id, l.name, l.breed, l.age_years, l.age_months, l.gender,
+          l.size, l.photo_urls, l.energy_level, l.adoption_fee_cents, l.currency,
+          pr.slug AS provider_slug, pr.name AS provider_name
+        FROM adoptable_listings l
+        JOIN providers pr ON pr.id = l.provider_id
+        WHERE l.status = 'available' AND pr.status = 'published'
+          AND pr.is_demo IS NOT TRUE
+        ORDER BY l.created_at DESC, l.id DESC
+        LIMIT ${adoptionLimit}
+      `,
+    ]);
 
     // Tag each row with its discriminator. The client never has to guess a card's type.
     const providers = providerRows.map((p) => ({ kind: "provider", ...p }));
