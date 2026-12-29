@@ -28,8 +28,10 @@ async function GET(request, { params }) {
     const offset = Math.max(0, Math.min(1_000_000, Number.parseInt(searchParams.get("offset"), 10) || 0));
     const limit = limitOf(searchParams);
 
-    const clients = await withSavepoint(
-      () => sql`
+    // Independent reads — run together via Promise.all instead of two sequential awaits.
+    const [clients, [{ incomplete, clinic_name }]] = await Promise.all([
+      withSavepoint(
+        () => sql`
         SELECT c.id, c.name, c.email, c.phone, c.doc_number, count(*) OVER ()::int AS total,
           (c.email IS NULL OR c.phone IS NULL OR c.doc_number IS NULL) AS incomplete,
           (SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -78,11 +80,12 @@ async function GET(request, { params }) {
           AND (NOT ${searchParams.get("missing") === "1"}::boolean OR c.email IS NULL OR c.phone IS NULL OR c.doc_number IS NULL)
         ORDER BY lower(c.name), c.id
         LIMIT ${limit} OFFSET ${offset}`,
-    );
-    const [{ incomplete, clinic_name }] = await sql`
+      ),
+      sql`
       SELECT count(*)::int AS incomplete, (SELECT name FROM providers WHERE id = ${params.id}) AS clinic_name
       FROM clinic_clients
-      WHERE provider_id = ${params.id} AND deleted_at IS NULL AND (email IS NULL OR phone IS NULL OR doc_number IS NULL)`;
+      WHERE provider_id = ${params.id} AND deleted_at IS NULL AND (email IS NULL OR phone IS NULL OR doc_number IS NULL)`,
+    ]);
     const total = clients[0]?.total ?? 0;
     return Response.json({
       clients: clients.map(({ total: _total, ...c }) => c),
