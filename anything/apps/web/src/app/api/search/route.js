@@ -42,8 +42,12 @@ async function GET(request) {
     // Private accounts (0192): a private owner's pet is still found by name or handle (so people can ask to follow it),
     // but never by breed or species, and those two are not returned unless the caller may see the dog.
     const privacyReady = await privacySchemaReady();
-    const pets = privacyReady
-      ? await sql`
+
+    // Pets, owners and providers have no data dependency on each other — run all three
+    // round trips in parallel instead of one after another (this is the app's global
+    // typeahead search, hit on every keystroke).
+    const petsPromise = privacyReady
+      ? sql`
           SELECT id, name, handle, avatar_url,
                  CASE WHEN app_can_view_pet(id) THEN species END AS species,
                  CASE WHEN app_can_view_pet(id) THEN breed END AS breed
@@ -57,7 +61,7 @@ async function GET(request) {
           ORDER BY name ASC
           LIMIT ${LIMIT}
         `
-      : await sql`
+      : sql`
           SELECT id, name, handle, avatar_url, species, breed
           FROM pets
           WHERE (name ILIKE ${pattern}
@@ -73,7 +77,7 @@ async function GET(request) {
 
     // Owners — public identity fields only.
     // Moderation (T3): drop blocked (either direction) or banned users.
-    const owners = await sql`
+    const ownersPromise = sql`
       SELECT id, username, full_name, avatar_url
       FROM user_profiles
       WHERE (username ILIKE ${pattern}
@@ -88,7 +92,7 @@ async function GET(request) {
     `;
 
     // Providers — PUBLISHED businesses only, public fields (mirrors /discover).
-    const providers = await sql`
+    const providersPromise = sql`
       SELECT id, slug, name, provider_type, logo_url
       FROM providers
       WHERE status = 'published'
@@ -99,6 +103,8 @@ async function GET(request) {
       ORDER BY name ASC
       LIMIT ${LIMIT}
     `;
+
+    const [pets, owners, providers] = await Promise.all([petsPromise, ownersPromise, providersPromise]);
 
     // Each owner's pets (public fields only), so tapping an owner opens their pet's profile
     // instead of a dead row. Owners above are already moderation-filtered (banned / blocked /
