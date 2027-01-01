@@ -126,10 +126,13 @@ const prepare = withRequestContext(async (request, { body }) => {
     (await enforceRateLimit("smart_entry_parse_all_daily", request, { subject: "smart-entry:all" }));
   if (limited) return limited;
 
+  // One round trip for every pet instead of one per pet (PERF, 2027-01-01 digest: this route's p95 was
+  // 9.75 s; up to MAX_PETS sequential SELECTs here each paid the full cross-region round trip).
+  const petRows = await sql`SELECT to_jsonb(p) AS pet FROM pets p WHERE id = ANY(${input.petIds})`;
+  const petById = new Map(petRows.map((row) => [row.pet?.id, row.pet]));
   const pets = [];
   for (const petId of input.petIds) {
-    const [row] = await sql`SELECT to_jsonb(p) AS pet FROM pets p WHERE id = ${petId} LIMIT 1`;
-    const pet = row?.pet;
+    const pet = petById.get(petId);
     if (!pet) return ClientError(403, "Pet not found or access denied");
     const age = computePetAge(pet, input.today);
     pets.push({

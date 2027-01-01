@@ -319,9 +319,11 @@ describe("status: voice", () => {
 
 describe("several pets and guided questions", () => {
   it("petIds: every pet is checked; the model sees their names; items come back with pet_id", async () => {
-    sql
-      .mockResolvedValueOnce([{ pet: { id: 3, name: "Mango", species: "dog", birthday: "2020-05-10" } }])
-      .mockResolvedValueOnce([{ pet: { id: 4, name: "Luna", species: "cat", birthday: "2021-01-02" } }]);
+    // One batched SELECT now covers every petId (PERF, see route.js) instead of one call per pet.
+    sql.mockResolvedValueOnce([
+      { pet: { id: 3, name: "Mango", species: "dog", birthday: "2020-05-10" } },
+      { pet: { id: 4, name: "Luna", species: "cat", birthday: "2021-01-02" } },
+    ]);
     model.mockImplementation(async () =>
       modelReply({ items: [{ ...vaccine.items[0], pet: "Luna" }] }),
     );
